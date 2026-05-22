@@ -11,7 +11,7 @@
         </div>
       </div>
       <div class="border-t border-[#F7C85C]/20 pt-3">
-        <h2 class="text-[#F7C85C] font-semibold text-[10px] tracking-widest uppercase">Biro 2 · Keuangan</h2>
+        <h2 class="text-[#F7C85C] font-semibold text-xs tracking-widest uppercase">Biro 2 · Keuangan</h2>
         <p class="text-[9px] text-slate-500 uppercase tracking-widest mt-0.5">Sistem Informasi Pengadaan</p>
       </div>
     </div>
@@ -121,19 +121,13 @@
     </div>
 
     <!-- User Role Card -->
-    <div class="p-3 shrink-0 bg-black/15 border-t border-[#15301c]">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 bg-[#1c4025] border border-[#3b7d4c] flex items-center justify-center shrink-0 font-bold text-[#F7C85C] text-[11px]">KB</div>
-        <div class="overflow-hidden">
-          <p class="text-[11px] font-semibold text-white truncate">Login sbg. Kepala Biro 2</p>
-          <p class="text-[9px] text-slate-500 truncate">Akses: Approval & Monitoring</p>
-        </div>
-      </div>
-    </div>
+    <SidebarUserFooter initials="KB" roleName="Kepala Biro 2" accessDesc="Approval & Monitoring" />
   </aside>
 </template>
 
 <script setup>
+import SidebarUserFooter from '../../SidebarUserFooter.vue';
+
 const operasionalMenu = [
   { to: '/biro2/monitoring-anggaran', label: 'Monitoring Anggaran', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
   { to: '/biro2/proses-pengadaan', label: 'Proses Pengadaan', icon: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10' },

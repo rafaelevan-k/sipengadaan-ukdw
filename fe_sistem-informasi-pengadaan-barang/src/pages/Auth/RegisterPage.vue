@@ -86,8 +86,10 @@
 <script setup>
 import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAlert } from '../../composables/useAlert'
 
 const router = useRouter()
+const { showSuccess } = useAlert()
 
 const form = reactive({
   nama: '',
@@ -96,9 +98,9 @@ const form = reactive({
   password: ''
 })
 
-const handleRegister = () => {
+const handleRegister = async () => {
   // Mock register - redirect to login
-  alert('Registrasi berhasil! Silakan login.')
+  await showSuccess('Registrasi Berhasil', 'Akun Anda berhasil didaftarkan. Silakan login.')
   router.push('/login')
 }
 </script>

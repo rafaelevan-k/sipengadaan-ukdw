@@ -7,12 +7,12 @@
         <div class="flex justify-between items-center">
           <div>
             <h1 class="text-2xl font-light tracking-tight text-gray-900">Dashboard</h1>
-            <p class="text-[11px] text-gray-400 mt-1 uppercase tracking-widest font-medium">Pusat Kendali Operasional Pengadaan — Biro 2 UKDW</p>
+            <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">Pusat Kendali Operasional Pengadaan — Biro 2 UKDW</p>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-[11px] text-gray-400 font-medium">{{ currentDateTime }}</span>
+            <span class="text-sm text-gray-400 font-medium">{{ currentDateTime }}</span>
             <div class="w-px h-4 bg-gray-200"></div>
-            <button class="text-[11px] font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
+            <button class="text-sm font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
               Ekspor
             </button>
@@ -25,11 +25,11 @@
         <!-- SECTION 1: 4 Critical KPI Cards -->
         <div class="grid grid-cols-4 gap-4">
           <div v-for="kpi in kpiCards" :key="kpi.key"
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors cursor-pointer group">
+            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors cursor-pointer group flex flex-col h-full">
             <div class="flex items-start justify-between mb-4">
               <div>
-                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-tight">{{ kpi.label }}</p>
-                <p v-if="kpi.sublabel" class="text-[10px] text-gray-400 mt-0.5">{{ kpi.sublabel }}</p>
+                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">{{ kpi.label }}</p>
+                <p v-if="kpi.sublabel" class="text-xs text-gray-400 mt-0.5">{{ kpi.sublabel }}</p>
               </div>
               <div :class="kpi.iconBg" class="w-7 h-7 flex items-center justify-center shrink-0">
                 <svg class="w-3.5 h-3.5" :class="kpi.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -40,12 +40,14 @@
             <div class="flex items-end justify-between">
               <div>
                 <span class="text-4xl font-extralight tracking-tight text-gray-900">{{ kpi.value }}</span>
-                <p class="text-[11px] text-gray-400 mt-1.5 tracking-tight">{{ kpi.desc }}</p>
+                <p class="text-sm text-gray-400 mt-1.5 tracking-tight">{{ kpi.desc }}</p>
               </div>
-              <span v-if="kpi.urgent > 0" class="text-[10px] font-bold text-rose-600 border border-rose-200 bg-rose-50 px-2 py-0.5 mb-1">{{ kpi.urgent }} Mendesak</span>
+              <span v-if="kpi.urgent > 0" class="text-xs font-bold text-rose-600 border border-rose-200 bg-rose-50 px-2 py-0.5 mb-1 shrink-0 ml-2">{{ kpi.urgent }} Mendesak</span>
             </div>
-            <div class="mt-4 h-0.5 w-full bg-gray-100">
-              <div :class="kpi.barColor" :style="{width: kpi.barPct + '%'}" class="h-full"></div>
+            <div class="mt-auto pt-4 w-full">
+              <div class="h-0.5 w-full bg-gray-100">
+                <div :class="kpi.barColor" :style="{width: kpi.barPct + '%'}" class="h-full"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -55,9 +57,9 @@
           <div class="flex items-center justify-between mb-4">
             <div>
               <h2 class="text-xs font-bold text-gray-700 uppercase tracking-widest">Alur Pengadaan Aktif</h2>
-              <p class="text-[10px] text-gray-400 mt-0.5">Status permohonan di setiap tahap proses pengadaan</p>
+              <p class="text-xs text-gray-400 mt-0.5">Status permohonan di setiap tahap proses pengadaan</p>
             </div>
-            <router-link to="/biro2/proses-pengadaan" class="text-[11px] text-[#2F6B3F] font-semibold hover:underline">Lihat Detail →</router-link>
+            <router-link to="/biro2/proses-pengadaan" class="text-sm text-[#2F6B3F] font-semibold hover:underline">Lihat Detail →</router-link>
           </div>
           <div class="flex items-stretch overflow-x-auto gap-0 pb-1">
             <div v-for="(stage, idx) in pipeline" :key="stage.key" class="flex items-center shrink-0">
@@ -73,7 +75,7 @@
                       class="text-sm font-semibold">{{ stage.count }}</span>
                   </div>
                 </div>
-                <p class="text-[10px] font-medium text-gray-600 leading-tight">{{ stage.label }}</p>
+                <p class="text-xs font-medium text-gray-600 leading-tight">{{ stage.label }}</p>
                 <div class="mt-1.5 h-0.5 bg-gray-100">
                   <div :class="stage.urgent ? 'bg-rose-400' : 'bg-[#2F6B3F]/40'"
                     :style="{width: stage.count > 0 ? '100%' : '0%'}" class="h-full"></div>
@@ -96,14 +98,14 @@
             <div class="px-5 py-3.5 border-b border-gray-100 flex justify-between items-center">
               <div>
                 <h2 class="text-xs font-bold text-gray-700 uppercase tracking-widest">Monitoring Persetujuan</h2>
-                <p class="text-[10px] text-gray-400 mt-0.5">5 permohonan aktif terbaru</p>
+                <p class="text-xs text-gray-400 mt-0.5">5 permohonan aktif terbaru</p>
               </div>
-              <router-link to="/biro2/pengajuan-masuk" class="text-[11px] text-[#2F6B3F] font-semibold hover:underline">Lihat Semua →</router-link>
+              <router-link to="/biro2/pengajuan-masuk" class="text-sm text-[#2F6B3F] font-semibold hover:underline">Lihat Semua →</router-link>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
                 <thead>
-                  <tr class="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50/50">
+                  <tr class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50/50">
                     <th class="px-4 py-3">ID</th>
                     <th class="px-4 py-3">Unit / Barang</th>
                     <th class="px-4 py-3">Estimasi</th>
@@ -115,21 +117,21 @@
                 </thead>
                 <tbody class="divide-y divide-gray-50">
                   <tr v-for="req in approvalRequests" :key="req.id" class="hover:bg-gray-50/60 transition-colors">
-                    <td class="px-4 py-3 font-mono text-gray-400 text-[10px] whitespace-nowrap">{{ req.id }}</td>
+                    <td class="px-4 py-3 font-mono text-gray-400 text-xs whitespace-nowrap">{{ req.id }}</td>
                     <td class="px-4 py-3">
-                      <p class="font-semibold text-gray-800 leading-tight text-[11px]">{{ req.barang }}</p>
-                      <p class="text-gray-400 text-[10px] mt-0.5">{{ req.unit }}</p>
+                      <p class="font-semibold text-gray-800 leading-tight text-sm">{{ req.barang }}</p>
+                      <p class="text-gray-400 text-xs mt-0.5">{{ req.unit }}</p>
                     </td>
-                    <td class="px-4 py-3 font-semibold text-gray-700 whitespace-nowrap text-[11px]">{{ req.anggaran }}</td>
+                    <td class="px-4 py-3 font-semibold text-gray-700 whitespace-nowrap text-sm">{{ req.anggaran }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">
                       <span :class="statusClass(req.status)" class="text-[9px] font-bold px-2 py-1 border uppercase tracking-wide">{{ req.status }}</span>
                     </td>
-                    <td class="px-4 py-3 text-gray-500 text-[11px] whitespace-nowrap">{{ req.pendingDi || '—' }}</td>
+                    <td class="px-4 py-3 text-gray-500 text-sm whitespace-nowrap">{{ req.pendingDi || '—' }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">
-                      <span :class="req.slaOverdue ? 'text-rose-600 font-bold' : 'text-gray-500'" class="text-[11px]">{{ req.sla }}</span>
+                      <span :class="req.slaOverdue ? 'text-rose-600 font-bold' : 'text-gray-500'" class="text-sm">{{ req.sla }}</span>
                     </td>
                     <td class="px-4 py-3 text-right">
-                      <button class="text-[10px] font-bold text-[#2F6B3F] border border-[#2F6B3F] px-2.5 py-1 hover:bg-[#2F6B3F] hover:text-white transition-colors">
+                      <button class="text-xs font-bold text-[#2F6B3F] border border-[#2F6B3F] px-2.5 py-1 hover:bg-[#2F6B3F] hover:text-white transition-colors">
                         Detail
                       </button>
                     </td>
@@ -144,9 +146,9 @@
             <div class="px-5 py-3.5 border-b border-gray-100 flex justify-between items-center">
               <div>
                 <h2 class="text-xs font-bold text-gray-700 uppercase tracking-widest">Aktivitas Terkini</h2>
-                <p class="text-[10px] text-gray-400 mt-0.5">5 aktivitas terakhir</p>
+                <p class="text-xs text-gray-400 mt-0.5">5 aktivitas terakhir</p>
               </div>
-              <router-link to="/biro2/audit-aktivitas" class="text-[11px] text-[#2F6B3F] font-semibold hover:underline">Semua →</router-link>
+              <router-link to="/biro2/audit-aktivitas" class="text-sm text-[#2F6B3F] font-semibold hover:underline">Semua →</router-link>
             </div>
             <div class="p-4 space-y-0 relative">
               <div class="absolute left-[26px] top-6 bottom-6 w-px bg-gray-100"></div>
@@ -155,12 +157,12 @@
                   <div :class="evt.dotColor" class="w-2.5 h-2.5 rounded-full border-2 border-white shadow-sm"></div>
                 </div>
                 <div class="flex-1 min-w-0">
-                  <p class="text-[11px] text-gray-700 leading-snug">
+                  <p class="text-sm text-gray-700 leading-snug">
                     <span :class="evt.actorColor" class="font-bold">{{ evt.actor }} - </span>
                     <span class="text-gray-600"> {{ evt.action }}</span>
                   </p>
-                  <p class="text-[10px] font-mono text-gray-400 mt-0.5">{{ evt.ref }}</p>
-                  <p class="text-[10px] text-gray-400 mt-0.5">{{ evt.time }}</p>
+                  <p class="text-xs font-mono text-gray-400 mt-0.5">{{ evt.ref }}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ evt.time }}</p>
                 </div>
               </div>
             </div>

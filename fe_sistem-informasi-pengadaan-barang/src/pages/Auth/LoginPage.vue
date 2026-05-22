@@ -23,7 +23,6 @@
         </div>
       </div>
 
-      <!-- Right Side (Gold) -->
       <div class="w-full md:w-1/2 bg-[#F7C85C] p-12 flex flex-col justify-between">
         <div class="w-full max-w-sm mx-auto flex-1 flex flex-col justify-center">
           <h1 class="text-3xl font-bold text-gray-900 text-center mb-8">SIP UKDW</h1>
