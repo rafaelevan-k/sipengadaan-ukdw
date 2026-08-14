@@ -75,7 +75,7 @@ const form = reactive({
 })
 
 const handleLogin = () => {
-  // Mock login - redirect to dashboard Biro 2
-  router.push('/biro2/dashboard')
+  // Sementara belum ada auth, form langsung membuka dashboard Kepala Biro 2.
+  router.push({ name: 'KepalaDashboard' })
 }
 </script>

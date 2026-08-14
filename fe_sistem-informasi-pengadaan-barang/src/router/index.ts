@@ -30,4 +30,7 @@ const router = createRouter({
   ]
 });
 
+// Route guard berbasis role baru akan diaktifkan setelah autentikasi tersedia.
+// Metadata allowedRoles pada setiap route tetap disimpan sebagai persiapan integrasi auth.
+
 export default router;

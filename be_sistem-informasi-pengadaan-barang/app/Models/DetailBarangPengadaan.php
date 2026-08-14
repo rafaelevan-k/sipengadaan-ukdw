@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class DetailBarangPengadaan extends Model
+{
+    protected $table = 'detail_barang_pengadaan';
+
+    protected $primaryKey = 'detail_id';
+
+    public $timestamps = false;
+
+    protected $fillable = [
+        'permohonan_id',
+        'nama_barang',
+        'detail_jumlah',
+        'spesifikasi',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'detail_jumlah' => 'integer',
+        ];
+    }
+
+    public function permohonanPengadaan(): BelongsTo
+    {
+        return $this->belongsTo(PermohonanPengadaan::class, 'permohonan_id', 'permohonan_id');
+    }
+}

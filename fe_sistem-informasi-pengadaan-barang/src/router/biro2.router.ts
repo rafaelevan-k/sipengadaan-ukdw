@@ -1,24 +1,68 @@
 import DashboardPage from '../pages/Biro2/DashboardPage.vue'
+import Biro2LogistikDashboard from '../pages/Biro2/Dashboards/Biro2LogistikDashboard.vue'
+import Biro2KasirDashboard from '../pages/Biro2/Dashboards/Biro2KasirDashboard.vue'
+import Biro2KasirRiwayatPembayaranPage from '../pages/Biro2/Biro2KasirRiwayatPembayaranPage.vue'
 import PengajuanMasukPage from '../pages/Biro2/PengajuanMasukPage.vue'
 import MonitoringAnggaranPage from '../pages/Biro2/MonitoringAnggaranPage.vue'
 import ProsePengadaanPage from '../pages/Biro2/ProsePengadaanPage.vue'
 import PembelianSupplierPage from '../pages/Biro2/PembelianSupplierPage.vue'
+import DataSupplierPage from '../pages/Biro2/DataSupplierPage.vue'
 import InvoicePembayaranPage from '../pages/Biro2/InvoicePembayaranPage.vue'
 import DistribusiBarangPage from '../pages/Biro2/DistribusiBarangPage.vue'
 import LaporanKerusakanPage from '../pages/Biro2/LaporanKerusakanPage.vue'
 import AuditAktivitasPage from '../pages/Biro2/AuditAktivitasPage.vue'
 import LaporanPengadaanPage from '../pages/Biro2/LaporanPengadaanPage.vue'
 import RiwayatPengadaanPage from '../pages/Biro2/RiwayatPengadaanPage.vue'
+import AccessDeniedPage from '../pages/Biro2/AccessDeniedPage.vue'
+
+// Role definitions
+const ROLE_KEPALA = 'kepala_biro_2'
+const ROLE_LOGISTIK = 'unit_logistik_inventaris'
+const ROLE_KASIR = 'unit_kasir'
+
 export default [
-  { path: '/biro2/dashboard', name: 'Biro2Dashboard', component: DashboardPage, meta: { title: 'Utama', subtitle: 'Dashboard' } },
-  { path: '/biro2/pengajuan-masuk', name: 'Biro2PengajuanMasuk', component: PengajuanMasukPage, meta: { title: 'Utama', subtitle: 'Pengajuan Masuk' } },
-  { path: '/biro2/monitoring-anggaran', name: 'Biro2MonitoringAnggaran', component: MonitoringAnggaranPage, meta: { title: 'Operasional', subtitle: 'Monitoring Anggaran' } },
-  { path: '/biro2/proses-pengadaan', name: 'Biro2ProsePengadaan', component: ProsePengadaanPage, meta: { title: 'Operasional', subtitle: 'Proses Pengadaan' } },
-  { path: '/biro2/pembelian-supplier', name: 'Biro2PembelianSupplier', component: PembelianSupplierPage, meta: { title: 'Operasional', subtitle: 'Pembelian & Supplier' } },
-  { path: '/biro2/invoice-pembayaran', name: 'Biro2InvoicePembayaran', component: InvoicePembayaranPage, meta: { title: 'Operasional', subtitle: 'Invoice & Pembayaran' } },
-  { path: '/biro2/distribusi-barang', name: 'Biro2DistribusiBarang', component: DistribusiBarangPage, meta: { title: 'Operasional', subtitle: 'Distribusi Barang' } },
-  { path: '/biro2/laporan-kerusakan', name: 'Biro2LaporanKerusakan', component: LaporanKerusakanPage, meta: { title: 'Verifikasi', subtitle: 'Laporan Kerusakan' } },
-  { path: '/biro2/audit-aktivitas', name: 'Biro2AuditAktivitas', component: AuditAktivitasPage, meta: { title: 'Verifikasi', subtitle: 'Log Aktivitas' } },
-  { path: '/biro2/laporan-pengadaan', name: 'Biro2LaporanPengadaan', component: LaporanPengadaanPage, meta: { title: 'Pelaporan', subtitle: 'Laporan Pengadaan' } },
-  { path: '/biro2/riwayat-pengadaan', name: 'Biro2RiwayatPengadaan', component: RiwayatPengadaanPage, meta: { title: 'Pelaporan', subtitle: 'Riwayat Pengadaan' } },
+  // Redirect sementara selama autentikasi belum tersedia.
+  { path: '/biro2', redirect: { name: 'KepalaDashboard' } },
+  { path: '/biro2/dashboard', redirect: { name: 'KepalaDashboard' } },
+  { path: '/biro2/kepala', redirect: { name: 'KepalaDashboard' } },
+
+  // ==========================================
+  // ROUTE KEPALA BIRO 2
+  // ==========================================
+  { path: '/biro2/kepala/dashboard', name: 'KepalaDashboard', component: DashboardPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/pengajuan-masuk', name: 'KepalaPengajuanMasuk', component: PengajuanMasukPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/monitoring-anggaran', name: 'KepalaMonitoringAnggaran', component: MonitoringAnggaranPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/proses-pengadaan', name: 'KepalaProsesPengadaan', component: ProsePengadaanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/pembelian-supplier', name: 'KepalaPembelianSupplier', component: PembelianSupplierPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/data-supplier', name: 'KepalaDataSupplier', component: DataSupplierPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/invoice-pembayaran', name: 'KepalaInvoicePembayaran', component: InvoicePembayaranPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/distribusi-barang', name: 'KepalaDistribusiBarang', component: DistribusiBarangPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/laporan-kerusakan', name: 'KepalaLaporanKerusakan', component: LaporanKerusakanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/log-aktivitas', name: 'KepalaLogAktivitas', component: AuditAktivitasPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/laporan-pengadaan', name: 'KepalaLaporanPengadaan', component: LaporanPengadaanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/riwayat-pengadaan', name: 'KepalaRiwayatPengadaan', component: RiwayatPengadaanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+
+  // ==========================================
+  // ROUTE UNIT LOGISTIK & INVENTARIS
+  // ==========================================
+  { path: '/biro2/logistik/dashboard', name: 'LogistikDashboard', component: Biro2LogistikDashboard, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/pengajuan-masuk', name: 'LogistikPengajuanMasuk', component: PengajuanMasukPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/proses-pengadaan', name: 'LogistikProsesPengadaan', component: ProsePengadaanPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/pembelian-supplier', name: 'LogistikPembelianSupplier', component: PembelianSupplierPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/data-supplier', name: 'LogistikDataSupplier', component: DataSupplierPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/distribusi-barang', name: 'LogistikDistribusiBarang', component: DistribusiBarangPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/laporan-kerusakan', name: 'LogistikLaporanKerusakan', component: LaporanKerusakanPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+  { path: '/biro2/logistik/riwayat-pengadaan', name: 'LogistikRiwayatPengadaan', component: RiwayatPengadaanPage, meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA] } },
+
+  // ==========================================
+  // ROUTE UNIT KASIR
+  // ==========================================
+  { path: '/biro2/kasir/dashboard', name: 'KasirDashboard', component: Biro2KasirDashboard, meta: { allowedRoles: [ROLE_KASIR, ROLE_KEPALA] } },
+  { path: '/biro2/kasir/invoice-pembayaran', name: 'KasirInvoicePembayaran', component: InvoicePembayaranPage, meta: { allowedRoles: [ROLE_KASIR, ROLE_KEPALA] } },
+  { path: '/biro2/kasir/riwayat-pembayaran', name: 'KasirRiwayatPembayaran', component: Biro2KasirRiwayatPembayaranPage, meta: { allowedRoles: [ROLE_KASIR, ROLE_KEPALA] } },
+
+  // ==========================================
+  // ACCESS DENIED PAGE
+  // ==========================================
+  { path: '/biro2/access-denied', name: 'Biro2AccessDenied', component: AccessDeniedPage },
 ]

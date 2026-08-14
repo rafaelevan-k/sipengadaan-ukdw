@@ -4,7 +4,7 @@
     <!-- Left: Breadcrumb & Context -->
     <div class="flex-1 flex items-center">
       <nav class="flex text-sm font-medium text-gray-500 tracking-tight">
-        <router-link to="/biro2/dashboard" class="text-[#2F6B3F] hover:underline cursor-pointer">Biro 2</router-link>
+        <router-link :to="dashboardRoute" class="text-[#2F6B3F] hover:underline cursor-pointer">Biro 2</router-link>
         <span class="mx-2 text-gray-400">/</span>
         <span class="text-[#2F6B3F] cursor-default">{{ route.meta?.title || 'Utama' }}</span>
         <span class="mx-2 text-gray-400">/</span>
@@ -48,7 +48,15 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
+
+const dashboardRoute = computed(() => {
+  if (route.path.startsWith('/biro2/logistik')) return { name: 'LogistikDashboard' }
+  if (route.path.startsWith('/biro2/kasir')) return { name: 'KasirDashboard' }
+
+  return { name: 'KepalaDashboard' }
+})
 </script>

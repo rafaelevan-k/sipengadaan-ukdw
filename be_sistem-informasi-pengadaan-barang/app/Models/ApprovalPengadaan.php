@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ApprovalPengadaan extends Model
+{
+    protected $table = 'approval_pengadaan';
+
+    protected $primaryKey = 'approval_id';
+
+    public $timestamps = false;
+
+    protected $fillable = [
+        'permohonan_id',
+        'user_id',
+        'approval_level',
+        'approval_status',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'approval_level' => 'integer',
+        ];
+    }
+
+    public function permohonanPengadaan(): BelongsTo
+    {
+        return $this->belongsTo(PermohonanPengadaan::class, 'permohonan_id', 'permohonan_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id', 'user_id');
+    }
+}
