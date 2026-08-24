@@ -151,15 +151,42 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 |---|---|---|
 | UI frontend | Sudah ada | Halaman utama setiap aktor sudah tersedia. |
 | Vue Router | Sudah ada | Route Unit Pemohon, KRT, Biro 2, dan WR2 tersedia. |
-| Pinia | Belum digunakan | File store tersedia tetapi masih kosong. |
-| Data frontend | Mock lokal | Data masih berupa array/ref/reactive di komponen dan halaman. |
-| HTTP client | Belum ada | Tidak ditemukan `axios`, `fetch`, API service, atau base URL API. |
+| Pinia | Sebagian | Store dashboard dan anggaran Kepala Biro 2 sudah aktif; domain lain belum seluruhnya terintegrasi. |
+| Data frontend | Sebagian | Dashboard dan monitoring anggaran Kepala Biro 2 memakai API; halaman lain masih dapat memakai data lokal/mock. |
+| HTTP client | Sudah ada | Service berbasis `fetch` tersedia untuk request GET, POST, dan PUT JSON. |
 | Auth frontend | Belum ada, disengaja | Login masih mock dan langsung menuju dashboard Kepala Biro 2. Route guard role dinonaktifkan. |
 | Migration MySQL | Sudah ada dan sudah dijalankan | Seluruh migration domain berstatus `Ran` pada database `si-pengadaan_ukdw`. |
 | Model Eloquent | Sudah ada | Primary key, fillable, cast, dan relasi dasar sudah dibuat. |
-| Laravel API route | Belum ada | `routes/api.php` belum tersedia. |
-| Controller/service/resource/request | Belum ada | Backend belum mengekspos data domain. |
-| Integrasi frontend–backend | Belum ada | Tidak ada halaman frontend yang saat ini mengambil atau menyimpan data melalui Laravel. |
+| Laravel API route | Sebagian | `routes/api.php` tersedia dan dashboard Kepala Biro 2 sudah diekspos melalui API v1. |
+| Controller/service/resource/request | Sebagian | Dashboard, anggaran, dan CRUD supplier Kepala Biro 2 sudah tersedia; resource transaksi lain belum tersedia. |
+| Integrasi frontend–backend | Sebagian | Dashboard, monitoring anggaran, dan data supplier Kepala Biro 2 mengambil data melalui Pinia dan HTTP API; halaman lain masih memakai data lokal/mock. |
+
+### 5.4 Implementasi dashboard Kepala Biro 2
+
+- Endpoint aktif: `GET /api/v1/dashboard/kepala-biro-2`.
+- Backend menghitung KPI, pipeline, lima permohonan aktif terbaru, dan aktivitas berdasarkan tanggal transaksi dari tabel domain yang tersedia.
+- Frontend `/biro2/kepala/dashboard` sudah memakai store `biro2` dan tidak lagi menampilkan angka mock.
+- Karena skema belum memiliki unit organisasi, estimasi biaya, SLA, atau audit timestamp, dashboard menampilkan nama pemohon, nilai invoice (bila tersedia), umur pengajuan, dan aktivitas bertanggal sebagai pengganti yang dapat dipertanggungjawabkan.
+- Data berumur minimal tiga hari ditandai mendesak sebagai indikator operasional sementara sampai skema SLA resmi tersedia.
+
+### 5.5 Implementasi monitoring anggaran Kepala Biro 2
+
+- Tabel `anggaran_unit` dan model `AnggaranUnit` menyimpan anggaran per kombinasi nama unit dan tahun.
+- Endpoint aktif: `GET /api/v1/anggaran`, `POST /api/v1/anggaran`, dan `PUT /api/v1/anggaran/{id}`.
+- Seluruh kolom nominal anggaran memakai MySQL `INT UNSIGNED` dan API hanya menerima JSON number integer tanpa `Rp` atau tanda titik.
+- Frontend menambahkan awalan `Rp` dan pemisah ribuan secara visual, tetapi payload tetap integer.
+- Filter tahun memakai dropdown dari tahun berjalan hingga 2025 dan langsung memuat data ketika pilihan berubah.
+- `sisa_anggaran` dihitung sebagai `total_anggaran - realisasi_pembelian`.
+- `persentase_penggunaan` dihitung sebagai `(realisasi_pembelian / total_anggaran) * 100`, dibulatkan maksimal dua desimal, dan bernilai 0 ketika total anggaran 0.
+- Persentase total lintas unit memakai jumlah realisasi dibagi jumlah anggaran, bukan rata-rata persentase setiap unit.
+
+### 5.6 Implementasi data supplier Kepala Biro 2
+
+- Endpoint aktif: `GET /api/v1/supplier`, `POST /api/v1/supplier`, `PUT /api/v1/supplier/{id}`, dan `DELETE /api/v1/supplier/{id}`.
+- ID publik supplier dibuat otomatis dari primary key internal dengan format `SUP-001`, `SUP-002`, dan seterusnya. ID publik maupun internal dilarang pada payload create/update.
+- Metadata supplier mencakup nama, nomor telepon, jenis barang, dan alamat. Data contact person tidak digunakan.
+- Supplier yang sudah direferensikan oleh pembelian tidak dapat dihapus dan API mengembalikan HTTP 409.
+- Frontend memakai konfirmasi sebelum delete. Modal hasil create berwarna hijau, update biru, dan delete merah; seluruhnya menutup otomatis setelah countdown lima detik.
 
 ## 6. Model data dan relasi
 
@@ -191,11 +218,12 @@ erDiagram
 | `approval_pengadaan` | `ApprovalPengadaan` | `approval_id` | `permohonan_id`, `user_id` | `approval_level`, `approval_status` |
 | `laporan_kerusakan` | `LaporanKerusakan` | `laporan_id` | `user_id → users` | `nama_barang`, `deskripsi`, `tgl_lapor`, `laporan_status` |
 | `verifikasi_kerusakan` | `VerifikasiKerusakan` | `verifikasi_id` | `user_id`, `laporan_id` | `hasil`, `catatan`, `verifikasi_tgl` |
-| `supplier` | `Supplier` | `supplier_id` | — | `supplier_name`, `alamat`, `no_telp` |
+| `supplier` | `Supplier` | `supplier_id` | — | `supplier_name`, `alamat`, `no_telp`, `jenis_barang`; kode publik `SUP-xxx` dihitung otomatis |
 | `pembelian` | `Pembelian` | `pembelian_id` | `permohonan_id`, `supplier_id` | `tgl_pesan`, `pembelian_status` |
 | `invoice` | `Invoice` | `invoice_id` | `pembelian_id → pembelian` | `invoice_nomor`, `tgl`, `total`, `invoice_file` |
 | `pembayaran` | `Pembayaran` | `pembayaran_id` | `invoice_id → invoice` | `pembayaran_jenis`, `pembayaran_jumlah`, `pembayaran_tgl`, `pembayaran_status` |
 | `distribusi_barang` | `DistribusiBarang` | `distribusi_id` | `pembelian_id → pembelian` | `distribusi_tgl`, `penerima`, `distribusi_status` |
+| `anggaran_unit` | `AnggaranUnit` | `anggaran_id` | — | `nama_unit`, `tahun_anggaran`, `total_anggaran`, `total_permohonan`, `total_disetujui`, `realisasi_pembelian`, timestamps |
 
 Tabel Laravel non-domain yang juga tersedia: `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, dan `failed_jobs`.
 
@@ -203,8 +231,9 @@ Tabel Laravel non-domain yang juga tersedia: `password_reset_tokens`, `sessions`
 
 - Semua primary key domain menggunakan `BIGINT` auto-increment dengan nama khusus dari ERD.
 - Semua model memakai nama tabel eksplisit bila tidak sesuai pluralisasi Laravel.
-- Model selain `User` tidak menggunakan timestamps karena ERD tidak mendefinisikannya.
+- Model ERD lama selain `User` tidak menggunakan timestamps; tabel baru `anggaran_unit` memakai timestamps untuk mencatat perubahan anggaran.
 - Nominal `invoice.total` dan `pembayaran.pembayaran_jumlah` memakai `DECIMAL(18,2)`.
+- Nominal pada `anggaran_unit` memakai `INT UNSIGNED`; sisa dan persentase tidak disimpan karena selalu dihitung dari nilai dasarnya.
 - Status masih berupa string dan belum dibatasi enum.
 - Detail barang, approval, dan verifikasi dapat terhapus mengikuti parent tertentu sesuai aturan cascade migration.
 - User, supplier, pembelian, invoice, dan pembayaran yang sudah direferensikan memakai pembatasan delete untuk menjaga histori.
@@ -213,7 +242,7 @@ Tabel Laravel non-domain yang juga tersedia: `password_reset_tokens`, `sessions`
 
 ### 7.1 Catatan penting
 
-Semua hubungan pada tabel berikut adalah **target integrasi**, bukan koneksi yang sudah aktif. Endpoint dan controller belum dibuat.
+Hubungan pada tabel berikut adalah target integrasi, kecuali endpoint dashboard, anggaran, dan supplier Kepala Biro 2 yang sudah aktif. Endpoint dan controller resource lain belum dibuat.
 
 Konvensi API yang disarankan adalah `/api/v1`. Nama final endpoint boleh disesuaikan, tetapi resource dan flow bisnisnya harus tetap sama.
 
@@ -252,10 +281,10 @@ Base route: `/biro2/kepala`. Route `/biro2`, `/biro2/dashboard`, dan `/biro2/kep
 |---|---|---|---|
 | `/dashboard` | KPI dan pipeline seluruh pengadaan | Semua model domain | `GET /api/v1/dashboard/kepala-biro-2` |
 | `/pengajuan-masuk` | Verifikasi, revisi, approval, atau penolakan | `PermohonanPengadaan`, `DetailBarangPengadaan`, `ApprovalPengadaan`, `User` | `GET /api/v1/permohonan-pengadaan`; `POST /api/v1/permohonan-pengadaan/{id}/approval` |
-| `/monitoring-anggaran` | Monitoring anggaran | Belum ada model anggaran | `GET /api/v1/laporan/anggaran` setelah skema anggaran ditentukan |
+| `/monitoring-anggaran` | Melihat, membuat, dan memperbarui anggaran per unit/tahun | `AnggaranUnit` | `GET /api/v1/anggaran`; `POST /api/v1/anggaran`; `PUT /api/v1/anggaran/{id}` |
 | `/proses-pengadaan` | Melihat pipeline lintas tahap | Agregat permohonan–approval–pembelian–pembayaran–distribusi | `GET /api/v1/permohonan-pengadaan/pipeline` |
 | `/pembelian-supplier` | Monitoring pembelian dan supplier | `Pembelian`, `Supplier`, `PermohonanPengadaan` | `/api/v1/pembelian`, `/api/v1/supplier` |
-| `/data-supplier` | CRUD supplier | `Supplier` | `/api/v1/supplier` |
+| `/data-supplier` | CRUD supplier, kode publik otomatis, dan proteksi delete | `Supplier` | `GET`, `POST`, `PUT`, `DELETE /api/v1/supplier` |
 | `/invoice-pembayaran` | Monitoring invoice dan pembayaran | `Invoice`, `Pembayaran`, `Pembelian`, `Supplier` | `/api/v1/invoice`, `/api/v1/pembayaran` |
 | `/distribusi-barang` | Monitoring distribusi | `DistribusiBarang`, `Pembelian`, `DetailBarangPengadaan` | `/api/v1/distribusi-barang` |
 | `/laporan-kerusakan` | Monitoring laporan dan hasil KRT | `LaporanKerusakan`, `VerifikasiKerusakan` | `/api/v1/laporan-kerusakan` |
@@ -356,10 +385,10 @@ Halaman status, dashboard, dan laporan tidak cukup menggunakan satu tabel. Endpo
 | Nomor referensi | UI memakai `PRM-2026-...`, `PGD-...`, `INV-...`, `PAY-...`, dan `DST-...`; database memakai BIGINT. | Tentukan apakah perlu kolom nomor referensi unik terpisah. Jangan mengganti primary key tanpa migration baru. |
 | Login/NIK | Form login memakai NIK, tetapi `users` tidak memiliki kolom NIK. | Tambahkan identifier yang disepakati sebelum auth dibuat. |
 | Unit organisasi | UI menampilkan fakultas/biro/unit, tetapi belum ada tabel atau FK unit. | Buat desain master unit organisasi. |
-| Anggaran/estimasi | UI memakai estimasi dan monitoring anggaran, tetapi schema hanya memiliki total invoice. | Tentukan tabel anggaran dan estimasi biaya per detail/permohonan. |
+| Anggaran/estimasi | Monitoring anggaran per unit/tahun sudah memakai `anggaran_unit`; estimasi biaya per detail/permohonan masih belum tersedia. | Tentukan estimasi biaya transaksi dan relasinya bila pengajuan membutuhkan nilai estimasi. |
 | Laporan ke permohonan | Flow mengonversi barang rusak menjadi pengadaan, tetapi tidak ada FK penghubung. | Tambahkan relasi eksplisit atau tabel konversi. |
 | Lampiran kerusakan | Form UI meminta foto/lokasi kerusakan; schema tidak menyimpannya. | Tentukan kolom lokasi dan tabel/file lampiran. |
-| Supplier | UI mempunyai `contact_person`, `jenis_barang`, dan informasi tambahan; schema hanya nama, alamat, telepon. | Selaraskan field sebelum CRUD API dibuat. |
+| Supplier | CRUD API aktif dan `jenis_barang` sudah tersedia; master kategori supplier masih berupa daftar aplikasi. | Buat tabel master kategori bila kategori perlu dikelola secara dinamis. |
 | Approval | UI membutuhkan tanggal, catatan, alasan revisi/penolakan, dan indikator perlu WR2; schema belum memilikinya. | Tambahkan field audit keputusan yang diperlukan. |
 | Purchase order | UI menyebut PO, harga, dan konfirmasi pembelian; schema pembelian belum memiliki nomor PO atau nilai pembelian. | Tentukan struktur PO dan detail harga. |
 | Audit log | Ada halaman Log Aktivitas, tetapi tidak ada tabel audit. | Tentukan strategi audit trail. |

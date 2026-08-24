@@ -17,7 +17,13 @@ class Supplier extends Model
         'supplier_name',
         'alamat',
         'no_telp',
+        'jenis_barang',
     ];
+
+    public function kodeSupplier(): string
+    {
+        return sprintf('SUP-%03d', $this->supplier_id);
+    }
 
     public function pembelian(): HasMany
     {

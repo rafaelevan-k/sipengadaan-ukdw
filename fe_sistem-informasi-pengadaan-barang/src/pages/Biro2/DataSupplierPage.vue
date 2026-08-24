@@ -1,200 +1,90 @@
 <template>
   <Biro2Layout>
-    <div class="bg-gray-50 min-h-full">
-      <!-- Page Header -->
-      <div class="bg-white border-b border-gray-200 px-8 py-4">
-        <div class="flex justify-between items-center">
+    <div class="min-h-full bg-gray-50">
+      <header class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
+        <div class="flex items-center justify-between gap-4">
           <div>
             <h1 class="text-2xl font-light tracking-tight text-gray-900">Data Supplier</h1>
-            <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">
-              Kelola data supplier pengadaan barang UKDW
+            <p class="mt-1 text-sm font-medium uppercase tracking-widest text-gray-400">
+              Kelola supplier pengadaan barang UKDW
             </p>
           </div>
-          <div class="flex items-center gap-3">
-            <button
-              @click="openCreateModal"
-              class="text-sm font-bold text-white bg-[#2F6B3F] hover:bg-[#245230] px-4 py-2 transition-colors flex items-center gap-2"
+          <button
+            type="button"
+            class="flex items-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230]"
+            @click="openCreateModal"
+          >
+            <span class="text-lg leading-none">+</span> Tambah Supplier
+          </button>
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-[1400px] space-y-5 px-5 py-6 lg:px-8">
+        <div
+          v-if="error && !showFormModal"
+          class="flex items-center justify-between gap-4 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          <span>{{ error }}</span>
+          <button type="button" class="font-bold hover:underline" @click="store.fetchAll">
+            Coba lagi
+          </button>
+        </div>
+
+        <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <article
+            v-for="summary in summaries"
+            :key="summary.label"
+            class="border border-gray-200 bg-white p-5"
+          >
+            <p class="text-xs font-bold uppercase tracking-widest text-gray-400">
+              {{ summary.label }}
+            </p>
+            <p class="mt-3 text-4xl font-extralight text-gray-900">{{ summary.value }}</p>
+            <p class="mt-1 text-xs text-gray-400">{{ summary.description }}</p>
+          </article>
+        </section>
+
+        <section class="border border-gray-200 bg-white p-4">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Cari ID, nama, atau nomor telepon..."
+              class="bg-gray-50 border border-gray-300 px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-300 focus:border-[#2F6B3F] md:col-span-2"
+            />
+            <select
+              v-model="filterJenis"
+              class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              Tambah Supplier
+              <option value="">Semua Jenis Barang</option>
+              <option v-for="jenis in jenisBarangOptions" :key="jenis" :value="jenis">
+                {{ jenis }}
+              </option>
+            </select>
+            <button
+              type="button"
+              class="border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-200"
+              @click="resetFilters"
+            >
+              Reset Filter
             </button>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-5">
-        <!-- Summary Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Total Supplier
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Seluruh supplier terdaftar</p>
-              </div>
-              <div class="bg-blue-50 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalSupplier
-                }}</span>
-              </div>
-            </div>
+        <section class="overflow-hidden border border-gray-200 bg-white">
+          <div v-if="loading" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
+            Memuat data supplier...
           </div>
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Supplier Aktif
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Supplier yang aktif digunakan</p>
-              </div>
-              <div class="bg-emerald-50 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-emerald-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalSupplier
-                }}</span>
-              </div>
-            </div>
-          </div>
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Jenis Barang
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Kategori barang terdaftar</p>
-              </div>
-              <div class="bg-purple-50 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-purple-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalKategori
-                }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Filter & Search Section -->
-        <div class="bg-white border border-gray-200 p-4">
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div class="md:col-span-2 relative">
-              <input
-                type="text"
-                v-model="searchQuery"
-                placeholder="Cari Nama Supplier atau Kontak..."
-                class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
-              />
-              <svg
-                class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
-            <div>
-              <select
-                v-model="filterJenis"
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-              >
-                <option value="">Semua Jenis Barang</option>
-                <option v-for="jenis in jenisBarangOptions" :key="jenis" :value="jenis">
-                  {{ jenis }}
-                </option>
-              </select>
-            </div>
-            <div>
-              <button
-                @click="resetFilters"
-                class="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 text-sm font-bold transition-colors"
-              >
-                Reset Filter
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Supplier Table -->
-        <div class="bg-white border border-gray-200 overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm whitespace-nowrap">
+          <div v-else class="overflow-x-auto">
+            <table class="w-full whitespace-nowrap text-left text-sm">
               <thead>
                 <tr
-                  class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50"
+                  class="border-b border-gray-100 bg-gray-50 text-xs font-bold uppercase tracking-widest text-gray-400"
                 >
                   <th class="px-5 py-4">ID Supplier</th>
                   <th class="px-5 py-4">Nama Supplier</th>
-                  <th class="px-5 py-4">Alamat</th>
-                  <th class="px-5 py-4">Contact Person</th>
                   <th class="px-5 py-4">Jenis Barang</th>
+                  <th class="px-5 py-4">Nomor Telepon</th>
                   <th class="px-5 py-4 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -202,257 +92,231 @@
                 <tr
                   v-for="supplier in filteredSuppliers"
                   :key="supplier.supplier_id"
-                  class="hover:bg-gray-50/50 transition-colors"
+                  class="transition-colors hover:bg-gray-50/60"
                 >
-                  <td class="px-5 py-4">
-                    <p class="font-mono text-gray-500 text-xs">{{ supplier.supplier_id }}</p>
+                  <td class="px-5 py-4 font-mono text-xs font-bold text-[#2F6B3F]">
+                    {{ supplier.supplier_code }}
                   </td>
-                  <td class="px-5 py-4">
-                    <p class="font-bold text-gray-800">{{ supplier.supplier_name }}</p>
-                  </td>
-                  <td
-                    class="px-5 py-4 text-xs text-gray-500 max-w-xs truncate"
-                    :title="supplier.alamat"
-                  >
-                    {{ supplier.alamat }}
-                  </td>
-                  <td class="px-5 py-4 text-gray-700 font-medium">
-                    {{ supplier.contact_person }}
-                  </td>
+                  <td class="px-5 py-4 font-bold text-gray-800">{{ supplier.supplier_name }}</td>
                   <td class="px-5 py-4">
                     <span
-                      class="px-2 py-1 text-[10px] font-bold uppercase tracking-widest border bg-blue-50 text-blue-700 border-blue-200 inline-block"
+                      class="inline-block border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-700"
+                      >{{ supplier.jenis_barang }}</span
                     >
-                      {{ supplier.jenis_barang }}
-                    </span>
                   </td>
+                  <td class="px-5 py-4 text-gray-600">{{ supplier.no_telp }}</td>
                   <td class="px-5 py-4">
                     <div class="flex items-center justify-center gap-2">
                       <button
+                        type="button"
+                        class="border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-100"
                         @click="openDetailModal(supplier)"
-                        class="text-xs font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-100 transition-colors"
                       >
                         Detail
                       </button>
                       <button
+                        type="button"
+                        class="border border-blue-300 px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50"
                         @click="openEditModal(supplier)"
-                        class="text-xs font-bold text-blue-600 border border-blue-300 px-3 py-1.5 hover:bg-blue-50 transition-colors"
                       >
                         Edit
                       </button>
                       <button
-                        @click="confirmDelete(supplier)"
-                        class="text-xs font-bold text-rose-600 border border-rose-300 px-3 py-1.5 hover:bg-rose-50 transition-colors"
+                        type="button"
+                        class="border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                        @click="openDeleteConfirmation(supplier)"
                       >
-                        Hapus
+                        Delete
                       </button>
                     </div>
                   </td>
                 </tr>
                 <tr v-if="filteredSuppliers.length === 0">
-                  <td colspan="6" class="px-5 py-8 text-center text-sm text-gray-500">
+                  <td colspan="5" class="px-5 py-10 text-center text-sm text-gray-500">
                     Tidak ada data supplier yang ditemukan.
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
     </div>
 
-    <!-- Modals -->
-    <!-- Form Modal (Create & Edit) -->
     <div v-if="showFormModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" @click="closeFormModal"></div>
       <div
-        class="bg-white border border-gray-200 shadow-xl w-full max-w-lg z-10 overflow-hidden flex flex-col max-h-[90vh]"
+        class="relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden border border-gray-200 bg-white shadow-xl"
       >
         <div
-          class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50"
+          class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4"
         >
-          <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">
-            {{ isEdit ? 'Edit Supplier' : 'Tambah Supplier' }}
-          </h3>
-          <button
-            @click="closeFormModal"
-            class="text-gray-400 hover:text-gray-600 transition-colors focus:outline-none"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+              {{ editingId ? 'Edit Supplier' : 'Tambah Supplier' }}
+            </h2>
+            <p class="mt-1 text-xs text-gray-400">
+              {{ editingCode || 'ID Supplier dibuat otomatis setelah data disimpan.' }}
+            </p>
+          </div>
+          <button type="button" class="text-gray-400 hover:text-gray-600" @click="closeFormModal">
+            ✕
           </button>
         </div>
-        <div class="p-6 overflow-y-auto flex-1">
-          <form @submit.prevent="submitForm" class="space-y-5">
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5"
-                >Nama Supplier <span class="text-rose-500">*</span></label
+        <form class="overflow-y-auto" @submit.prevent="submitForm">
+          <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >Nama Supplier</label
               >
               <input
-                type="text"
-                v-model="formData.supplier_name"
+                v-model.trim="form.supplier_name"
                 required
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700"
-                placeholder="Masukkan nama supplier"
+                maxlength="255"
+                placeholder="Contoh: PT Teknologi Nusantara"
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none placeholder:text-gray-300 focus:border-[#2F6B3F]"
               />
+              <p v-if="fieldError('supplier_name')" class="mt-1 text-xs text-rose-600">
+                {{ fieldError('supplier_name') }}
+              </p>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5"
-                >Contact Person <span class="text-rose-500">*</span></label
+            <div class="sm:col-span-2">
+              <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >Nomor Telepon</label
               >
               <input
-                type="text"
-                v-model="formData.contact_person"
+                v-model.trim="form.no_telp"
                 required
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700"
-                placeholder="Contoh: 081234567890"
+                maxlength="30"
+                inputmode="tel"
+                placeholder="Contoh: 0274-555123 atau 081234567890"
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none placeholder:text-gray-300 focus:border-[#2F6B3F]"
               />
+              <p v-if="fieldError('no_telp')" class="mt-1 text-xs text-rose-600">
+                {{ fieldError('no_telp') }}
+              </p>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5"
-                >Jenis Barang <span class="text-rose-500">*</span></label
+            <div class="sm:col-span-2">
+              <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >Jenis Barang</label
               >
               <select
-                v-model="formData.jenis_barang"
+                v-model="form.jenis_barang"
                 required
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700"
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-[#2F6B3F]"
+                :class="form.jenis_barang ? 'text-gray-700' : 'text-gray-300'"
               >
-                <option value="" disabled>Pilih jenis barang</option>
-                <option v-for="jenis in jenisBarangOptions" :key="jenis" :value="jenis">
+                <option value="" disabled>Pilih jenis barang supplier</option>
+                <option
+                  v-for="jenis in jenisBarangOptions"
+                  :key="jenis"
+                  :value="jenis"
+                  class="text-gray-700"
+                >
                   {{ jenis }}
                 </option>
               </select>
+              <p v-if="fieldError('jenis_barang')" class="mt-1 text-xs text-rose-600">
+                {{ fieldError('jenis_barang') }}
+              </p>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5"
-                >Alamat <span class="text-rose-500">*</span></label
+            <div class="sm:col-span-2">
+              <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >Alamat</label
               >
               <textarea
-                v-model="formData.alamat"
+                v-model.trim="form.alamat"
                 required
+                maxlength="2000"
                 rows="3"
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700"
-                placeholder="Alamat lengkap supplier"
+                placeholder="Contoh: Jl. Dr. Wahidin Sudirohusodo No. 5, Yogyakarta"
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm outline-none placeholder:text-gray-300 focus:border-[#2F6B3F]"
               ></textarea>
+              <p v-if="fieldError('alamat')" class="mt-1 text-xs text-rose-600">
+                {{ fieldError('alamat') }}
+              </p>
             </div>
-          </form>
-        </div>
-        <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-          <button
-            type="button"
-            @click="closeFormModal"
-            class="text-xs font-bold text-gray-600 border border-gray-300 px-4 py-2 hover:bg-gray-100 transition-colors"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            @click="submitForm"
-            class="text-xs font-bold text-white bg-[#2F6B3F] border border-[#2F6B3F] px-4 py-2 hover:bg-[#245230] transition-colors"
-          >
-            {{ isEdit ? 'Simpan Perubahan' : 'Simpan Supplier' }}
-          </button>
-        </div>
+            <div
+              v-if="error"
+              class="sm:col-span-2 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+            >
+              {{ error }}
+            </div>
+          </div>
+          <div class="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
+            <button
+              type="button"
+              class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+              @click="closeFormModal"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              :disabled="saving"
+              class="bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:opacity-60"
+            >
+              {{ saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Supplier' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
-    <!-- Detail Modal -->
-    <div v-if="showDetailModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      v-if="selectedSupplier && showDetailModal"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
       <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" @click="closeDetailModal"></div>
-      <div
-        class="bg-white border border-gray-200 shadow-xl w-full max-w-md z-10 overflow-hidden flex flex-col"
-      >
+      <div class="relative z-10 w-full max-w-lg border border-gray-200 bg-white shadow-xl">
         <div
-          class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50"
+          class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4"
         >
-          <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">Detail Supplier</h3>
-          <button
-            @click="closeDetailModal"
-            class="text-gray-400 hover:text-gray-600 transition-colors focus:outline-none"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
+          <h2 class="text-sm font-bold uppercase tracking-widest text-gray-800">Detail Supplier</h2>
+          <button type="button" class="text-gray-400 hover:text-gray-600" @click="closeDetailModal">
+            ✕
           </button>
         </div>
-        <div class="p-6">
-          <div class="space-y-5">
-            <div>
-              <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
-                ID Supplier
-              </p>
-              <p class="text-sm font-mono text-gray-900">{{ selectedSupplier.supplier_id }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
-                Nama Supplier
-              </p>
-              <p class="text-sm font-bold text-gray-900">{{ selectedSupplier.supplier_name }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
-                Jenis Barang
-              </p>
-              <span
-                class="px-2 py-1 text-[10px] font-bold uppercase tracking-widest border bg-blue-50 text-blue-700 border-blue-200 inline-block"
-              >
-                {{ selectedSupplier.jenis_barang }}
-              </span>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
-                Contact Person
-              </p>
-              <p class="text-sm font-medium text-gray-800">{{ selectedSupplier.contact_person }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Alamat</p>
-              <p class="text-sm text-gray-600 bg-gray-50 p-3 border border-gray-200">
-                {{ selectedSupplier.alamat }}
-              </p>
-            </div>
+        <dl class="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
+          <div>
+            <dt class="detail-label">ID Supplier</dt>
+            <dd class="font-mono font-bold text-[#2F6B3F]">{{ selectedSupplier.supplier_code }}</dd>
           </div>
-
-          <div class="mt-6 p-3 bg-blue-50 border border-blue-100 flex items-start gap-2">
-            <svg
-              class="w-4 h-4 text-blue-500 mt-0.5 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            <p class="text-[11px] text-blue-700 leading-relaxed font-medium tracking-wide">
-              Data supplier ini digunakan sebagai referensi pada proses pembelian pengadaan.
-            </p>
+          <div>
+            <dt class="detail-label">Nama Supplier</dt>
+            <dd class="font-semibold text-gray-800">{{ selectedSupplier.supplier_name }}</dd>
           </div>
-        </div>
-        <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
+          <div>
+            <dt class="detail-label">Nomor Telepon</dt>
+            <dd>{{ selectedSupplier.no_telp }}</dd>
+          </div>
+          <div>
+            <dt class="detail-label">Jenis Barang</dt>
+            <dd>{{ selectedSupplier.jenis_barang }}</dd>
+          </div>
+          <div>
+            <dt class="detail-label">Jumlah Pembelian</dt>
+            <dd>{{ selectedSupplier.jumlah_pembelian }}</dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="detail-label">Alamat</dt>
+            <dd class="border border-gray-200 bg-gray-50 p-3 text-gray-600">
+              {{ selectedSupplier.alamat }}
+            </dd>
+          </div>
+        </dl>
+        <div class="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
           <button
+            type="button"
+            class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600"
             @click="closeDetailModal"
-            class="text-xs font-bold text-gray-600 border border-gray-300 px-4 py-2 hover:bg-gray-100 transition-colors"
           >
             Tutup
           </button>
           <button
+            type="button"
+            class="border border-blue-300 px-4 py-2 text-xs font-bold text-blue-600"
             @click="editFromDetail"
-            class="text-xs font-bold text-blue-600 border border-blue-300 px-4 py-2 hover:bg-blue-50 transition-colors"
           >
             Edit Supplier
           </button>
@@ -460,71 +324,38 @@
       </div>
     </div>
 
-    <!-- Alert Modals -->
     <AppAlertModal
-      :show="alertModal.show"
-      :type="alertModal.type"
-      :title="alertModal.title"
-      :message="alertModal.message"
-      :confirmText="alertModal.confirmText"
-      :cancelText="alertModal.cancelText"
-      @confirm="handleAlertConfirm"
-      @cancel="handleAlertCancel"
-      @close="closeAlertModal"
+      :show="showDeleteConfirm"
+      type="warning"
+      title="Konfirmasi Delete Supplier"
+      :message="deleteConfirmationMessage"
+      :confirm-text="deleting ? 'Menghapus...' : 'Ya, Delete'"
+      cancel-text="Batal"
+      confirm-button-class="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600"
+      :persistent="deleting"
+      @confirm="executeDelete"
+      @cancel="closeDeleteConfirmation"
+      @close="closeDeleteConfirmation"
+    />
+
+    <AppAlertModal
+      :show="resultModal.show"
+      :type="resultModal.type"
+      :title="resultModal.title"
+      :message="`${resultModal.message} Modal akan tertutup otomatis dalam ${resultCountdown} detik.`"
+      confirm-text="Tutup sekarang"
+      @confirm="closeResultModal"
+      @close="closeResultModal"
     />
   </Biro2Layout>
 </template>
 
-<script setup>
-import { ref, computed } from 'vue'
-import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import AppAlertModal from '../../components/AppAlertModal.vue'
-
-// Dummy Data
-const suppliers = ref([
-  {
-    supplier_id: 'SUP-001',
-    supplier_name: 'PT Datascrip',
-    alamat: 'Jalan Diponegoro km 1, Yogyakarta',
-    contact_person: '0812345678',
-    jenis_barang: 'Peralatan TI',
-  },
-  {
-    supplier_id: 'SUP-002',
-    supplier_name: 'CV Maju Bersama',
-    alamat: 'Jl. Ring Road Utara Gorongan No.282, Ngropoh, Condongcatur, Kec. Depok, Sleman',
-    contact_person: '0812345678',
-    jenis_barang: 'Perabotan',
-  },
-  {
-    supplier_id: 'SUP-003',
-    supplier_name: 'PT Swadharma Sarana',
-    alamat: 'Jl. Rajawali, Mrican, Caturtunggal, Kec. Depok, Sleman',
-    contact_person: '0812345678',
-    jenis_barang: 'Elektronik',
-  },
-  {
-    supplier_id: 'SUP-004',
-    supplier_name: 'PT Mitra Informatika',
-    alamat: 'Jl. Kesehatan No. B52B, Sinduadi, Mlati, Sleman',
-    contact_person: '0812345678',
-    jenis_barang: 'Peralatan Laboratorium',
-  },
-  {
-    supplier_id: 'SUP-005',
-    supplier_name: 'CV Sumber Jaya',
-    alamat: 'Jl. Pakuningratan No.10, Cokrodiningratan, Jetis, Yogyakarta',
-    contact_person: '0812345678',
-    jenis_barang: 'ATK',
-  },
-  {
-    supplier_id: 'SUP-006',
-    supplier_name: 'PT Wahana Artha',
-    alamat: 'Graha BSM, Jl. Kayu Manis Timur No.11, Jakarta Timur',
-    contact_person: '0812345678',
-    jenis_barang: 'Perlengkapan Kantor',
-  },
-])
+import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
+import { useSupplierStore, type Supplier, type SupplierPayload } from '../../stores/supplier.store'
 
 const jenisBarangOptions = [
   'Peralatan TI',
@@ -535,199 +366,194 @@ const jenisBarangOptions = [
   'Peralatan Laboratorium',
   'Lainnya',
 ]
-
-// State
+const store = useSupplierStore()
+const { items, loading, saving, deleting, error, validationErrors } = storeToRefs(store)
 const searchQuery = ref('')
 const filterJenis = ref('')
-
 const showFormModal = ref(false)
 const showDetailModal = ref(false)
-const isEdit = ref(false)
-const selectedSupplier = ref(null)
+const showDeleteConfirm = ref(false)
+const editingId = ref<number | null>(null)
+const editingCode = ref<string | null>(null)
+const selectedSupplier = ref<Supplier | null>(null)
+const deleteTarget = ref<Supplier | null>(null)
+const resultCountdown = ref(5)
+const resultModal = reactive({ show: false, type: 'success', title: '', message: '' })
+let resultTimer: ReturnType<typeof setInterval> | null = null
 
-const formData = ref({
-  supplier_id: '',
+const emptyForm = (): SupplierPayload => ({
   supplier_name: '',
-  alamat: '',
-  contact_person: '',
+  no_telp: '',
   jenis_barang: '',
+  alamat: '',
 })
+const form = reactive<SupplierPayload>(emptyForm())
 
-// Alert Modal State
-const alertModal = ref({
-  show: false,
-  type: 'info',
-  title: '',
-  message: '',
-  confirmText: 'Ya',
-  cancelText: 'Batal',
-  actionType: '', // 'delete', 'update'
-})
-
-// Computed
 const filteredSuppliers = computed(() => {
-  return suppliers.value.filter((s) => {
-    const matchSearch =
-      s.supplier_name.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      s.contact_person.toLowerCase().includes(searchQuery.value.toLowerCase())
-    const matchJenis = filterJenis.value === '' || s.jenis_barang === filterJenis.value
-    return matchSearch && matchJenis
+  const query = searchQuery.value.toLocaleLowerCase('id')
+  return items.value.filter((supplier) => {
+    const matchesSearch = [supplier.supplier_code, supplier.supplier_name, supplier.no_telp].some(
+      (value) => value.toLocaleLowerCase('id').includes(query),
+    )
+    return matchesSearch && (!filterJenis.value || supplier.jenis_barang === filterJenis.value)
   })
 })
 
-const totalSupplier = computed(() => suppliers.value.length)
-const totalKategori = computed(() => {
-  const uniqueKategori = new Set(suppliers.value.map((s) => s.jenis_barang))
-  return uniqueKategori.size
-})
+const summaries = computed(() => [
+  { label: 'Total Supplier', value: items.value.length, description: 'Seluruh supplier terdaftar' },
+  {
+    label: 'Supplier Digunakan',
+    value: items.value.filter((item) => item.jumlah_pembelian > 0).length,
+    description: 'Sudah digunakan dalam pembelian',
+  },
+  {
+    label: 'Jenis Barang',
+    value: new Set(items.value.map((item) => item.jenis_barang)).size,
+    description: 'Kategori supplier terdaftar',
+  },
+])
 
-// Methods
-const resetFilters = () => {
+const deleteConfirmationMessage = computed(() =>
+  deleteTarget.value
+    ? `Supplier ${deleteTarget.value.supplier_code} — ${deleteTarget.value.supplier_name} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`
+    : '',
+)
+
+const fieldError = (field: string): string | null => validationErrors.value[field]?.[0] ?? null
+const resetMessages = (): void => {
+  error.value = null
+  validationErrors.value = {}
+}
+const resetFilters = (): void => {
   searchQuery.value = ''
   filterJenis.value = ''
 }
 
-const openCreateModal = () => {
-  isEdit.value = false
-  formData.value = {
-    supplier_id: `SUP-00${suppliers.value.length + 1}`,
-    supplier_name: '',
-    alamat: '',
-    contact_person: '',
-    jenis_barang: '',
-  }
+const openCreateModal = (): void => {
+  resetMessages()
+  editingId.value = null
+  editingCode.value = null
+  Object.assign(form, emptyForm())
   showFormModal.value = true
 }
 
-const openEditModal = (supplier) => {
-  isEdit.value = true
-  selectedSupplier.value = supplier
-  formData.value = { ...supplier }
+const openEditModal = (supplier: Supplier): void => {
+  resetMessages()
+  editingId.value = supplier.supplier_id
+  editingCode.value = supplier.supplier_code
+  Object.assign(form, {
+    supplier_name: supplier.supplier_name,
+    no_telp: supplier.no_telp,
+    jenis_barang: supplier.jenis_barang,
+    alamat: supplier.alamat,
+  })
   showFormModal.value = true
 }
 
-const openDetailModal = (supplier) => {
+const closeFormModal = (): void => {
+  showFormModal.value = false
+  editingId.value = null
+  editingCode.value = null
+  resetMessages()
+}
+const openDetailModal = (supplier: Supplier): void => {
   selectedSupplier.value = supplier
   showDetailModal.value = true
 }
-
-const closeDetailModal = () => {
+const closeDetailModal = (): void => {
   showDetailModal.value = false
   selectedSupplier.value = null
 }
-
-const editFromDetail = () => {
+const editFromDetail = (): void => {
+  if (!selectedSupplier.value) return
   const supplier = selectedSupplier.value
   closeDetailModal()
   openEditModal(supplier)
 }
 
-const closeFormModal = () => {
-  showFormModal.value = false
+const submitForm = async (): Promise<void> => {
+  resetMessages()
+  const action = editingId.value ? 'update' : 'create'
+  const saved = await store.save({ ...form }, editingId.value ?? undefined)
+  if (!saved) return
+  closeFormModal()
+  showResult(action, saved)
 }
 
-const submitForm = () => {
-  if (
-    !formData.value.supplier_name ||
-    !formData.value.contact_person ||
-    !formData.value.jenis_barang ||
-    !formData.value.alamat
-  ) {
-    return
-  }
-
-  if (isEdit.value) {
-    showAlertModal({
-      type: 'warning',
-      title: 'Simpan Perubahan?',
-      message: 'Pastikan data supplier yang diubah sudah benar.',
-      confirmText: 'Simpan',
-      cancelText: 'Batal',
-      actionType: 'update',
-    })
+const openDeleteConfirmation = (supplier: Supplier): void => {
+  resetMessages()
+  deleteTarget.value = supplier
+  showDeleteConfirm.value = true
+}
+const closeDeleteConfirmation = (): void => {
+  if (deleting.value) return
+  showDeleteConfirm.value = false
+  deleteTarget.value = null
+}
+const executeDelete = async (): Promise<void> => {
+  if (!deleteTarget.value || deleting.value) return
+  const supplier = deleteTarget.value
+  if (await store.remove(supplier.supplier_id)) {
+    showDeleteConfirm.value = false
+    deleteTarget.value = null
+    showResult('delete', supplier)
   } else {
-    suppliers.value.push({ ...formData.value })
-    closeFormModal()
-    showAlertModal({
-      type: 'success',
-      title: 'Data Berhasil Ditambahkan',
-      message: 'Data supplier berhasil ditambahkan.',
-      confirmText: 'Tutup',
-    })
+    showDeleteConfirm.value = false
+    deleteTarget.value = null
   }
 }
 
-const confirmDelete = (supplier) => {
-  selectedSupplier.value = supplier
-  showAlertModal({
-    type: 'warning',
-    title: 'Hapus Supplier?',
-    message:
-      'Data supplier yang dihapus tidak dapat dikembalikan. Apakah Anda yakin ingin menghapus supplier ini?',
-    confirmText: 'Ya, Hapus',
-    cancelText: 'Batalkan',
-    actionType: 'delete',
-  })
+const showResult = (action: 'create' | 'update' | 'delete', supplier: Supplier): void => {
+  closeResultModal()
+  resultCountdown.value = 5
+  Object.assign(
+    resultModal,
+    action === 'create'
+      ? {
+          show: true,
+          type: 'success',
+          title: 'Supplier Berhasil Dibuat',
+          message: `${supplier.supplier_code} berhasil ditambahkan.`,
+        }
+      : action === 'update'
+        ? {
+            show: true,
+            type: 'info',
+            title: 'Supplier Berhasil Diubah',
+            message: `${supplier.supplier_code} berhasil diperbarui.`,
+          }
+        : {
+            show: true,
+            type: 'deleted',
+            title: 'Supplier Berhasil Dihapus',
+            message: `${supplier.supplier_code} berhasil dihapus.`,
+          },
+  )
+  resultTimer = setInterval(() => {
+    resultCountdown.value -= 1
+    if (resultCountdown.value <= 0) closeResultModal()
+  }, 1000)
 }
 
-// Alert Modal Helpers
-const showAlertModal = (options) => {
-  alertModal.value = {
-    show: true,
-    type: options.type || 'info',
-    title: options.title || '',
-    message: options.message || '',
-    confirmText: options.confirmText || 'Ya',
-    cancelText: options.cancelText || 'Batal',
-    actionType: options.actionType || '',
+const closeResultModal = (): void => {
+  if (resultTimer !== null) {
+    clearInterval(resultTimer)
+    resultTimer = null
   }
+  resultModal.show = false
 }
 
-const closeAlertModal = () => {
-  alertModal.value.show = false
-  alertModal.value.actionType = ''
-}
-
-const handleAlertConfirm = () => {
-  if (alertModal.value.actionType === 'delete') {
-    suppliers.value = suppliers.value.filter(
-      (s) => s.supplier_id !== selectedSupplier.value.supplier_id,
-    )
-    closeAlertModal()
-
-    setTimeout(() => {
-      showAlertModal({
-        type: 'success',
-        title: 'Data Berhasil Dihapus',
-        message: 'Data supplier berhasil dihapus.',
-        confirmText: 'Tutup',
-      })
-    }, 300)
-  } else if (alertModal.value.actionType === 'update') {
-    const index = suppliers.value.findIndex((s) => s.supplier_id === formData.value.supplier_id)
-    if (index !== -1) {
-      suppliers.value[index] = { ...formData.value }
-    }
-    closeAlertModal()
-    closeFormModal()
-
-    setTimeout(() => {
-      showAlertModal({
-        type: 'success',
-        title: 'Data Berhasil Diperbarui',
-        message: 'Data supplier berhasil diperbarui.',
-        confirmText: 'Tutup',
-      })
-    }, 300)
-  } else {
-    closeAlertModal()
-  }
-}
-
-const handleAlertCancel = () => {
-  closeAlertModal()
-  if (alertModal.value.actionType === 'delete') {
-    selectedSupplier.value = null
-  }
-}
+onMounted(store.fetchAll)
+onBeforeUnmount(closeResultModal)
 </script>
+
+<style scoped>
+.detail-label {
+  margin-bottom: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgb(156 163 175);
+}
+</style>

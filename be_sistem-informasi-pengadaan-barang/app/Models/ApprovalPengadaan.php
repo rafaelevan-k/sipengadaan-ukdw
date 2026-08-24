@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ApprovalPengadaan extends Model
 {
+    public const LEVEL_KEPALA_BIRO_2 = 1;
+
+    public const LEVEL_WAKIL_REKTOR_2 = 2;
+
     protected $table = 'approval_pengadaan';
 
     protected $primaryKey = 'approval_id';

@@ -1,144 +1,548 @@
 <template>
-  <section class="bg-white border border-gray-200 mb-6">
-    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+  <section class="mb-6 border border-gray-200 bg-white">
+    <header
+      class="flex flex-col gap-4 border-b border-gray-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-6"
+    >
       <div>
-        <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">Monitoring Anggaran per Unit</h3>
-        <p class="text-xs text-gray-400 mt-0.5">Realisasi pengadaan — Tahun Anggaran 2026</p>
+        <h2 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+          Monitoring Anggaran per Unit
+        </h2>
+        <p class="mt-0.5 text-xs text-gray-400">
+          Realisasi pengadaan — Tahun Anggaran {{ selectedYear }}
+        </p>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="budget-year" class="text-xs font-bold uppercase tracking-wider text-gray-500"
+          >Tahun</label
+        >
+        <select
+          id="budget-year"
+          v-model.number="selectedYear"
+          class="w-24 border border-gray-300 px-2.5 py-1.5 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
+          @change="loadBudgets"
+        >
+          <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+        </select>
+        <button
+          type="button"
+          class="bg-[#2F6B3F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#245230]"
+          @click="openCreateModal"
+        >
+          + Tambah Anggaran
+        </button>
+      </div>
+    </header>
+
+    <div
+      v-if="error && !showModal"
+      class="flex items-center justify-between gap-4 border-b border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-700"
+    >
+      <span>{{ error }}</span>
+      <button type="button" class="shrink-0 font-bold hover:underline" @click="loadBudgets">
+        Coba lagi
+      </button>
     </div>
-    <div class="overflow-x-auto">
+
+    <div v-if="loading" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
+      Memuat data anggaran...
+    </div>
+
+    <div v-else-if="items.length > 0" class="overflow-x-auto">
       <table class="w-full text-left text-xs">
         <thead>
-          <tr class="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50/50">
+          <tr
+            class="border-b border-gray-100 bg-gray-50/50 text-[10px] font-bold uppercase tracking-widest text-gray-400"
+          >
             <th class="px-4 py-3">Unit</th>
-            <th class="px-4 py-3 text-right whitespace-nowrap">Total Dana Anggaran</th>
-            <th class="px-4 py-3 text-right whitespace-nowrap">Total Permohonan</th>
-            <th class="px-4 py-3 text-right whitespace-nowrap">Total Disetujui</th>
-            <th class="px-4 py-3 text-right whitespace-nowrap">Realisasi Pembelian</th>
-            <th class="px-4 py-3 text-right whitespace-nowrap">Sisa Anggaran</th>
-            <th class="px-4 py-3 whitespace-nowrap">% Penggunaan</th>
-            <th class="px-4 py-3 text-center whitespace-nowrap">Aksi</th>
+            <th class="whitespace-nowrap px-4 py-3 text-right">Total Dana Anggaran</th>
+            <th class="whitespace-nowrap px-4 py-3 text-right">Total Permohonan</th>
+            <th class="whitespace-nowrap px-4 py-3 text-right">Total Disetujui</th>
+            <th class="whitespace-nowrap px-4 py-3 text-right">Realisasi Pembelian</th>
+            <th class="whitespace-nowrap px-4 py-3 text-right">Sisa Anggaran</th>
+            <th class="whitespace-nowrap px-4 py-3">% Penggunaan</th>
+            <th class="whitespace-nowrap px-4 py-3 text-center">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-50">
-          <tr v-for="(b, index) in budgets" :key="index" class="hover:bg-gray-50/70 transition-colors">
-            <td class="px-4 py-4 font-semibold text-gray-800">{{ b.unit }}</td>
-            <td class="px-4 py-4 text-right font-semibold text-gray-800">{{ b.anggaran }}</td>
-            <td class="px-4 py-4 text-right text-gray-600">{{ b.permohonan }}</td>
-            <td class="px-4 py-4 text-right font-semibold text-gray-800">{{ b.disetujui }}</td>
-            <td class="px-4 py-4 text-right font-semibold text-gray-800">{{ b.realisasi }}</td>
-            <td class="px-4 py-4 text-right" :class="b.pct >= 90 ? 'text-rose-600 font-bold' : b.pct >= 70 ? 'text-amber-600 font-semibold' : 'text-green-700 font-semibold'">
-              {{ b.sisa }}
+          <tr
+            v-for="budget in items"
+            :key="budget.anggaran_id"
+            class="transition-colors hover:bg-gray-50/70"
+          >
+            <td class="px-4 py-4 font-semibold text-gray-800">{{ budget.nama_unit }}</td>
+            <td class="whitespace-nowrap px-4 py-4 text-right font-semibold text-gray-800">
+              {{ formatCurrency(budget.total_anggaran) }}
             </td>
-            <td class="px-4 py-4 min-w-[160px]">
+            <td class="whitespace-nowrap px-4 py-4 text-right text-gray-600">
+              {{ formatCurrency(budget.total_permohonan) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-4 text-right font-semibold text-gray-800">
+              {{ formatCurrency(budget.total_disetujui) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-4 text-right font-semibold text-gray-800">
+              {{ formatCurrency(budget.realisasi_pembelian) }}
+            </td>
+            <td
+              class="whitespace-nowrap px-4 py-4 text-right"
+              :class="usageTextClass(budget.persentase_penggunaan)"
+            >
+              {{ formatCurrency(budget.sisa_anggaran) }}
+            </td>
+            <td class="min-w-[170px] px-4 py-4">
               <div class="flex items-center gap-2">
-                <div class="flex-1 h-1.5 bg-gray-100 rounded-none">
-                  <div :style="{ width: b.pct + '%' }"
-                    :class="b.pct >= 90 ? 'bg-rose-500' : b.pct >= 70 ? 'bg-amber-400' : 'bg-[#2F6B3F]'"
-                    class="h-full transition-all"></div>
+                <div class="h-1.5 flex-1 bg-gray-100">
+                  <div
+                    :style="{ width: `${Math.min(budget.persentase_penggunaan, 100)}%` }"
+                    :class="usageBarClass(budget.persentase_penggunaan)"
+                    class="h-full transition-all"
+                  ></div>
                 </div>
-                <span :class="b.pct >= 90 ? 'text-rose-600 font-bold' : b.pct >= 70 ? 'text-amber-600' : 'text-gray-600'"
-                  class="text-[11px] font-semibold w-8 text-right shrink-0">{{ b.pct }}%</span>
+                <span
+                  :class="usageTextClass(budget.persentase_penggunaan)"
+                  class="w-14 shrink-0 text-right text-[11px] font-semibold"
+                >
+                  {{ formatPercentage(budget.persentase_penggunaan) }}
+                </span>
               </div>
             </td>
             <td class="px-4 py-4 text-center">
-              <button @click="openEditModal(index)" class="text-[10px] font-bold text-gray-600 border border-gray-300 px-3 py-1 hover:bg-gray-100 transition-colors">Edit</button>
+              <button
+                type="button"
+                class="border border-gray-300 px-3 py-1 text-[10px] font-bold text-gray-600 transition-colors hover:bg-gray-100"
+                @click="openEditModal(budget)"
+              >
+                Edit
+              </button>
             </td>
           </tr>
         </tbody>
+        <tfoot>
+          <tr class="border-t border-gray-200 bg-gray-50 font-bold text-gray-700">
+            <td class="px-4 py-3">TOTAL</td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              {{ formatCurrency(totals.total_anggaran) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              {{ formatCurrency(totals.total_permohonan) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              {{ formatCurrency(totals.total_disetujui) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              {{ formatCurrency(totals.realisasi_pembelian) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">
+              {{ formatCurrency(totals.sisa_anggaran) }}
+            </td>
+            <td class="px-4 py-3">{{ formatPercentage(totals.persentase_penggunaan) }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
       </table>
     </div>
-    <div class="px-6 py-3 border-t border-gray-100 bg-gray-50/50 flex gap-4">
-      <div class="flex items-center gap-1.5"><span class="w-2.5 h-1.5 bg-[#2F6B3F]"></span><span class="text-[11px] text-gray-500">Aman (&lt;70%)</span></div>
-      <div class="flex items-center gap-1.5"><span class="w-2.5 h-1.5 bg-amber-400"></span><span class="text-[11px] text-gray-500">Perhatian (70–90%)</span></div>
-      <div class="flex items-center gap-1.5"><span class="w-2.5 h-1.5 bg-rose-500"></span><span class="text-[11px] text-gray-500">Kritis (&gt;90%)</span></div>
+
+    <div v-else class="px-6 py-12 text-center">
+      <p class="text-sm font-semibold text-gray-600">
+        Belum ada anggaran untuk tahun {{ selectedYear }}
+      </p>
+      <p class="mt-1 text-xs text-gray-400">
+        Gunakan tombol Tambah Anggaran untuk membuat data pertama.
+      </p>
     </div>
 
-    <!-- Edit Modal -->
+    <footer class="flex flex-wrap gap-4 border-t border-gray-100 bg-gray-50/50 px-5 py-3 lg:px-6">
+      <div class="flex items-center gap-1.5">
+        <span class="h-1.5 w-2.5 bg-[#2F6B3F]"></span
+        ><span class="text-[11px] text-gray-500">Aman (&lt;70%)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="h-1.5 w-2.5 bg-amber-400"></span
+        ><span class="text-[11px] text-gray-500">Perhatian (70–&lt;90%)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="h-1.5 w-2.5 bg-rose-500"></span
+        ><span class="text-[11px] text-gray-500">Kritis (≥90%)</span>
+      </div>
+      <span class="ml-auto text-[11px] text-gray-400"
+        >Penggunaan = realisasi ÷ total anggaran × 100%</span
+      >
+    </footer>
+
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" @click="closeModal"></div>
-      <div class="bg-white border border-gray-200 shadow-xl w-full max-w-md z-10 flex flex-col">
-        <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-          <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">Edit Anggaran</h3>
-          <button @click="closeModal" class="text-gray-400 hover:text-gray-600 transition-colors focus:outline-none">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      <div
+        class="relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col border border-gray-200 bg-white shadow-xl"
+      >
+        <div
+          class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4"
+        >
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+              {{ editingId ? 'Edit Anggaran' : 'Tambah Anggaran' }}
+            </h3>
+            <p class="mt-1 text-xs text-gray-400">
+              Masukkan angka; format Rp dan titik ditambahkan otomatis.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="text-gray-400 transition-colors hover:text-gray-600"
+            @click="closeModal"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
           </button>
         </div>
-        <div class="p-6">
-          <form @submit.prevent="saveEdit" class="space-y-4">
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5">Unit</label>
-              <input type="text" v-model="formData.unit" required class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700">
+
+        <form class="overflow-y-auto" @submit.prevent="submitForm">
+          <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >Nama Unit</label
+              >
+              <input
+                v-model.trim="form.nama_unit"
+                type="text"
+                required
+                maxlength="255"
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
+              />
+              <p v-if="fieldError('nama_unit')" class="mt-1 text-xs text-rose-600">
+                {{ fieldError('nama_unit') }}
+              </p>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5">Total Dana Anggaran</label>
-              <input type="text" v-model="formData.anggaran" required class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700">
+            <div class="sm:col-span-2">
+              <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >Tahun Anggaran</label
+              >
+              <input
+                v-model.number="form.tahun_anggaran"
+                type="number"
+                min="2000"
+                max="2100"
+                required
+                :disabled="Boolean(editingId)"
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F] disabled:cursor-not-allowed disabled:text-gray-400"
+              />
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5">Total Permohonan</label>
-              <input type="text" v-model="formData.permohonan" required class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700">
+
+            <div v-for="field in nominalFields" :key="field.key">
+              <label
+                :for="field.key"
+                class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-700"
+                >{{ field.label }}</label
+              >
+              <CurrencyIntegerInput
+                :id="field.key"
+                v-model="form[field.key]"
+                required
+                class="w-full border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
+              />
+              <p v-if="fieldError(field.key)" class="mt-1 text-xs text-rose-600">
+                {{ fieldError(field.key) }}
+              </p>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5">Total Disetujui</label>
-              <input type="text" v-model="formData.disetujui" required class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700">
+
+            <div
+              class="sm:col-span-2 grid grid-cols-1 gap-3 border border-emerald-100 bg-emerald-50/60 p-4 sm:grid-cols-2"
+            >
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-700">
+                  Sisa Anggaran Otomatis
+                </p>
+                <p class="mt-1 text-lg font-semibold text-emerald-900">
+                  {{ formatCurrency(preview.sisa) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-700">
+                  % Penggunaan Otomatis
+                </p>
+                <p class="mt-1 text-lg font-semibold text-emerald-900">
+                  {{ formatPercentage(preview.persentase) }}
+                </p>
+              </div>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5">Realisasi Pembelian</label>
-              <input type="text" v-model="formData.realisasi" required class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700">
+
+            <div
+              v-if="formError || error"
+              class="sm:col-span-2 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+            >
+              {{ formError || error }}
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 uppercase tracking-widest mb-1.5">Sisa Anggaran</label>
-              <input type="text" v-model="formData.sisa" required class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700">
-            </div>
-          </form>
-        </div>
-        <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
-          <button type="button" @click="closeModal" class="text-xs font-bold text-gray-600 border border-gray-300 px-4 py-2 hover:bg-gray-100 transition-colors">
-            Batal
-          </button>
-          <button type="button" @click="saveEdit" class="text-xs font-bold text-white bg-[#2F6B3F] border border-[#2F6B3F] px-4 py-2 hover:bg-[#245230] transition-colors">
-            Simpan
-          </button>
-        </div>
+          </div>
+
+          <div class="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
+            <button
+              type="button"
+              class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+              @click="closeModal"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              :disabled="saving"
+              class="border border-[#2F6B3F] bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:cursor-wait disabled:opacity-60"
+            >
+              {{ saving ? 'Menyimpan...' : 'Simpan' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
+
+    <AppAlertModal
+      :show="showSuccessModal"
+      type="success"
+      :title="successTitle"
+      :message="successMessage"
+      confirm-text="Tutup sekarang"
+      confirm-button-class="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600"
+      @confirm="closeSuccessModal"
+      @close="closeSuccessModal"
+    />
   </section>
 </template>
 
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import AppAlertModal from '../AppAlertModal.vue'
+import CurrencyIntegerInput from './CurrencyIntegerInput.vue'
+import {
+  useAnggaranStore,
+  type AnggaranUnit,
+  type AnggaranUnitPayload,
+} from '../../stores/anggaran.store'
 
-const budgets = ref([
-  { unit: 'Fakultas Teknologi Informasi', anggaran: 'Rp 1.000M', permohonan: 'Rp 890M', disetujui: 'Rp 720M', realisasi: 'Rp 648M', sisa: 'Rp 72M', pct: 90 },
-  { unit: 'Fakultas Bisnis', anggaran: 'Rp 500M', permohonan: 'Rp 450M', disetujui: 'Rp 380M', realisasi: 'Rp 285M', sisa: 'Rp 95M', pct: 75 },
-  { unit: 'Biro Administrasi Akademik', anggaran: 'Rp 350M', permohonan: 'Rp 320M', disetujui: 'Rp 260M', realisasi: 'Rp 182M', sisa: 'Rp 78M', pct: 70 },
-  { unit: 'Perpustakaan', anggaran: 'Rp 215M', permohonan: 'Rp 215M', disetujui: 'Rp 215M', realisasi: 'Rp 215M', sisa: 'Rp 0', pct: 100 },
-  { unit: 'Kerumahtanggaan', anggaran: 'Rp 200M', permohonan: 'Rp 180M', disetujui: 'Rp 150M', realisasi: 'Rp 68M', sisa: 'Rp 82M', pct: 45 },
-  { unit: 'Bagian Kemahasiswaan', anggaran: 'Rp 150M', permohonan: 'Rp 120M', disetujui: 'Rp 95M', realisasi: 'Rp 40M', sisa: 'Rp 55M', pct: 42 },
-])
+const MAX_NOMINAL = 4_294_967_295
+type NominalKey = 'total_anggaran' | 'total_permohonan' | 'total_disetujui' | 'realisasi_pembelian'
+type BudgetForm = { nama_unit: string; tahun_anggaran: number } & Record<NominalKey, number | null>
 
+const store = useAnggaranStore()
+const { items, loading, saving, error, validationErrors } = storeToRefs(store)
+const currentYear = new Date().getFullYear()
+const yearOptions = Array.from(
+  { length: Math.max(1, currentYear - 2025 + 1) },
+  (_, index) => currentYear - index,
+)
+const selectedYear = ref(currentYear)
 const showModal = ref(false)
-const selectedIndex = ref(-1)
-const formData = ref({})
+const showSuccessModal = ref(false)
+const successCountdown = ref(5)
+const successAction = ref<'created' | 'updated'>('created')
+const editingId = ref<number | null>(null)
+const formError = ref<string | null>(null)
+const form = reactive<BudgetForm>(emptyForm())
+let successTimer: ReturnType<typeof setInterval> | null = null
 
-const openEditModal = (index) => {
-  selectedIndex.value = index
-  formData.value = { ...budgets.value[index] }
+const nominalFields: Array<{ key: NominalKey; label: string }> = [
+  { key: 'total_anggaran', label: 'Total Dana Anggaran' },
+  { key: 'total_permohonan', label: 'Total Permohonan' },
+  { key: 'total_disetujui', label: 'Total Disetujui' },
+  { key: 'realisasi_pembelian', label: 'Realisasi Pembelian' },
+]
+
+function emptyForm(): BudgetForm {
+  return {
+    nama_unit: '',
+    tahun_anggaran: selectedYear?.value ?? currentYear,
+    total_anggaran: null,
+    total_permohonan: null,
+    total_disetujui: null,
+    realisasi_pembelian: null,
+  }
+}
+
+const percentage = (realized: number, budget: number): number =>
+  budget === 0 ? 0 : Math.round((realized / budget) * 10_000) / 100
+
+const preview = computed(() => {
+  const budget = form.total_anggaran ?? 0
+  const realized = form.realisasi_pembelian ?? 0
+  return {
+    sisa: Math.max(0, budget - realized),
+    persentase: percentage(realized, budget),
+  }
+})
+
+const successTitle = computed(() =>
+  successAction.value === 'created' ? 'Anggaran Berhasil Dibuat' : 'Anggaran Berhasil Diubah',
+)
+
+const successMessage = computed(() => {
+  const action = successAction.value === 'created' ? 'dibuat' : 'diubah'
+  return `Data anggaran berhasil ${action}. Modal akan tertutup otomatis dalam ${successCountdown.value} detik.`
+})
+
+const totals = computed(() => {
+  const result = items.value.reduce(
+    (sum, item) => ({
+      total_anggaran: sum.total_anggaran + item.total_anggaran,
+      total_permohonan: sum.total_permohonan + item.total_permohonan,
+      total_disetujui: sum.total_disetujui + item.total_disetujui,
+      realisasi_pembelian: sum.realisasi_pembelian + item.realisasi_pembelian,
+      sisa_anggaran: sum.sisa_anggaran + item.sisa_anggaran,
+    }),
+    {
+      total_anggaran: 0,
+      total_permohonan: 0,
+      total_disetujui: 0,
+      realisasi_pembelian: 0,
+      sisa_anggaran: 0,
+    },
+  )
+
+  return {
+    ...result,
+    persentase_penggunaan: percentage(result.realisasi_pembelian, result.total_anggaran),
+  }
+})
+
+const formatCurrency = (value: number): string =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
+
+const formatPercentage = (value: number): string =>
+  `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value)}%`
+
+const usageBarClass = (value: number): string =>
+  value >= 90 ? 'bg-rose-500' : value >= 70 ? 'bg-amber-400' : 'bg-[#2F6B3F]'
+const usageTextClass = (value: number): string =>
+  value >= 90
+    ? 'font-bold text-rose-600'
+    : value >= 70
+      ? 'font-semibold text-amber-600'
+      : 'font-semibold text-green-700'
+const fieldError = (field: string): string | null => validationErrors.value[field]?.[0] ?? null
+
+const resetMessages = (): void => {
+  formError.value = null
+  error.value = null
+  validationErrors.value = {}
+}
+
+const loadBudgets = async (): Promise<void> => {
+  if (!yearOptions.includes(selectedYear.value)) {
+    error.value = 'Tahun anggaran yang dipilih tidak tersedia.'
+    return
+  }
+  await store.fetchByYear(selectedYear.value)
+}
+
+const assignForm = (values: BudgetForm): void => {
+  Object.assign(form, values)
+}
+
+const openCreateModal = (): void => {
+  resetMessages()
+  editingId.value = null
+  assignForm({ ...emptyForm(), tahun_anggaran: selectedYear.value })
   showModal.value = true
 }
 
-const closeModal = () => {
-  showModal.value = false
-  selectedIndex.value = -1
+const openEditModal = (budget: AnggaranUnit): void => {
+  resetMessages()
+  editingId.value = budget.anggaran_id
+  assignForm({
+    nama_unit: budget.nama_unit,
+    tahun_anggaran: budget.tahun_anggaran,
+    total_anggaran: budget.total_anggaran,
+    total_permohonan: budget.total_permohonan,
+    total_disetujui: budget.total_disetujui,
+    realisasi_pembelian: budget.realisasi_pembelian,
+  })
+  showModal.value = true
 }
 
-const saveEdit = () => {
-  if (selectedIndex.value > -1) {
-    budgets.value[selectedIndex.value] = {
-      ...formData.value,
-      pct: budgets.value[selectedIndex.value].pct
-    }
+const closeModal = (): void => {
+  showModal.value = false
+  editingId.value = null
+  resetMessages()
+}
+
+const closeSuccessModal = (): void => {
+  if (successTimer !== null) {
+    clearInterval(successTimer)
+    successTimer = null
+  }
+  showSuccessModal.value = false
+}
+
+const openSuccessModal = (action: 'created' | 'updated'): void => {
+  closeSuccessModal()
+  successAction.value = action
+  successCountdown.value = 5
+  showSuccessModal.value = true
+
+  successTimer = setInterval(() => {
+    successCountdown.value -= 1
+    if (successCountdown.value <= 0) closeSuccessModal()
+  }, 1000)
+}
+
+const validateForm = (): boolean => {
+  if (!form.nama_unit.trim()) {
+    formError.value = 'Nama unit wajib diisi.'
+    return false
+  }
+
+  const values = nominalFields.map((field) => form[field.key])
+  if (
+    values.some(
+      (value) => value === null || !Number.isInteger(value) || value < 0 || value > MAX_NOMINAL,
+    )
+  ) {
+    formError.value = 'Semua nominal wajib berupa integer antara 0 dan Rp 4.294.967.295.'
+    return false
+  }
+
+  if (
+    (form.total_disetujui as number) > (form.total_permohonan as number) ||
+    (form.total_disetujui as number) > (form.total_anggaran as number)
+  ) {
+    formError.value = 'Total disetujui tidak boleh melebihi total permohonan atau total anggaran.'
+    return false
+  }
+
+  if ((form.realisasi_pembelian as number) > (form.total_disetujui as number)) {
+    formError.value = 'Realisasi pembelian tidak boleh melebihi total yang disetujui.'
+    return false
+  }
+
+  return true
+}
+
+const submitForm = async (): Promise<void> => {
+  resetMessages()
+  if (!validateForm()) return
+
+  const payload: AnggaranUnitPayload = {
+    nama_unit: form.nama_unit.trim(),
+    tahun_anggaran: form.tahun_anggaran,
+    total_anggaran: form.total_anggaran as number,
+    total_permohonan: form.total_permohonan as number,
+    total_disetujui: form.total_disetujui as number,
+    realisasi_pembelian: form.realisasi_pembelian as number,
+  }
+
+  const action = editingId.value === null ? 'created' : 'updated'
+  if (await store.save(payload, editingId.value ?? undefined)) {
     closeModal()
+    openSuccessModal(action)
   }
 }
+
+onMounted(loadBudgets)
+onBeforeUnmount(closeSuccessModal)
 </script>
