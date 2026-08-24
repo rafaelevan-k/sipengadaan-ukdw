@@ -1,7 +1,7 @@
 # Dokumentasi Sistem Informasi Pengadaan Barang UKDW
 
 > **Status dokumen:** sumber acuan utama untuk implementasi sistem
-> **Terakhir diperbarui:** 15 Agustus 2026
+> **Terakhir diperbarui:** 25 Agustus 2026
 > **Database:** MySQL (`si-pengadaan_ukdw`)
 > **Frontend:** Vue 3 + Vite + Vue Router + Pinia
 > **Backend:** Laravel 12 + Eloquent ORM + PHP 8.2
@@ -151,15 +151,15 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 |---|---|---|
 | UI frontend | Sudah ada | Halaman utama setiap aktor sudah tersedia. |
 | Vue Router | Sudah ada | Route Unit Pemohon, KRT, Biro 2, dan WR2 tersedia. |
-| Pinia | Sebagian | Store dashboard dan anggaran Kepala Biro 2 sudah aktif; domain lain belum seluruhnya terintegrasi. |
-| Data frontend | Sebagian | Dashboard dan monitoring anggaran Kepala Biro 2 memakai API; halaman lain masih dapat memakai data lokal/mock. |
-| HTTP client | Sudah ada | Service berbasis `fetch` tersedia untuk request GET, POST, dan PUT JSON. |
+| Pinia | Sebagian | Store dashboard, anggaran, supplier, dan Pengajuan Masuk Kepala Biro 2 sudah aktif; domain lain belum seluruhnya terintegrasi. |
+| Data frontend | Sebagian | Dashboard, monitoring anggaran, data supplier, dan Pengajuan Masuk Kepala Biro 2 memakai API; halaman lain masih dapat memakai data lokal/mock. |
+| HTTP client | Sudah ada | Service berbasis `fetch` tersedia untuk request GET, POST, PUT, dan DELETE JSON. |
 | Auth frontend | Belum ada, disengaja | Login masih mock dan langsung menuju dashboard Kepala Biro 2. Route guard role dinonaktifkan. |
 | Migration MySQL | Sudah ada dan sudah dijalankan | Seluruh migration domain berstatus `Ran` pada database `si-pengadaan_ukdw`. |
 | Model Eloquent | Sudah ada | Primary key, fillable, cast, dan relasi dasar sudah dibuat. |
-| Laravel API route | Sebagian | `routes/api.php` tersedia dan dashboard Kepala Biro 2 sudah diekspos melalui API v1. |
-| Controller/service/resource/request | Sebagian | Dashboard, anggaran, dan CRUD supplier Kepala Biro 2 sudah tersedia; resource transaksi lain belum tersedia. |
-| Integrasi frontend–backend | Sebagian | Dashboard, monitoring anggaran, dan data supplier Kepala Biro 2 mengambil data melalui Pinia dan HTTP API; halaman lain masih memakai data lokal/mock. |
+| Laravel API route | Sebagian | `routes/api.php` mengekspos dashboard, anggaran, supplier, dan Pengajuan Masuk Kepala Biro 2 melalui API v1. |
+| Controller/service/resource/request | Sebagian | Dashboard, anggaran, CRUD supplier, serta daftar/detail/keputusan Pengajuan Masuk Kepala Biro 2 sudah tersedia; resource transaksi lain belum seluruhnya tersedia. |
+| Integrasi frontend–backend | Sebagian | Dashboard, monitoring anggaran, data supplier, dan Pengajuan Masuk Kepala Biro 2 mengambil data melalui Pinia dan HTTP API; halaman lain masih memakai data lokal/mock. |
 
 ### 5.4 Implementasi dashboard Kepala Biro 2
 
@@ -188,6 +188,26 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 - Supplier yang sudah direferensikan oleh pembelian tidak dapat dihapus dan API mengembalikan HTTP 409.
 - Frontend memakai konfirmasi sebelum delete. Modal hasil create berwarna hijau, update biru, dan delete merah; seluruhnya menutup otomatis setelah countdown lima detik.
 
+### 5.7 Implementasi Pengajuan Masuk Kepala Biro 2
+
+- Endpoint aktif: `GET /api/v1/permohonan-pengadaan`, `GET /api/v1/permohonan-pengadaan/{id}`, dan `POST /api/v1/permohonan-pengadaan/{id}/approval`.
+- Response daftar mengikuti field yang sudah dipakai UI: `id`, `unit`, `tanggal`, `barang`, `qty`, `alasan`, `anggaran`, `prioritas`, `status`, `pendingDi`, `sla`, dan `slaOverdue`. Nilai mesin dan nilai mentah tetap tersedia melalui field pendamping.
+- ID tampilan permohonan dihitung otomatis dengan format `PRM-{tahun}-{nomor empat digit}` tanpa mengganti primary key internal.
+- Daftar dapat difilter dengan query `q`, `status`, `unit`, `prioritas`, dan `limit`. Metadata response memuat KPI, pilihan filter, aturan SLA, dan maksimal lima permohonan mendesak.
+- Prioritas disimpan sebagai nilai mesin `rendah`, `sedang`, atau `tinggi`. SLA dihitung dari `tgl_pengajuan`: rendah 7 hari, sedang 5 hari, dan tinggi 2 hari. Deadline tidak disimpan agar selalu konsisten dengan tanggal dan prioritas.
+- Keputusan Kepala Biro 2 menerima `approve`, `tolak`, atau `revisi`. Approval dapat langsung menghasilkan status `disetujui` atau diteruskan menjadi `menunggu_approval_wr2` melalui `perlu_approval_wr2`.
+- Setiap keputusan disimpan pada approval level 1 beserta pemberi keputusan, catatan, indikator perlu WR2, dan waktu keputusan. Keputusan ulang pada permohonan yang sudah berpindah tahap ditolak dengan HTTP 409.
+- Karena autentikasi backend belum tersedia, `user_id` pada approval sementara boleh `null` agar frontend final tidak perlu meminta identitas tambahan. Setelah auth diterapkan, backend wajib mengambil identity dari sesi terautentikasi dan kolom ini harus kembali diwajibkan.
+- Frontend `/biro2/kepala/pengajuan-masuk` sudah terintegrasi melalui store `incoming-request`: daftar, KPI, panel mendesak, pencarian, filter, refresh, detail, approve, dan tolak memakai API tanpa mengubah desain visual atau spesifikasi field halaman.
+
+### 5.8 Data demo Kepala Biro 2
+
+- Seeder `KepalaBiro2DemoSeeder` menyediakan data demo untuk dashboard dan Pengajuan Masuk: sembilan permohonan lintas status/prioritas, detail barang, approval, supplier, pembelian, invoice, pembayaran, dan distribusi.
+- Tanggal demo dihitung relatif terhadap hari seeder dijalankan agar KPI hari ini, sisa SLA, overdue, aktivitas, dan pipeline tetap relevan.
+- Seeder bersifat idempotent. Menjalankan ulang seeder tidak menduplikasi data dan mengembalikan status permohonan demo ke kondisi awal sehingga aksi Approve/Tolak dapat dicoba kembali.
+- Jalankan dengan `php artisan db:seed --class=KepalaBiro2DemoSeeder`. `DatabaseSeeder` juga menjalankannya otomatis pada environment selain production.
+- Seluruh akun demo memakai domain email `@demo.sip-ukdw.test` dan password development `password`. Data ini tidak boleh dijalankan pada production.
+
 ## 6. Model data dan relasi
 
 ```mermaid
@@ -213,9 +233,9 @@ erDiagram
 |---|---|---|---|---|
 | `role` | `Role` | `role_id` | — | `role_name` |
 | `users` | `User` | `user_id` | `role_id → role` | `user_name`, `email`, `password`, `created_at` |
-| `permohonan_pengadaan` | `PermohonanPengadaan` | `permohonan_id` | `user_id → users` | `tgl_pengajuan`, `alasan`, `permohonan_status` |
+| `permohonan_pengadaan` | `PermohonanPengadaan` | `permohonan_id` | `user_id → users` | `unit_pemohon`, `tgl_pengajuan`, `alasan`, `estimasi_anggaran`, `prioritas`, `permohonan_status` |
 | `detail_barang_pengadaan` | `DetailBarangPengadaan` | `detail_id` | `permohonan_id → permohonan_pengadaan` | `nama_barang`, `detail_jumlah`, `spesifikasi` |
-| `approval_pengadaan` | `ApprovalPengadaan` | `approval_id` | `permohonan_id`, `user_id` | `approval_level`, `approval_status` |
+| `approval_pengadaan` | `ApprovalPengadaan` | `approval_id` | `permohonan_id`, `user_id` nullable sementara hingga auth tersedia | `approval_level`, `approval_status`, `catatan`, `perlu_approval_wr2`, `diputuskan_pada` |
 | `laporan_kerusakan` | `LaporanKerusakan` | `laporan_id` | `user_id → users` | `nama_barang`, `deskripsi`, `tgl_lapor`, `laporan_status` |
 | `verifikasi_kerusakan` | `VerifikasiKerusakan` | `verifikasi_id` | `user_id`, `laporan_id` | `hasil`, `catatan`, `verifikasi_tgl` |
 | `supplier` | `Supplier` | `supplier_id` | — | `supplier_name`, `alamat`, `no_telp`, `jenis_barang`; kode publik `SUP-xxx` dihitung otomatis |
@@ -233,7 +253,9 @@ Tabel Laravel non-domain yang juga tersedia: `password_reset_tokens`, `sessions`
 - Semua model memakai nama tabel eksplisit bila tidak sesuai pluralisasi Laravel.
 - Model ERD lama selain `User` tidak menggunakan timestamps; tabel baru `anggaran_unit` memakai timestamps untuk mencatat perubahan anggaran.
 - Nominal `invoice.total` dan `pembayaran.pembayaran_jumlah` memakai `DECIMAL(18,2)`.
+- `estimasi_anggaran` permohonan memakai `BIGINT UNSIGNED`; nilai format `Rp` hanya dibentuk pada API resource.
 - Nominal pada `anggaran_unit` memakai `INT UNSIGNED`; sisa dan persentase tidak disimpan karena selalu dihitung dari nilai dasarnya.
+- Deadline SLA permohonan tidak disimpan dan dihitung dari `tgl_pengajuan` ditambah aturan hari berdasarkan `prioritas`.
 - Status masih berupa string dan belum dibatasi enum.
 - Detail barang, approval, dan verifikasi dapat terhapus mengikuti parent tertentu sesuai aturan cascade migration.
 - User, supplier, pembelian, invoice, dan pembayaran yang sudah direferensikan memakai pembatasan delete untuk menjaga histori.
@@ -382,14 +404,14 @@ Halaman status, dashboard, dan laporan tidak cukup menggunakan satu tabel. Endpo
 
 | Area | Kondisi saat ini | Keputusan yang diperlukan |
 |---|---|---|
-| Nomor referensi | UI memakai `PRM-2026-...`, `PGD-...`, `INV-...`, `PAY-...`, dan `DST-...`; database memakai BIGINT. | Tentukan apakah perlu kolom nomor referensi unik terpisah. Jangan mengganti primary key tanpa migration baru. |
+| Nomor referensi | Kode `PRM-{tahun}-{id}` sudah dihitung otomatis untuk Pengajuan Masuk; resource lain masih memakai format tampilan masing-masing. | Tentukan kebutuhan kolom nomor referensi unik hanya bila kode harus independen dari primary key. |
 | Login/NIK | Form login memakai NIK, tetapi `users` tidak memiliki kolom NIK. | Tambahkan identifier yang disepakati sebelum auth dibuat. |
-| Unit organisasi | UI menampilkan fakultas/biro/unit, tetapi belum ada tabel atau FK unit. | Buat desain master unit organisasi. |
-| Anggaran/estimasi | Monitoring anggaran per unit/tahun sudah memakai `anggaran_unit`; estimasi biaya per detail/permohonan masih belum tersedia. | Tentukan estimasi biaya transaksi dan relasinya bila pengajuan membutuhkan nilai estimasi. |
+| Unit organisasi | Snapshot `unit_pemohon` sudah tersedia pada permohonan, tetapi belum ada tabel master atau FK unit. | Buat desain master unit organisasi dan migrasikan snapshot bila master unit diperlukan. |
+| Anggaran/estimasi | Monitoring per unit/tahun memakai `anggaran_unit` dan permohonan sudah memiliki `estimasi_anggaran`; belum ada FK yang mengaitkan keduanya. | Tentukan aturan pembebanan estimasi terhadap anggaran unit. |
 | Laporan ke permohonan | Flow mengonversi barang rusak menjadi pengadaan, tetapi tidak ada FK penghubung. | Tambahkan relasi eksplisit atau tabel konversi. |
 | Lampiran kerusakan | Form UI meminta foto/lokasi kerusakan; schema tidak menyimpannya. | Tentukan kolom lokasi dan tabel/file lampiran. |
 | Supplier | CRUD API aktif dan `jenis_barang` sudah tersedia; master kategori supplier masih berupa daftar aplikasi. | Buat tabel master kategori bila kategori perlu dikelola secara dinamis. |
-| Approval | UI membutuhkan tanggal, catatan, alasan revisi/penolakan, dan indikator perlu WR2; schema belum memilikinya. | Tambahkan field audit keputusan yang diperlukan. |
+| Approval | Catatan, indikator perlu WR2, dan waktu keputusan sudah tersedia. Pemberi keputusan sementara nullable karena auth belum aktif. | Ambil identity pemberi keputusan dari auth dan wajibkan kembali `user_id` setelah autentikasi tersedia. |
 | Purchase order | UI menyebut PO, harga, dan konfirmasi pembelian; schema pembelian belum memiliki nomor PO atau nilai pembelian. | Tentukan struktur PO dan detail harga. |
 | Audit log | Ada halaman Log Aktivitas, tetapi tidak ada tabel audit. | Tentukan strategi audit trail. |
 | Kelola user | Use case memberi Kepala Biro 2 fungsi kelola user, tetapi belum ada route/page/controller pengelolaan user. | Tambahkan setelah rancangan auth dan master unit disepakati. |
@@ -410,13 +432,16 @@ Halaman status, dashboard, dan laporan tidak cukup menggunakan satu tabel. Endpo
 8. Jangan memakai angka mock dashboard sebagai data bisnis nyata.
 9. Ketika menyelesaikan salah satu gap pada bagian 10, perbarui dokumen ini pada commit/perubahan yang sama.
 10. Diagram PDF hanya perlu dibaca ulang jika ada permintaan mengubah flow, ada konflik dengan dokumen ini, atau diagram diperbarui.
+11. Frontend adalah spesifikasi final. Saat diminta membuat backend untuk suatu fitur, pelajari kondisi frontend yang sudah ada lalu sesuaikan kontrak, field, label, status, dan aksi backend terhadap frontend; jangan mengubah desain, struktur komponen, field, atau alur frontend agar mengikuti rancangan backend yang berbeda.
+12. Perubahan kode frontend hanya boleh berupa wiring integrasi yang diperlukan—mengganti mock dengan store/API serta menghubungkan binding data dan action—tanpa mengubah tampilan atau spesifikasi finalnya.
+13. Setelah backend fitur baru selesai dan terverifikasi, langsung integrasikan backend tersebut ke frontend terkait dalam pekerjaan yang sama tanpa menunggu permintaan tambahan.
 
 ## 12. Urutan pengembangan yang direkomendasikan
 
 1. Selesaikan keputusan schema yang menghambat API: NIK/user identity, unit organisasi, nomor referensi, estimasi biaya, relasi laporan–permohonan, serta metadata approval.
 2. Buat `routes/api.php`, Form Request, API Resource, controller, dan service aturan bisnis.
 3. Implementasikan endpoint master dan transaksi dasar: user/role, permohonan/detail, kerusakan/verifikasi, approval, supplier/pembelian, invoice/pembayaran, dan distribusi.
-4. Buat API client frontend dan Pinia store per domain; pindahkan seluruh data mock secara bertahap.
+4. Pada pekerjaan backend yang sama, buat atau gunakan API client dan Pinia store domain terkait lalu langsung gantikan data mock pada frontend final tanpa mengubah desainnya.
 5. Implementasikan auth dan authorization terakhir sesuai rencana project, lalu aktifkan kembali route guard `allowedRoles`.
 6. Tambahkan endpoint agregasi dashboard/laporan setelah transaksi utama stabil.
 7. Tambahkan audit log dan automated test untuk transisi status serta larangan self-approval.

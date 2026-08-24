@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Requests\Procurement;
+
+use App\Models\PermohonanPengadaan;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class IndexIncomingRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:150'],
+            'prioritas' => [
+                'nullable',
+                Rule::in(array_keys(PermohonanPengadaan::SLA_HARI)),
+            ],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('prioritas')) {
+            $this->merge([
+                'prioritas' => strtolower(trim((string) $this->input('prioritas'))),
+            ]);
+        }
+    }
+}

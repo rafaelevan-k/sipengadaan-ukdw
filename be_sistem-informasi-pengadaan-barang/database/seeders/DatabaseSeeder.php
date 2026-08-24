@@ -14,16 +14,19 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $role = Role::query()->firstOrCreate(['role_name' => 'Admin']);
 
-        $role = Role::query()->create([
-            'role_name' => 'Admin',
-        ]);
+        User::query()->updateOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'role_id' => $role->role_id,
+                'user_name' => 'Test User',
+                'password' => 'password',
+            ]
+        );
 
-        User::factory()->create([
-            'role_id' => $role->role_id,
-            'user_name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        if (! app()->environment('production')) {
+            $this->call(KepalaBiro2DemoSeeder::class);
+        }
     }
 }

@@ -2,12 +2,33 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PermohonanPengadaan extends Model
 {
+    public const PRIORITAS_RENDAH = 'rendah';
+
+    public const PRIORITAS_SEDANG = 'sedang';
+
+    public const PRIORITAS_TINGGI = 'tinggi';
+
+    public const SLA_HARI = [
+        self::PRIORITAS_RENDAH => 7,
+        self::PRIORITAS_SEDANG => 5,
+        self::PRIORITAS_TINGGI => 2,
+    ];
+
+    public const STATUS_AKTIF_SLA = [
+        'diajukan',
+        'menunggu_verifikasi_biro_2',
+        'menunggu_approval_kepala_biro_2',
+        'menunggu_approval_wr2',
+    ];
+
     protected $table = 'permohonan_pengadaan';
 
     protected $primaryKey = 'permohonan_id';
@@ -16,8 +37,11 @@ class PermohonanPengadaan extends Model
 
     protected $fillable = [
         'user_id',
+        'unit_pemohon',
         'tgl_pengajuan',
         'alasan',
+        'estimasi_anggaran',
+        'prioritas',
         'permohonan_status',
     ];
 
@@ -25,6 +49,86 @@ class PermohonanPengadaan extends Model
     {
         return [
             'tgl_pengajuan' => 'date',
+            'estimasi_anggaran' => 'integer',
+        ];
+    }
+
+    public function kodePermohonan(): string
+    {
+        $year = $this->tgl_pengajuan?->format('Y') ?? now()->format('Y');
+
+        return sprintf('PRM-%s-%04d', $year, $this->permohonan_id);
+    }
+
+    public function prioritasNormal(): string
+    {
+        $priority = strtolower(trim((string) $this->prioritas));
+
+        return array_key_exists($priority, self::SLA_HARI)
+            ? $priority
+            : self::PRIORITAS_RENDAH;
+    }
+
+    public function slaHari(): int
+    {
+        return self::SLA_HARI[$this->prioritasNormal()];
+    }
+
+    public function slaDeadline(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->tgl_pengajuan)->startOfDay()->addDays($this->slaHari());
+    }
+
+    public function statusNormal(): string
+    {
+        return match (strtolower(trim((string) $this->permohonan_status))) {
+            'diajukan' => 'diajukan',
+            'menunggu verifikasi', 'menunggu verifikasi biro 2', 'menunggu_verifikasi_biro_2' => 'menunggu_verifikasi_biro_2',
+            'pending kepala biro', 'pending kepala biro 2', 'menunggu_approval_kepala_biro_2' => 'menunggu_approval_kepala_biro_2',
+            'pending wr2', 'menunggu_approval_wr2' => 'menunggu_approval_wr2',
+            'revisi', 'revisi unit pemohon', 'revisi_unit_pemohon' => 'revisi_unit_pemohon',
+            'disetujui' => 'disetujui',
+            'ditolak' => 'ditolak',
+            'diproses pembelian', 'diproses_pembelian' => 'diproses_pembelian',
+            'selesai' => 'selesai',
+            'dibatalkan' => 'dibatalkan',
+            default => strtolower(trim((string) $this->permohonan_status)),
+        };
+    }
+
+    public function slaAktif(): bool
+    {
+        return in_array($this->statusNormal(), self::STATUS_AKTIF_SLA, true);
+    }
+
+    /**
+     * @return array{deadline: string, days_remaining: int|null, overdue: bool, label: string}
+     */
+    public function ringkasanSla(?CarbonInterface $today = null): array
+    {
+        $deadline = $this->slaDeadline();
+
+        if (! $this->slaAktif()) {
+            return [
+                'deadline' => $deadline->toDateString(),
+                'days_remaining' => null,
+                'overdue' => false,
+                'label' => $this->statusNormal() === 'revisi_unit_pemohon' ? 'Menunggu revisi' : '—',
+            ];
+        }
+
+        $reference = CarbonImmutable::instance($today ?? now())->startOfDay();
+        $daysRemaining = (int) $reference->diffInDays($deadline, false);
+
+        return [
+            'deadline' => $deadline->toDateString(),
+            'days_remaining' => $daysRemaining,
+            'overdue' => $daysRemaining < 0,
+            'label' => match (true) {
+                $daysRemaining < 0 => 'Melewati SLA '.abs($daysRemaining).' hari',
+                $daysRemaining === 0 => 'Jatuh tempo hari ini',
+                default => $daysRemaining.' hari tersisa',
+            },
         ];
     }
 

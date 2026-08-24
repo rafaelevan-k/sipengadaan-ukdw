@@ -12,7 +12,9 @@
           </div>
           <div class="flex items-center gap-3">
             <button
+              :disabled="loading"
               class="text-sm font-bold text-white bg-[#2F6B3F] hover:bg-[#245230] px-4 py-2 transition-colors flex items-center gap-2"
+              @click="refreshData"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -88,6 +90,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
                 <div class="md:col-span-2 relative">
                   <input
+                    v-model="searchQuery"
                     type="text"
                     placeholder="Cari ID Pengajuan atau Barang..."
                     class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
@@ -108,6 +111,7 @@
                 </div>
                 <div>
                   <select
+                    v-model="filterStatus"
                     class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
                   >
                     <option value="">Status (Semua)</option>
@@ -118,6 +122,7 @@
                 </div>
                 <div>
                   <select
+                    v-model="filterUnit"
                     class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
                   >
                     <option value="">Unit Pemohon</option>
@@ -127,6 +132,7 @@
                 </div>
                 <div>
                   <select
+                    v-model="filterPriority"
                     class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
                   >
                     <option value="">Prioritas</option>
@@ -138,6 +144,7 @@
                 <div>
                   <button
                     class="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 text-sm font-bold transition-colors"
+                    @click="resetFilters"
                   >
                     Reset Filter
                   </button>
@@ -218,7 +225,10 @@
                             Detail
                           </button>
 
-                          <div class="relative group flex gap-2" v-if="req.status === 'Menunggu Verifikasi'">
+                          <div
+                            class="relative group flex gap-2"
+                            v-if="req.status === 'Menunggu Verifikasi'"
+                          >
                             <button
                               class="text-xs font-bold text-white bg-[#2F6B3F] border border-[#2F6B3F] px-3 py-1.5 hover:bg-[#245230] transition-colors"
                               @click="handleAction('Approve', req)"
@@ -297,18 +307,67 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import { useAlert } from '../../composables/useAlert'
+import { useIncomingRequestStore } from '../../stores/incoming-request.store'
 
-const { showSuccess } = useAlert()
+const store = useIncomingRequestStore()
+const { items, meta, loading, error } = storeToRefs(store)
+const { showSuccess, showError, showInfo } = useAlert()
+const searchQuery = ref('')
+const filterStatus = ref('')
+const filterUnit = ref('')
+const filterPriority = ref('')
+let filterTimer = null
+
+const currentFilters = () => ({
+  q: searchQuery.value.trim(),
+  status: filterStatus.value,
+  unit: filterUnit.value,
+  prioritas: filterPriority.value,
+})
+
+const fetchData = async (showFailure = false) => {
+  const loaded = await store.fetchAll(currentFilters())
+  if (!loaded && showFailure) {
+    await showError('Data Gagal Dimuat', error.value || 'Data pengajuan masuk gagal dimuat.')
+  }
+}
+
+const refreshData = () => fetchData(true)
+const resetFilters = () => {
+  searchQuery.value = ''
+  filterStatus.value = ''
+  filterUnit.value = ''
+  filterPriority.value = ''
+}
 
 const handleAction = async (action, req) => {
   if (action === 'Detail') {
-    // Navigate or open modal
-  } else {
-    await showSuccess('Aksi Berhasil', `${action} berhasil diproses untuk ${req.id}`)
+    const detail = await store.fetchDetail(req.permohonan_id)
+    if (!detail) {
+      await showError('Detail Gagal Dimuat', error.value || 'Detail pengajuan gagal dimuat.')
+      return
+    }
+
+    await showInfo(
+      `Detail ${detail.id}`,
+      `${detail.barang} (${detail.qty}) dari ${detail.unit}. ${detail.alasan} Estimasi anggaran ${detail.anggaran}.`,
+    )
+    return
   }
+
+  const decision = action === 'Approve' ? 'approve' : 'tolak'
+  const decided = await store.decide(req.permohonan_id, decision)
+  if (!decided) {
+    await showError('Aksi Gagal', error.value || `${action} gagal diproses untuk ${req.id}.`)
+    return
+  }
+
+  await store.fetchAll(currentFilters())
+  await showSuccess('Aksi Berhasil', `${action} berhasil diproses untuk ${req.id}`)
 }
 
 const kpiCards = ref([
@@ -316,7 +375,7 @@ const kpiCards = ref([
     key: 'baru',
     label: 'Permohonan Baru',
     sublabel: 'Masuk Hari Ini',
-    value: 8,
+    value: 0,
     desc: 'Belum disentuh',
     iconBg: 'bg-blue-50',
     iconColor: 'text-blue-600',
@@ -328,7 +387,7 @@ const kpiCards = ref([
     key: 'verifikasi',
     label: 'Menunggu Verifikasi',
     sublabel: 'Tugas Biro 2',
-    value: 12,
+    value: 0,
     desc: 'Perlu pemeriksaan dokumen',
     iconBg: 'bg-amber-50',
     iconColor: 'text-amber-600',
@@ -341,7 +400,7 @@ const kpiCards = ref([
     key: 'approval',
     label: 'Menunggu Approval',
     sublabel: 'Kepala Biro 2',
-    value: 5,
+    value: 0,
     desc: 'Sudah diverifikasi',
     iconBg: 'bg-purple-50',
     iconColor: 'text-purple-600',
@@ -354,7 +413,7 @@ const kpiCards = ref([
     key: 'sla',
     label: 'SLA Mendekati Deadline',
     sublabel: 'Kurang dari 24 Jam',
-    value: 3,
+    value: 0,
     desc: 'Aksi segera diperlukan',
     iconBg: 'bg-rose-50',
     iconColor: 'text-rose-600',
@@ -364,124 +423,40 @@ const kpiCards = ref([
   },
 ])
 
-const incomingRequests = ref([
-  {
-    id: 'PRM-2026-0515',
-    unit: 'Fakultas Bisnis',
-    tanggal: '22 Mei 2026',
-    barang: 'Server Dell PowerEdge R750',
-    alasan: 'Upgrade infrastruktur lab bisnis digital',
-    anggaran: 'Rp 145.000.000',
-    prioritas: 'Tinggi',
-    status: 'Menunggu Verifikasi',
-    pendingDi: 'Biro 2',
-    sla: '1 hari tersisa',
-    slaOverdue: false,
-  },
-  {
-    id: 'PRM-2026-0514',
-    unit: 'Fakultas Teknologi Informasi',
-    tanggal: '21 Mei 2026',
-    barang: 'Proyektor Epson EB-1485Fi',
-    alasan: 'Penggantian proyektor rusak di ruang B.2.1',
-    anggaran: 'Rp 35.000.000',
-    prioritas: 'Sedang',
-    status: 'Pending Kepala Biro',
-    pendingDi: 'Kepala Biro 2',
-    sla: '2 hari tersisa',
-    slaOverdue: false,
-  },
-  {
-    id: 'PRM-2026-0512',
-    unit: 'BAA',
-    tanggal: '20 Mei 2026',
-    barang: 'Lisensi Microsoft 365 E3',
-    alasan: 'Lisensi tahunan staff',
-    anggaran: 'Rp 126.000.000',
-    prioritas: 'Tinggi',
-    status: 'Pending WR2',
-    pendingDi: 'Wakil Rektor 2',
-    sla: 'Melewati SLA',
-    slaOverdue: true,
-  },
-  {
-    id: 'PRM-2026-0510',
-    unit: 'Kerumahtanggaan',
-    tanggal: '18 Mei 2026',
-    barang: 'AC Split Daikin 2PK',
-    alasan: 'Pemasangan AC baru di ruang rapat rektorat',
-    anggaran: 'Rp 18.000.000',
-    prioritas: 'Rendah',
-    status: 'Revisi Unit Pemohon',
-    pendingDi: 'Unit Pemohon',
-    sla: '-',
-    slaOverdue: false,
-  },
-  {
-    id: 'PRM-2026-0508',
-    unit: 'Perpustakaan',
-    tanggal: '15 Mei 2026',
-    barang: 'Rak Arsip Baja',
-    alasan: 'Penambahan rak untuk buku donasi baru',
-    anggaran: 'Rp 22.500.000',
-    prioritas: 'Sedang',
-    status: 'Menunggu Verifikasi',
-    pendingDi: 'Biro 2',
-    sla: '3 hari tersisa',
-    slaOverdue: false,
-  },
-  {
-    id: 'PRM-2026-0505',
-    unit: 'Bagian Kemahasiswaan',
-    tanggal: '14 Mei 2026',
-    barang: 'Printer Epson L3210',
-    alasan: 'Fasilitas cetak UKM',
-    anggaran: 'Rp 3.500.000',
-    prioritas: 'Rendah',
-    status: 'Disetujui',
-    pendingDi: 'Pembelian',
-    sla: '-',
-    slaOverdue: false,
-  },
-])
+const incomingRequests = computed(() => items.value)
+const urgentItems = computed(() => meta.value?.urgent_items ?? [])
 
-const urgentItems = ref([
-  {
-    id: 'PRM-2026-0512',
-    barang: 'Lisensi Microsoft 365 E3',
-    unit: 'BAA',
-    sla: 'Terlambat 2 Hari',
-    stage: 'App. WR2',
+watch(
+  meta,
+  (responseMeta) => {
+    if (!responseMeta) return
+
+    const values = {
+      baru: responseMeta.summary.permohonan_baru,
+      verifikasi: responseMeta.summary.menunggu_verifikasi,
+      approval: responseMeta.summary.menunggu_approval,
+      sla: responseMeta.summary.sla_mendekati_deadline,
+    }
+
+    kpiCards.value.forEach((card) => {
+      card.value = values[card.key] ?? 0
+    })
   },
-  {
-    id: 'PRM-2026-0515',
-    barang: 'Server Dell PowerEdge R750',
-    unit: 'Fak. Bisnis',
-    sla: 'Sisa 12 Jam',
-    stage: 'Verif. Biro 2',
+  { immediate: true },
+)
+
+watch(
+  [searchQuery, filterStatus, filterUnit, filterPriority],
+  () => {
+    if (filterTimer !== null) clearTimeout(filterTimer)
+    filterTimer = setTimeout(() => fetchData(), 300)
   },
-  {
-    id: 'PRM-2026-0511',
-    barang: 'Switch Cisco Catalyst',
-    unit: 'FTI',
-    sla: 'Sisa 14 Jam',
-    stage: 'App. Kepala Biro',
-  },
-  {
-    id: 'PRM-2026-0502',
-    barang: 'Sistem RFID Perpustakaan',
-    unit: 'Perpustakaan',
-    sla: 'Sisa 1 Hari',
-    stage: 'Verif. Biro 2',
-  },
-  {
-    id: 'PRM-2026-0498',
-    barang: 'Meja Rapat Oval',
-    unit: 'Fak. Kedokteran',
-    sla: 'Sisa 1 Hari',
-    stage: 'App. WR2',
-  },
-])
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (filterTimer !== null) clearTimeout(filterTimer)
+})
 
 const statusClass = (s) =>
   ({

@@ -22,12 +22,17 @@ class ApprovalPengadaan extends Model
         'user_id',
         'approval_level',
         'approval_status',
+        'catatan',
+        'perlu_approval_wr2',
+        'diputuskan_pada',
     ];
 
     protected function casts(): array
     {
         return [
             'approval_level' => 'integer',
+            'perlu_approval_wr2' => 'boolean',
+            'diputuskan_pada' => 'datetime',
         ];
     }
 

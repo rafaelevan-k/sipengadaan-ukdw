@@ -54,11 +54,12 @@ class KepalaBiro2DashboardTest extends TestCase
             ->assertOk()
             ->json('data.summary');
 
-        $role = Role::query()->create(['role_name' => 'Unit Pemohon']);
+        $testKey = uniqid('dashboard-', true);
+        $role = Role::query()->create(['role_name' => "Unit Pemohon {$testKey}"]);
         $user = User::query()->create([
             'role_id' => $role->role_id,
             'user_name' => 'Fakultas Teknologi Informasi',
-            'email' => 'fti@example.test',
+            'email' => "{$testKey}@example.test",
             'password' => 'password',
         ]);
 
@@ -88,7 +89,7 @@ class KepalaBiro2DashboardTest extends TestCase
         ]);
         $invoice = Invoice::query()->create([
             'pembelian_id' => $purchase->pembelian_id,
-            'invoice_nomor' => 'INV-2035-TEST',
+            'invoice_nomor' => "INV-2035-{$testKey}",
             'tgl' => '2035-08-14',
             'total' => 1_000_000,
         ]);
