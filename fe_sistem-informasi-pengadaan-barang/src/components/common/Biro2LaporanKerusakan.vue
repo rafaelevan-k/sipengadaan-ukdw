@@ -15,8 +15,15 @@
       </div>
     </div>
 
+    <div v-if="error" class="border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+      {{ error }}
+    </div>
+
     <!-- Report List -->
     <div class="space-y-2">
+      <div v-if="loading" class="border border-gray-100 px-4 py-8 text-center text-xs text-gray-500">
+        Memuat laporan kerusakan...
+      </div>
       <div v-for="r in reports" :key="r.id"
         class="flex items-start gap-3 p-3 border border-gray-100 hover:border-gray-200 hover:bg-gray-50/30 transition-all text-xs group">
         <div class="w-8 h-8 border border-gray-200 bg-gray-50 flex items-center justify-center shrink-0 mt-0.5">
@@ -39,30 +46,44 @@
           </button>
         </div>
       </div>
+      <div v-if="!loading && reports.length === 0" class="border border-gray-100 px-4 py-8 text-center text-xs text-gray-500">
+        Belum ada laporan kerusakan.
+      </div>
     </div>
   </section>
 </template>
 
 <script setup>
-const statusCards = [
-  { label: 'Laporan Masuk', value: 18, bg: 'bg-gray-50 border-gray-200', labelClass: 'text-gray-500', valueClass: 'text-gray-800' },
-  { label: 'Menunggu Verifikasi KRT', value: 7, bg: 'bg-amber-50 border-amber-200', labelClass: 'text-amber-700', valueClass: 'text-amber-800' },
-  { label: 'Terverifikasi Rusak', value: 5, bg: 'bg-orange-50 border-orange-200', labelClass: 'text-orange-700', valueClass: 'text-orange-800' },
-  { label: 'Tidak Perlu Pengadaan', value: 4, bg: 'bg-gray-50 border-gray-200', labelClass: 'text-gray-500', valueClass: 'text-gray-700' },
-  { label: 'Jadi Permohonan', value: 2, bg: 'bg-green-50 border-green-200', labelClass: 'text-green-700', valueClass: 'text-green-800' },
-]
+import { computed, onMounted } from 'vue'
+import { useKrtStore } from '@/stores/krt.store'
 
-const reports = [
-  { id: 'KRS-2026-089', barang: 'AC Split Daikin 2 PK (Unit B-204)', unit: 'Kerumahtanggaan', deskripsi: 'Kompresor mati, tidak dapat diperbaiki', tanggal: '10 Mei 2026', status: 'Terverifikasi Rusak', convertible: true },
-  { id: 'KRS-2026-086', barang: 'Proyektor BenQ W1700 (Ruang Rapat)', unit: 'BAA', deskripsi: 'Lampu proyektor padam, perlu penggantian', tanggal: '8 Mei 2026', status: 'Menunggu Verifikasi KRT', convertible: false },
-  { id: 'KRS-2026-082', barang: 'PC Desktop Lab Komputer (5 unit)', unit: 'FTI', deskripsi: 'Motherboard terbakar, tidak dapat diperbaiki', tanggal: '5 Mei 2026', status: 'Jadi Permohonan', convertible: false },
-  { id: 'KRS-2026-079', barang: 'Kursi Ergonomis Kantor (3 unit)', unit: 'Kerumahtanggaan', deskripsi: 'Mekanisme sandaran rusak, bisa diperbaiki bengkel', tanggal: '2 Mei 2026', status: 'Tidak Perlu Pengadaan', convertible: false },
-]
+const krtStore = useKrtStore()
+const reports = computed(() => krtStore.reports)
+const loading = computed(() => krtStore.loading)
+const error = computed(() => krtStore.error)
+
+const statusCards = computed(() => {
+  const summary = krtStore.summary
+
+  return [
+    { label: 'Laporan Masuk', value: summary?.laporan_masuk ?? 0, bg: 'bg-gray-50 border-gray-200', labelClass: 'text-gray-500', valueClass: 'text-gray-800' },
+    { label: 'Menunggu Verifikasi KRT', value: summary?.menunggu_verifikasi ?? 0, bg: 'bg-amber-50 border-amber-200', labelClass: 'text-amber-700', valueClass: 'text-amber-800' },
+    { label: 'Terverifikasi Rusak', value: summary?.terverifikasi_rusak ?? 0, bg: 'bg-orange-50 border-orange-200', labelClass: 'text-orange-700', valueClass: 'text-orange-800' },
+    { label: 'Tidak Perlu Pengadaan', value: summary?.tidak_rusak ?? 0, bg: 'bg-gray-50 border-gray-200', labelClass: 'text-gray-500', valueClass: 'text-gray-700' },
+    { label: 'Jadi Permohonan', value: summary?.jadi_permohonan ?? 0, bg: 'bg-green-50 border-green-200', labelClass: 'text-green-700', valueClass: 'text-green-800' },
+  ]
+})
+
+onMounted(() => {
+  void krtStore.fetchReports()
+})
 
 const reportStatusClass = (s) => ({
   'Menunggu Verifikasi KRT': 'bg-amber-50 text-amber-800 border-amber-200',
   'Terverifikasi Rusak': 'bg-orange-50 text-orange-800 border-orange-200',
   'Jadi Permohonan': 'bg-green-50 text-green-800 border-green-200',
   'Tidak Perlu Pengadaan': 'bg-gray-100 text-gray-600 border-gray-200',
+  'Tidak Rusak': 'bg-gray-100 text-gray-600 border-gray-200',
+  'Ditutup': 'bg-gray-100 text-gray-600 border-gray-200',
 }[s] || 'bg-gray-50 text-gray-600 border-gray-200')
 </script>

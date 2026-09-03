@@ -24,6 +24,16 @@ export interface PipelineStage {
   urgent: boolean
 }
 
+export interface ProcurementPipelineStage extends PipelineStage {
+  active: boolean
+  progressPct: number
+}
+
+export interface ProcurementPipeline {
+  stages: ProcurementPipelineStage[]
+  generated_at: string
+}
+
 export interface ApprovalRequest {
   id: number
   reference: string
@@ -63,10 +73,17 @@ interface DashboardResponse {
   data: KepalaBiro2Dashboard
 }
 
+interface ProcurementPipelineResponse {
+  data: ProcurementPipeline
+}
+
 export const useBiro2Store = defineStore('biro2', () => {
   const dashboard = ref<KepalaBiro2Dashboard | null>(null)
+  const procurementPipeline = ref<ProcurementPipeline | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const pipelineLoading = ref(false)
+  const pipelineError = ref<string | null>(null)
   const hasData = computed(() => dashboard.value !== null)
 
   const fetchKepalaDashboard = async (): Promise<void> => {
@@ -83,11 +100,34 @@ export const useBiro2Store = defineStore('biro2', () => {
     }
   }
 
+  const fetchProcurementPipeline = async (): Promise<boolean> => {
+    pipelineLoading.value = true
+    pipelineError.value = null
+
+    try {
+      const response = await getJson<ProcurementPipelineResponse>(
+        '/api/v1/permohonan-pengadaan/pipeline',
+      )
+      procurementPipeline.value = response.data
+      return true
+    } catch (cause) {
+      pipelineError.value =
+        cause instanceof Error ? cause.message : 'Pipeline pengadaan gagal dimuat.'
+      return false
+    } finally {
+      pipelineLoading.value = false
+    }
+  }
+
   return {
     dashboard,
+    procurementPipeline,
     loading,
     error,
+    pipelineLoading,
+    pipelineError,
     hasData,
     fetchKepalaDashboard,
+    fetchProcurementPipeline,
   }
 })

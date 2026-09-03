@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PermohonanPengadaan extends Model
 {
@@ -150,5 +151,10 @@ class PermohonanPengadaan extends Model
     public function pembelian(): HasMany
     {
         return $this->hasMany(Pembelian::class, 'permohonan_id', 'permohonan_id');
+    }
+
+    public function laporanKerusakan(): HasOne
+    {
+        return $this->hasOne(LaporanKerusakan::class, 'permohonan_id', 'permohonan_id');
     }
 }

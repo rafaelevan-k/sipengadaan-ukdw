@@ -19,7 +19,7 @@
           </div>
         </div>
         <div class="mt-auto">
-          <span class="text-3xl font-extralight tracking-tight text-gray-900">14</span>
+          <span class="text-3xl font-extralight tracking-tight text-gray-900">{{ krtStore.summary?.aktif ?? 0 }}</span>
         </div>
       </div>
 
@@ -34,7 +34,7 @@
           </div>
         </div>
         <div class="mt-auto">
-          <span class="text-3xl font-extralight tracking-tight text-gray-900">8</span>
+          <span class="text-3xl font-extralight tracking-tight text-gray-900">{{ krtStore.summary?.menunggu_verifikasi ?? 0 }}</span>
         </div>
       </div>
 
@@ -49,7 +49,7 @@
           </div>
         </div>
         <div class="mt-auto">
-          <span class="text-3xl font-extralight tracking-tight text-gray-900">45</span>
+          <span class="text-3xl font-extralight tracking-tight text-gray-900">{{ completedVerificationCount }}</span>
         </div>
       </div>
     </div>
@@ -123,14 +123,18 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted } from 'vue';
 import StatusBadge from '../../components/StatusBadge.vue';
+import { useKrtStore } from '../../stores/krt.store';
 
-const recentReports = ref([
-  { id: 'RPT-2026-05-012', unit: 'Fakultas Teknologi Informasi', barang: 'AC Split tidak dingin', lokasi: 'Lab Komputer FTI', tanggal: '22 Mei 2026', status: 'Menunggu Verifikasi' },
-  { id: 'RPT-2026-05-011', unit: 'Fakultas Bisnis', barang: 'Proyektor tidak menyala', lokasi: 'Gedung Didaktos Lantai 2', tanggal: '21 Mei 2026', status: 'Terverifikasi Rusak' },
-  { id: 'RPT-2026-05-010', unit: 'Perpustakaan', barang: 'Kursi patah', lokasi: 'Area Sirkulasi', tanggal: '20 Mei 2026', status: 'Tidak Rusak' },
-  { id: 'RPT-2026-05-009', unit: 'Biro Administrasi Akademik', barang: 'Monitor bergaris', lokasi: 'Ruang Administrasi Akademik', tanggal: '18 Mei 2026', status: 'Menunggu Verifikasi' },
-  { id: 'RPT-2026-05-008', unit: 'Fakultas Teknologi Informasi', barang: 'Rak buku rusak', lokasi: 'Gedung Agape Lantai 3', tanggal: '17 Mei 2026', status: 'Perlu Pengecekan Ulang' }
-]);
+const krtStore = useKrtStore();
+const recentReports = computed(() => krtStore.reports.slice(0, 5));
+const completedVerificationCount = computed(() => {
+  const summary = krtStore.summary;
+  return summary ? summary.total - summary.aktif : 0;
+});
+
+onMounted(() => {
+  void krtStore.fetchReports({ limit: 5 });
+});
 </script>

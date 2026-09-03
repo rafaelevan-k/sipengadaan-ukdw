@@ -11,10 +11,31 @@
       </div>
       <span
         class="text-[11px] text-gray-400 font-medium uppercase tracking-widest border border-gray-200 px-3 py-1"
-        >Real-time</span
+        >{{ pipelineLoading ? 'Memuat...' : 'Real-time' }}</span
       >
     </div>
-    <div class="flex items-stretch gap-0 overflow-x-auto pb-2">
+    <div
+      v-if="pipelineError"
+      class="mb-4 flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+    >
+      <span>{{ pipelineError }}</span>
+      <button type="button" class="shrink-0 font-bold hover:underline" @click="loadPipeline">
+        Coba lagi
+      </button>
+    </div>
+    <div
+      v-if="pipelineLoading && stages.length === 0"
+      class="border border-gray-100 px-4 py-8 text-center text-xs text-gray-500"
+    >
+      Memuat data pipeline dari database...
+    </div>
+    <div
+      v-else-if="stages.length === 0"
+      class="border border-gray-100 px-4 py-8 text-center text-xs text-gray-500"
+    >
+      Belum ada data pipeline pengadaan.
+    </div>
+    <div v-else class="flex items-stretch gap-0 overflow-x-auto pb-2">
       <div v-for="(stage, idx) in stages" :key="stage.key" class="flex items-center shrink-0">
         <!-- Stage Card -->
         <div
@@ -84,29 +105,16 @@
 </template>
 
 <script setup>
-const stages = [
-  {
-    key: '01',
-    label: 'Permohonan Masuk',
-    count: 47,
-    active: true,
-    urgent: false,
-    progressPct: 100,
-  },
-  { key: '02', label: 'Verifikasi Biro 2', count: 12, active: true, urgent: true, progressPct: 75 },
-  {
-    key: '03',
-    label: 'Approval Kepala Biro 2',
-    count: 8,
-    active: true,
-    urgent: false,
-    progressPct: 60,
-  },
-  { key: '04', label: 'Approval WR2', count: 5, active: true, urgent: false, progressPct: 45 },
-  { key: '05', label: 'Proses Pembelian', count: 9, active: true, urgent: false, progressPct: 55 },
-  { key: '06', label: 'Invoice', count: 6, active: true, urgent: true, progressPct: 40 },
-  { key: '07', label: 'Pembayaran', count: 4, active: true, urgent: false, progressPct: 30 },
-  { key: '08', label: 'Distribusi', count: 11, active: true, urgent: true, progressPct: 50 },
-  { key: '09', label: 'Selesai', count: 56, active: false, urgent: false, progressPct: 100 },
-]
+import { computed, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useBiro2Store } from '../../stores/biro2.store'
+
+const store = useBiro2Store()
+const { procurementPipeline, pipelineLoading, pipelineError } = storeToRefs(store)
+const { fetchProcurementPipeline } = store
+
+const stages = computed(() => procurementPipeline.value?.stages ?? [])
+const loadPipeline = () => fetchProcurementPipeline()
+
+onMounted(loadPipeline)
 </script>

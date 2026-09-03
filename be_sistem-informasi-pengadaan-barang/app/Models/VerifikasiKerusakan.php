@@ -28,6 +28,16 @@ class VerifikasiKerusakan extends Model
         ];
     }
 
+    public function hasilNormal(): string
+    {
+        return match (strtolower(trim((string) $this->hasil))) {
+            'rusak', 'terverifikasi rusak', 'terverifikasi_rusak' => 'rusak',
+            'tidak rusak', 'tidak_rusak' => 'tidak_rusak',
+            'perlu pengecekan ulang', 'perlu_pengecekan_ulang' => 'perlu_pengecekan_ulang',
+            default => strtolower(trim((string) $this->hasil)),
+        };
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');

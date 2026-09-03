@@ -13,15 +13,19 @@ export class ApiError extends Error {
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(init.headers as Record<string, string> | undefined),
+  }
+
+  if (init.body && !(init.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
-      headers: {
-        Accept: 'application/json',
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...init.headers,
-      },
+      headers,
     })
   } catch {
     throw new ApiError('Backend tidak dapat dihubungi. Pastikan server Laravel sedang berjalan.', 0)
@@ -59,10 +63,26 @@ export function postJson<T>(path: string, payload: unknown): Promise<T> {
   })
 }
 
+export function postFormData<T>(path: string, payload: FormData): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'POST',
+    body: payload,
+  })
+}
+
 export function putJson<T>(path: string, payload: unknown): Promise<T> {
   return requestJson<T>(path, {
     method: 'PUT',
     body: JSON.stringify(payload),
+  })
+}
+
+export function putFormData<T>(path: string, payload: FormData): Promise<T> {
+  payload.set('_method', 'PUT')
+
+  return requestJson<T>(path, {
+    method: 'POST',
+    body: payload,
   })
 }
 

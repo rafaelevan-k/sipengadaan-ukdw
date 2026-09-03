@@ -25,10 +25,12 @@
       </select>
       <select v-model="filterPeriode" class="w-full sm:w-48 px-4 py-2 bg-gray-50 border border-gray-300 rounded-sm text-sm text-gray-700 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all">
         <option value="">Semua Periode</option>
-        <option value="Mei 2026">Mei 2026</option>
-        <option value="April 2026">April 2026</option>
-        <option value="Maret 2026">Maret 2026</option>
+        <option v-for="period in periodOptions" :key="period.value" :value="period.value">{{ period.label }}</option>
       </select>
+    </div>
+
+    <div v-if="krtStore.error" class="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+      {{ krtStore.error }}
     </div>
 
     <!-- History List -->
@@ -110,24 +112,26 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import StatusBadge from '../../components/StatusBadge.vue';
+import { useKrtStore } from '../../stores/krt.store';
 
+const krtStore = useKrtStore();
 const searchQuery = ref('');
 const filterHasil = ref('');
 const filterPeriode = ref('');
 
-const historyData = ref([
-  { id: 'RPT-2026-05-011', unit: 'Fakultas Bisnis', barang: 'Proyektor tidak menyala', lokasi: 'Gedung Didaktos Lantai 2', hasil: 'Terverifikasi Rusak', tanggalVerifikasi: '21 Mei 2026', catatan: 'Lampu proyektor putus dan unit tidak merespon daya. Perlu diganti dengan unit baru.', periode: 'Mei 2026' },
-  { id: 'RPT-2026-05-010', unit: 'Perpustakaan', barang: 'Kursi patah', lokasi: 'Area Sirkulasi', hasil: 'Tidak Rusak', tanggalVerifikasi: '20 Mei 2026', catatan: 'Hanya baut penyangga bawah yang kendor. Sudah dikencangkan di tempat, barang masih sangat layak pakai.', periode: 'Mei 2026' },
-  { id: 'RPT-2026-04-025', unit: 'Fakultas Teknologi Informasi', barang: 'Kipas angin gantung mati', lokasi: 'Lab Jaringan', hasil: 'Terverifikasi Rusak', tanggalVerifikasi: '28 April 2026', catatan: 'Motor kipas terbakar, tidak bisa diperbaiki.', periode: 'April 2026' },
-  { id: 'RPT-2026-04-012', unit: 'Biro Administrasi Akademik', barang: 'Mesin fotokopi error', lokasi: 'Ruang Staf BAA', hasil: 'Tidak Rusak', tanggalVerifikasi: '15 April 2026', catatan: 'Hanya kertas menyangkut di roller tray 2. Sudah dikeluarkan dan mesin beroperasi normal.', periode: 'April 2026' },
-]);
+const historyData = computed(() => krtStore.history);
+const periodOptions = computed(() => krtStore.historyMeta?.periods || []);
+
+onMounted(() => {
+  void krtStore.fetchHistory();
+});
 
 const filteredHistory = computed(() => {
   return historyData.value.filter(item => {
     const q = searchQuery.value.toLowerCase();
-    const matchSearch = !q || item.id.toLowerCase().includes(q) || item.barang.toLowerCase().includes(q) || item.lokasi.toLowerCase().includes(q) || item.unit.toLowerCase().includes(q);
+    const matchSearch = !q || (item.id || '').toLowerCase().includes(q) || (item.barang || '').toLowerCase().includes(q) || (item.lokasi || '').toLowerCase().includes(q) || (item.unit || '').toLowerCase().includes(q);
     const matchHasil = !filterHasil.value || item.hasil === filterHasil.value;
     const matchPeriode = !filterPeriode.value || item.periode === filterPeriode.value;
     

@@ -6,12 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Supplier\UpsertSupplierRequest;
 use App\Http\Resources\SupplierResource;
 use App\Models\Supplier;
+use App\Services\Audit\AuditLogService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class SupplierController extends Controller
 {
+    public function __construct(
+        private readonly AuditLogService $auditLog
+    ) {}
+
     public function index(): AnonymousResourceCollection
     {
         return SupplierResource::collection(
@@ -25,6 +30,15 @@ class SupplierController extends Controller
     public function store(UpsertSupplierRequest $request): JsonResponse
     {
         $supplier = Supplier::query()->create($request->validated());
+        $this->auditLog->record([
+            'actor_name' => 'Biro 2',
+            'actor_role' => 'Unit Logistik & Inventaris',
+            'module' => 'supplier',
+            'action' => 'create',
+            'action_label' => 'menambahkan supplier baru',
+            'reference' => $supplier->kodeSupplier(),
+            'description' => $supplier->kodeSupplier().' → '.$supplier->supplier_name,
+        ]);
         $supplier->loadCount('pembelian');
 
         return (new SupplierResource($supplier))
@@ -37,6 +51,15 @@ class SupplierController extends Controller
         Supplier $supplier
     ): SupplierResource {
         $supplier->update($request->validated());
+        $this->auditLog->record([
+            'actor_name' => 'Biro 2',
+            'actor_role' => 'Unit Logistik & Inventaris',
+            'module' => 'supplier',
+            'action' => 'update',
+            'action_label' => 'memperbarui data supplier',
+            'reference' => $supplier->kodeSupplier(),
+            'description' => $supplier->kodeSupplier().' → '.$supplier->supplier_name,
+        ]);
         $supplier->loadCount('pembelian');
 
         return new SupplierResource($supplier->refresh()->loadCount('pembelian'));
@@ -54,6 +77,15 @@ class SupplierController extends Controller
 
         try {
             $supplier->delete();
+            $this->auditLog->record([
+                'actor_name' => 'Biro 2',
+                'actor_role' => 'Unit Logistik & Inventaris',
+                'module' => 'supplier',
+                'action' => 'delete',
+                'action_label' => 'menghapus supplier',
+                'reference' => $code,
+                'description' => $code.' → supplier dihapus',
+            ]);
         } catch (QueryException) {
             return response()->json([
                 'message' => 'Supplier tidak dapat dihapus karena masih direferensikan oleh data lain.',

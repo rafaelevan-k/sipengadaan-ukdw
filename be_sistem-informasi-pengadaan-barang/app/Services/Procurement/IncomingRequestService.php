@@ -4,6 +4,7 @@ namespace App\Services\Procurement;
 
 use App\Models\ApprovalPengadaan;
 use App\Models\PermohonanPengadaan;
+use App\Services\Audit\AuditLogService;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -11,6 +12,10 @@ use Illuminate\Support\Facades\DB;
 
 class IncomingRequestService
 {
+    public function __construct(
+        private readonly AuditLogService $auditLog
+    ) {}
+
     private const STATUS_VARIANTS = [
         'diajukan' => ['diajukan', 'Diajukan'],
         'menunggu_verifikasi_biro_2' => [
@@ -164,11 +169,33 @@ class IncomingRequestService
             );
 
             $lockedRequest->update([
-                'permohonan_status' => match ($decision) {
+                'permohonan_status' => $nextStatus = match ($decision) {
                     'disetujui' => $requiresWr2 ? 'menunggu_approval_wr2' : 'disetujui',
                     'ditolak' => 'ditolak',
                     'revisi' => 'revisi_unit_pemohon',
                 },
+            ]);
+
+            [$action, $actionLabel] = match ($decision) {
+                'disetujui' => [
+                    'approve',
+                    $requiresWr2
+                        ? 'menyetujui permohonan dan meneruskan ke WR2'
+                        : 'menyetujui permohonan',
+                ],
+                'ditolak' => ['reject', 'menolak permohonan'],
+                'revisi' => ['request_revision', 'meminta revisi permohonan'],
+            };
+
+            $this->auditLog->record([
+                'user_id' => $data['user_id'] ?? null,
+                'actor_name' => 'Kepala Biro 2',
+                'actor_role' => 'Kepala Biro 2',
+                'module' => 'approval',
+                'action' => $action,
+                'action_label' => $actionLabel,
+                'reference' => $lockedRequest->kodePermohonan(),
+                'description' => $lockedRequest->kodePermohonan().' → status menjadi '.$nextStatus,
             ]);
 
             return $lockedRequest->refresh()->load([

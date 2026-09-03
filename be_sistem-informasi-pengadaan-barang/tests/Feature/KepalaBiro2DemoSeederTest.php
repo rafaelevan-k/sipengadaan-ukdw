@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\LaporanKerusakan;
 use App\Models\PermohonanPengadaan;
 use Database\Seeders\KepalaBiro2DemoSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class KepalaBiro2DemoSeederTest extends TestCase
@@ -14,18 +16,33 @@ class KepalaBiro2DemoSeederTest extends TestCase
 
     public function test_demo_seeder_is_repeatable_and_populates_dashboard_and_incoming_requests(): void
     {
+        Storage::fake('public');
         $this->seed(KepalaBiro2DemoSeeder::class);
 
         $firstRequestIds = $this->demoRequests()->pluck('permohonan_id')->sort()->values()->all();
 
-        $this->assertCount(9, $firstRequestIds);
+        $this->assertCount(12, $firstRequestIds);
         $this->assertDatabaseHas('supplier', [
             'supplier_name' => 'PT Teknologi Nusantara Demo',
+        ]);
+        $this->assertDatabaseHas('supplier', [
+            'supplier_name' => 'CV Sarana Kampus Demo',
+        ]);
+        $this->assertDatabaseHas('pembelian', [
+            'pembelian_status' => 'dipesan',
+        ]);
+        $this->assertDatabaseHas('pembelian', [
+            'pembelian_status' => 'selesai',
         ]);
         $this->assertDatabaseHas('invoice', [
             'invoice_nomor' => 'INV-DEMO-KB2-001',
             'total' => 12500000,
         ]);
+        foreach (range(1, 4) as $invoiceNumber) {
+            Storage::disk('public')->assertExists(
+                "demo/invoice-kb2-00{$invoiceNumber}.pdf"
+            );
+        }
         $this->assertDatabaseHas('pembayaran', [
             'pembayaran_jenis' => 'pelunasan',
             'pembayaran_status' => 'menunggu',
@@ -34,6 +51,37 @@ class KepalaBiro2DemoSeederTest extends TestCase
             'penerima' => 'Bagian Kemahasiswaan',
             'distribusi_status' => 'menunggu_distribusi',
         ]);
+        $this->assertSame(7, LaporanKerusakan::query()->count());
+        $this->assertDatabaseHas('laporan_kerusakan', [
+            'nama_barang' => 'Proyektor BenQ W1700',
+            'laporan_status' => 'menunggu_verifikasi',
+            'unit_pelapor' => 'BAA',
+        ]);
+        foreach ([
+            'ac_krt',
+            'proyektor_baa',
+            'monitor_fti',
+            'rak_perpustakaan',
+            'kursi_bisnis',
+            'printer_kemahasiswaan',
+            'scanner_baa',
+        ] as $damageReportKey) {
+            Storage::disk('public')->assertExists("demo/damage-{$damageReportKey}.png");
+        }
+
+        $this->getJson('/api/v1/laporan-kerusakan?status=aktif')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.summary.total', 7)
+            ->assertJsonPath('meta.summary.menunggu_verifikasi', 2)
+            ->assertJsonPath('meta.summary.jadi_permohonan', 1);
+        $this->getJson('/api/v1/verifikasi-kerusakan')
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+        $this->getJson('/api/v1/dashboard/krt')
+            ->assertOk()
+            ->assertJsonPath('data.summary.laporan_masuk', 3)
+            ->assertJsonPath('data.summary.menunggu_verifikasi', 2);
 
         $this->getJson('/api/v1/permohonan-pengadaan?q=Server%20Dell%20PowerEdge')
             ->assertOk()

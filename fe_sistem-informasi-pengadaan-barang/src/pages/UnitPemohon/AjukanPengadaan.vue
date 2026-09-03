@@ -287,9 +287,11 @@
 import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAlert } from '../../composables/useAlert';
+import { useKrtStore } from '../../stores/krt.store';
 
 const router = useRouter();
-const { showWarning, showSuccess } = useAlert();
+const { showWarning, showSuccess, showError } = useAlert();
+const krtStore = useKrtStore();
 
 const currentStep = ref(1);
 const totalSteps = 5;
@@ -397,8 +399,27 @@ const nextStep = async () => {
 
 const submitForm = async () => {
   if (await validateStep()) {
-    // Simulate API Call
-    await showSuccess('Data Berhasil Ditambahkan', 'Permohonan pengadaan berhasil dikirim.');
+    if (form.alasan === 'Penggantian barang rusak') {
+      const report = await krtStore.createReport({
+        unit_pelapor: form.unit,
+        nama_barang: form.barangRusak.nama,
+        lokasi: form.barangRusak.lokasi,
+        deskripsi: form.barangRusak.deskripsi,
+        tgl_lapor: form.barangRusak.tanggal,
+        urgensi: form.prioritas === 'Mendesak' ? 'mendesak' : form.prioritas === 'Rendah' ? 'rendah' : 'normal',
+        foto_file: form.barangRusak.foto,
+      });
+
+      if (!report) {
+        await showError('Laporan Gagal Dikirim', krtStore.error || 'Laporan kerusakan belum dapat diteruskan ke KRT.');
+        return;
+      }
+
+      await showSuccess('Laporan Diteruskan ke KRT', 'Laporan kerusakan berhasil disimpan dan masuk ke antrean verifikasi Unit KRT.');
+    } else {
+      await showSuccess('Data Berhasil Ditambahkan', 'Permohonan pengadaan berhasil dikirim.');
+    }
+
     router.push('/unit-pemohon/status-pengajuan');
   }
 };

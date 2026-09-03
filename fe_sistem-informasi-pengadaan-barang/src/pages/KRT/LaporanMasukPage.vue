@@ -30,6 +30,10 @@
       </div>
     </div>
 
+    <div v-if="krtStore.error" class="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+      {{ krtStore.error }}
+    </div>
+
     <!-- Main List -->
     <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
       <!-- Desktop Table -->
@@ -173,18 +177,18 @@
             <div>
               <h3 class="font-bold text-gray-800 border-b border-gray-200 pb-2 mb-3 text-sm uppercase tracking-wider">Foto Bukti Kerusakan</h3>
               <div class="bg-white border border-gray-200 rounded-sm p-2">
-                <!-- Dummy image placeholder -->
                 <div class="aspect-video bg-gray-100 rounded-sm flex items-center justify-center border border-gray-200 relative group overflow-hidden">
-                  <svg class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                  <img v-if="selectedItem.foto_url" :src="selectedItem.foto_url" :alt="`Foto ${selectedItem.barang}`" class="w-full h-full object-contain" />
+                  <svg v-else class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                   <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
-                    <span class="text-white text-sm font-medium flex items-center gap-2">
+                    <a v-if="selectedItem.foto_url" :href="selectedItem.foto_url" target="_blank" rel="noopener" class="text-white text-sm font-medium flex items-center gap-2">
                       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/></svg>
                       Perbesar
-                    </span>
+                    </a>
                   </div>
                 </div>
                 <div class="flex justify-between items-center mt-2 px-1">
-                  <p class="text-[10px] text-gray-500 font-bold">bukti_foto_ac.jpg</p>
+                  <p class="text-[10px] text-gray-500 font-bold">{{ selectedItem.foto_file ? fileName(selectedItem.foto_file) : 'Belum ada foto' }}</p>
                   <p class="text-[10px] text-gray-400">Diunggah: {{ selectedItem.tanggal }}</p>
                 </div>
               </div>
@@ -240,8 +244,8 @@
                 <button type="button" @click="closeModal" class="flex-1 px-4 py-3 border border-gray-300 text-gray-700 font-bold rounded-sm hover:bg-gray-50 transition-colors uppercase tracking-widest text-xs">
                   Batalkan
                 </button>
-                <button type="submit" class="flex-1 px-4 py-3 bg-[#2F6B3F] hover:bg-[#1e4a2a] text-white font-bold rounded-sm transition-colors shadow-sm uppercase tracking-widest text-xs">
-                  Simpan Verifikasi
+                <button type="submit" :disabled="krtStore.saving" class="flex-1 px-4 py-3 bg-[#2F6B3F] hover:bg-[#1e4a2a] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold rounded-sm transition-colors shadow-sm uppercase tracking-widest text-xs">
+                  {{ krtStore.saving ? 'Menyimpan...' : 'Simpan Verifikasi' }}
                 </button>
               </div>
             </form>
@@ -255,11 +259,13 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue';
+import { ref, computed, reactive, onBeforeUnmount, onMounted } from 'vue';
 import { useAlert } from '../../composables/useAlert';
 import StatusBadge from '../../components/StatusBadge.vue';
+import { useKrtStore } from '../../stores/krt.store';
 
-const { showConfirm, showSuccess } = useAlert();
+const { showConfirm, showSuccess, showError } = useAlert();
+const krtStore = useKrtStore();
 
 const searchQuery = ref('');
 const filterStatus = ref('');
@@ -273,28 +279,39 @@ const form = reactive({
   petugas: 'Unit KRT (Inspeksi)'
 });
 
-const reports = ref([
-  { id: 'RPT-2026-05-012', unit: 'Fakultas Teknologi Informasi', pelapor: 'Budi Santoso', barang: 'AC Split tidak dingin', lokasi: 'Laboratorium Komputer FTI', deskripsi: 'AC menyala namun hanya keluar angin biasa, tidak ada udara dingin setelah dinyalakan selama 2 jam.', tanggal: '22 Mei 2026', urgensi: 'Normal', status: 'Menunggu Verifikasi' },
-  { id: 'RPT-2026-05-009', unit: 'Biro Administrasi Akademik', pelapor: 'Siti Aminah', barang: 'Monitor bergaris', lokasi: 'Ruang Administrasi Akademik', deskripsi: 'Layar monitor bergaris horizontal dan berkedip terus menerus.', tanggal: '18 Mei 2026', urgensi: 'Mendesak', status: 'Menunggu Verifikasi' },
-  { id: 'RPT-2026-05-008', unit: 'Fakultas Teknologi Informasi', pelapor: 'Andi Kusuma', barang: 'Rak buku rusak', lokasi: 'Gedung Agape Lantai 3', deskripsi: 'Papan ambalan rak buku patah di bagian tengah karena tidak kuat menahan beban.', tanggal: '17 Mei 2026', urgensi: 'Rendah', status: 'Perlu Pengecekan Ulang' },
-  { id: 'RPT-2026-05-001', unit: 'Perpustakaan', pelapor: 'Diana', barang: 'Printer macet', lokasi: 'Area Sirkulasi', deskripsi: 'Kertas selalu tersangkut saat melakukan print lebih dari 5 halaman.', tanggal: '15 Mei 2026', urgensi: 'Normal', status: 'Menunggu Verifikasi' },
-]);
+const reports = computed(() => krtStore.reports);
 
 const filteredReports = computed(() => {
   return reports.value.filter(item => {
     const q = searchQuery.value.toLowerCase();
-    const matchSearch = !q || item.id.toLowerCase().includes(q) || item.barang.toLowerCase().includes(q) || item.lokasi.toLowerCase().includes(q) || item.unit.toLowerCase().includes(q);
-    const matchStatus = !filterStatus.value || item.status === filterStatus.value;
+    const matchSearch = !q || item.id.toLowerCase().includes(q) || item.barang.toLowerCase().includes(q) || (item.lokasi || '').toLowerCase().includes(q) || item.unit.toLowerCase().includes(q);
+    const matchStatus = !filterStatus.value || item.status_laporan === filterStatus.value;
     const matchUnit = !filterUnit.value || item.unit.includes(filterUnit.value);
     
     return matchSearch && matchStatus && matchUnit;
   });
 });
 
+let refreshTimer;
+
+onMounted(async () => {
+  await krtStore.fetchIncomingReports();
+  refreshTimer = window.setInterval(() => {
+    void krtStore.fetchIncomingReports();
+  }, 30000);
+});
+
+onBeforeUnmount(() => {
+  if (refreshTimer) {
+    window.clearInterval(refreshTimer);
+  }
+});
+
 const openModal = (item) => {
   selectedItem.value = item;
   form.hasil = '';
   form.catatan = '';
+  form.tanggalVerifikasi = new Date().toISOString().split('T')[0];
   document.body.style.overflow = 'hidden';
 };
 
@@ -312,13 +329,34 @@ const confirmSubmit = async () => {
     type: 'confirm'
   });
   
-  if (confirmed) {
-    // Simulasi update data
-    await showSuccess('Data Berhasil Disimpan', 'Hasil verifikasi kerusakan berhasil disimpan.');
-    selectedItem.value.status = form.hasil;
-    closeModal();
+  if (confirmed && selectedItem.value) {
+    const result = {
+      'Terverifikasi Rusak': 'rusak',
+      'Tidak Rusak': 'tidak_rusak',
+      'Perlu Pengecekan Ulang': 'perlu_pengecekan_ulang',
+    }[form.hasil];
+
+    if (!result) {
+      await showError('Data Tidak Lengkap', 'Pilih hasil verifikasi terlebih dahulu.');
+      return;
+    }
+
+    const saved = await krtStore.verifyReport(selectedItem.value.laporan_id, {
+      hasil: result,
+      catatan: form.catatan,
+      verifikasi_tgl: form.tanggalVerifikasi,
+    });
+
+    if (saved) {
+      await showSuccess('Data Berhasil Disimpan', 'Hasil verifikasi kerusakan berhasil disimpan.');
+      closeModal();
+    } else {
+      await showError('Verifikasi Gagal', krtStore.error || 'Hasil verifikasi gagal disimpan.');
+    }
   }
 };
+
+const fileName = (path) => path.split(/[\\/]/).pop() || path;
 
 
 const getUrgensiClass = (urgensi) => {

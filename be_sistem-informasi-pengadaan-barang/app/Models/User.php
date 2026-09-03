@@ -77,4 +77,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(VerifikasiKerusakan::class, 'user_id', 'user_id');
     }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class, 'user_id', 'user_id');
+    }
 }

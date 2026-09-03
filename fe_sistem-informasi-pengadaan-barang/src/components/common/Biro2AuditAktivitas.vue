@@ -10,7 +10,7 @@
     <div class="space-y-0 relative">
       <!-- Vertical line -->
       <div class="absolute left-4 top-3 bottom-3 w-px bg-gray-100"></div>
-      <div v-for="(event, idx) in activities" :key="idx" class="relative flex gap-4 pb-4">
+      <div v-for="(event, idx) in activities" :key="event.audit_id ?? idx" class="relative flex gap-4 pb-4">
         <!-- Dot -->
         <div class="relative z-10 flex-shrink-0 mt-1">
           <div :class="event.dotColor" class="w-3 h-3 rounded-full border-2 border-white shadow-sm"></div>
@@ -34,14 +34,36 @@
 </template>
 
 <script setup>
-const activities = [
-  { actor: 'Biro 2 ', action: 'mendistribusikan barang ke unit penerima', detail: 'DST-2026-018 → FTI, Switch Cisco Catalyst 9300 (3 unit)', time: '10 menit lalu', dotColor: 'bg-[#2F6B3F]', actorColor: 'text-[#2F6B3F]' },
-  { actor: 'Unit Kasir ', action: 'memperbarui status pembayaran menjadi Lunas', detail: 'INV-2026-039 → PT Mitra Informatika, Rp 126.000.000', time: '45 menit lalu', dotColor: 'bg-blue-500', actorColor: 'text-blue-700' },
-  { actor: 'Supplier ', action: 'mengirim invoice untuk pembelian Server Dell', detail: 'INV-2026-052 → PT Datascrip, Rp 348.000.000', time: '1 jam lalu', dotColor: 'bg-purple-500', actorColor: 'text-purple-700' },
-  { actor: 'Biro 2 ', action: 'menerbitkan Purchase Order untuk pembelian AC', detail: 'PBL-2026-035 → Supplier terpilih: PT Wahana Artha', time: '2 jam lalu', dotColor: 'bg-[#2F6B3F]', actorColor: 'text-[#2F6B3F]' },
-  { actor: 'WR2 ', action: 'memberikan approval final untuk permohonan FTI', detail: 'PRM-2026-0501 → Server Rackmount, Rp 348.000.000 — Disetujui', time: '3 jam lalu', dotColor: 'bg-amber-500', actorColor: 'text-amber-700' },
-  { actor: 'Kepala Biro 2 ', action: 'menyetujui pengadaan dan meneruskan ke WR2', detail: 'PRM-2026-0512 → Server Dell, eskalasi ke approval WR2', time: '5 jam lalu', dotColor: 'bg-orange-500', actorColor: 'text-orange-700' },
-  { actor: 'Biro 2 ', action: 'memverifikasi dan meneruskan permohonan ke Kepala Biro', detail: 'PRM-2026-0508 → Lisensi Microsoft 365, BAA, Rp 126.000.000', time: '7 jam lalu', dotColor: 'bg-[#2F6B3F]', actorColor: 'text-[#2F6B3F]' },
-  { actor: 'Unit Pemohon (FTI) ', action: 'membuat permohonan pengadaan baru', detail: 'PRM-2026-0512 → Server Rackmount Dell PowerEdge R750', time: 'Kemarin, 14.32', dotColor: 'bg-slate-400', actorColor: 'text-slate-600' },
-]
+import { computed, onMounted } from 'vue'
+import { useAuditStore } from '@/stores/audit.store'
+
+const auditStore = useAuditStore()
+
+const activityColors = {
+  permohonan: ['bg-slate-400', 'text-slate-600'],
+  approval: ['bg-amber-500', 'text-amber-700'],
+  pembelian: ['bg-[#2F6B3F]', 'text-[#2F6B3F]'],
+  invoice: ['bg-purple-500', 'text-purple-700'],
+  pembayaran: ['bg-blue-500', 'text-blue-700'],
+  distribusi: ['bg-[#2F6B3F]', 'text-[#2F6B3F]'],
+  kerusakan: ['bg-rose-500', 'text-rose-700'],
+  verifikasi_kerusakan: ['bg-rose-500', 'text-rose-700'],
+  supplier: ['bg-purple-500', 'text-purple-700'],
+  anggaran: ['bg-emerald-500', 'text-emerald-700'],
+}
+
+const activities = computed(() =>
+  auditStore.activities.map((event) => {
+    const [dotColor, actorColor] =
+      activityColors[event.module_code] ?? ['bg-gray-400', 'text-gray-600']
+
+    return {
+      ...event,
+      dotColor,
+      actorColor,
+    }
+  }),
+)
+
+onMounted(() => auditStore.fetchAll({ limit: 8 }))
 </script>

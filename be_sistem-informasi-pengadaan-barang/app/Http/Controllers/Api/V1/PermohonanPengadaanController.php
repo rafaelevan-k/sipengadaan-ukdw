@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Procurement\DecideIncomingRequest;
 use App\Http\Requests\Procurement\IndexIncomingRequest;
 use App\Http\Resources\PermohonanPengadaanResource;
+use App\Http\Resources\ProcurementPipelineResource;
 use App\Models\PermohonanPengadaan;
 use App\Services\Procurement\IncomingRequestService;
+use App\Services\Procurement\ProcurementPipelineService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -25,6 +27,11 @@ class PermohonanPengadaanController extends Controller
         )->additional([
             'meta' => $this->service->metadata(),
         ]);
+    }
+
+    public function pipeline(ProcurementPipelineService $pipelineService): ProcurementPipelineResource
+    {
+        return new ProcurementPipelineResource($pipelineService->getPipeline());
     }
 
     public function show(PermohonanPengadaan $permohonanPengadaan): PermohonanPengadaanResource

@@ -141,7 +141,7 @@ class KepalaBiro2DashboardService
                 'organization_unit_available' => false,
                 'budget_estimate_available' => false,
                 'sla_available' => false,
-                'audit_log_available' => false,
+                'audit_log_available' => true,
             ],
         ];
     }
