@@ -77,6 +77,13 @@ export function putJson<T>(path: string, payload: unknown): Promise<T> {
   })
 }
 
+export function patchJson<T>(path: string, payload: unknown = {}): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function putFormData<T>(path: string, payload: FormData): Promise<T> {
   payload.set('_method', 'PUT')
 

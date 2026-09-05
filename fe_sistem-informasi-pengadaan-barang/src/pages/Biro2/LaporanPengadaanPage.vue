@@ -115,48 +115,26 @@
               <!-- CSS Mock Donut Chart -->
               <div
                 class="relative w-32 h-32 rounded-full flex items-center justify-center"
-                style="
-                  background: conic-gradient(
-                    #2f6b3f 0% 45%,
-                    #3b82f6 45% 70%,
-                    #f59e0b 70% 85%,
-                    #8b5cf6 85% 95%,
-                    #94a3b8 95% 100%
-                  );
-                "
+                :style="{ background: donutGradient }"
               >
                 <div
                   class="w-24 h-24 bg-white rounded-full flex items-center justify-center flex-col"
                 >
                   <span class="text-xs font-bold text-gray-400 uppercase">Total</span>
-                  <span class="text-sm font-bold text-gray-800">142 Item</span>
+                  <span class="text-sm font-bold text-gray-800"
+                    >{{ analyticsTotalItems }} Item</span
+                  >
                 </div>
               </div>
               <div class="space-y-2 flex-1">
-                <div class="flex items-center gap-2 text-[11px]">
-                  <span class="w-3 h-3 rounded-sm bg-[#2F6B3F]"></span>
-                  <span class="text-gray-600 flex-1">Peralatan TI</span>
-                  <span class="font-bold text-gray-900">45%</span>
-                </div>
-                <div class="flex items-center gap-2 text-[11px]">
-                  <span class="w-3 h-3 rounded-sm bg-blue-500"></span>
-                  <span class="text-gray-600 flex-1">Perlengkapan Lab</span>
-                  <span class="font-bold text-gray-900">25%</span>
-                </div>
-                <div class="flex items-center gap-2 text-[11px]">
-                  <span class="w-3 h-3 rounded-sm bg-amber-500"></span>
-                  <span class="text-gray-600 flex-1">ATK</span>
-                  <span class="font-bold text-gray-900">15%</span>
-                </div>
-                <div class="flex items-center gap-2 text-[11px]">
-                  <span class="w-3 h-3 rounded-sm bg-purple-500"></span>
-                  <span class="text-gray-600 flex-1">Perabotan</span>
-                  <span class="font-bold text-gray-900">10%</span>
-                </div>
-                <div class="flex items-center gap-2 text-[11px]">
-                  <span class="w-3 h-3 rounded-sm bg-slate-400"></span>
-                  <span class="text-gray-600 flex-1">Infrastruktur</span>
-                  <span class="font-bold text-gray-900">5%</span>
+                <div
+                  v-for="category in categories"
+                  :key="category.value"
+                  class="flex items-center gap-2 text-[11px]"
+                >
+                  <span class="w-3 h-3 rounded-sm" :class="category.colorClass"></span>
+                  <span class="text-gray-600 flex-1">{{ category.label }}</span>
+                  <span class="font-bold text-gray-900">{{ category.percentage }}%</span>
                 </div>
               </div>
             </div>
@@ -188,7 +166,7 @@
                   <div
                     class="absolute -top-7 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap transition-opacity pointer-events-none"
                   >
-                    Rp {{ month.val }} Jt
+                    {{ month.tooltip }}
                   </div>
                 </div>
                 <span class="text-[10px] font-bold text-gray-400 uppercase">{{ month.m }}</span>
@@ -206,9 +184,12 @@
             <div class="flex gap-2">
               <select
                 class="px-3 py-1.5 bg-gray-50 border border-gray-300 text-[11px] font-medium text-gray-700 outline-none"
+                v-model.number="selectedYear"
+                @change="applyFilters"
               >
-                <option>Tahun 2026</option>
-                <option>Tahun 2025</option>
+                <option v-for="year in yearOptions" :key="year" :value="year">
+                  Tahun {{ year }}
+                </option>
               </select>
             </div>
           </div>
@@ -240,7 +221,7 @@
                   <td class="px-5 py-4">
                     <p class="font-semibold text-gray-700 text-xs">{{ row.supplier }}</p>
                   </td>
-                  <td class="px-5 py-4 font-bold text-gray-900">{{ row.total }}</td>
+                  <td class="px-5 py-4 font-bold text-gray-900">{{ row.total_realisasi }}</td>
                   <td class="px-5 py-4">
                     <span
                       :class="statusClass(row.status)"
@@ -256,18 +237,32 @@
           <div
             class="px-5 py-3 border-t border-gray-100 bg-gray-50 flex justify-between items-center text-xs text-gray-500"
           >
-            <span>Menampilkan 1 - 5 dari 142 data pengadaan</span>
+            <span>
+              Menampilkan {{ pagination.from ?? 0 }} - {{ pagination.to ?? 0 }} dari
+              {{ pagination.total }} data pengadaan
+            </span>
             <div class="flex gap-1">
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">
+              <button
+                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="pagination.current_page <= 1 || archiveStore.loading"
+                @click="goToPage(pagination.current_page - 1)"
+              >
                 &lt;
               </button>
               <button
-                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 text-[#2F6B3F] font-bold"
+                v-for="page in pageNumbers"
+                :key="page"
+                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100"
+                :class="page === pagination.current_page ? 'text-[#2F6B3F] font-bold' : 'text-gray-600'"
+                @click="goToPage(page)"
               >
-                1
+                {{ page }}
               </button>
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">2</button>
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">
+              <button
+                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="pagination.current_page >= pagination.last_page || archiveStore.loading"
+                @click="goToPage(pagination.current_page + 1)"
+              >
                 &gt;
               </button>
             </div>
@@ -279,15 +274,18 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
+import { useLaporanPengadaanStore } from '@/stores/laporanPengadaan.store'
 
-const analyticsCards = ref([
+const archiveStore = useLaporanPengadaanStore()
+const selectedYear = ref(new Date().getFullYear())
+const currentPage = ref(1)
+const perPage = 5
+
+const cardDefinitions = [
   {
     title: 'Total Nilai Pengadaan',
-    value: 'Rp 4.2 M',
-    trend: '↑ 12%',
-    trendUp: true,
     colorClass: 'text-gray-900',
     iconBg: 'bg-blue-50',
     iconColor: 'text-blue-600',
@@ -295,9 +293,6 @@ const analyticsCards = ref([
   },
   {
     title: 'Total Anggaran Disetujui',
-    value: 'Rp 892 Jt',
-    trend: '↑ 5%',
-    trendUp: true,
     colorClass: 'text-[#2F6B3F]',
     iconBg: 'bg-emerald-50',
     iconColor: 'text-emerald-600',
@@ -305,9 +300,6 @@ const analyticsCards = ref([
   },
   {
     title: 'Total Item Selesai',
-    value: '1,248',
-    trend: '↑ 24%',
-    trendUp: true,
     colorClass: 'text-gray-900',
     iconBg: 'bg-purple-50',
     iconColor: 'text-purple-600',
@@ -315,86 +307,136 @@ const analyticsCards = ref([
   },
   {
     title: 'Total Pengadaan Ditolak',
-    value: '14 Berkas',
-    trend: '↓ 2%',
-    trendUp: true,
     colorClass: 'text-rose-600',
     iconBg: 'bg-rose-50',
     iconColor: 'text-rose-600',
     icon: 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z',
   },
-])
+]
 
-const topUnits = ref([
-  { name: 'Fakultas Teknologi Informasi', amount: 'Rp 1.2 M', pct: 85 },
-  { name: 'Fakultas Bisnis', amount: 'Rp 850 Jt', pct: 60 },
-  { name: 'Biro Administrasi Akademik', amount: 'Rp 420 Jt', pct: 35 },
-  { name: 'Perpustakaan', amount: 'Rp 215 Jt', pct: 20 },
-  { name: 'Kerumahtanggaan', amount: 'Rp 140 Jt', pct: 15 },
-])
+const analyticsCards = computed(() =>
+  cardDefinitions.map((definition, index) => {
+    const keys = [
+      'total_nilai_pengadaan',
+      'total_anggaran_disetujui',
+      'total_item_selesai',
+      'total_pengadaan_ditolak',
+    ]
+    const card = archiveStore.meta?.analytics.cards.find((item) => item.key === keys[index])
 
-const trendData = ref([
-  { m: 'Jan', h: 60, val: 240 },
-  { m: 'Feb', h: 80, val: 320 },
-  { m: 'Mar', h: 45, val: 180 },
-  { m: 'Apr', h: 110, val: 450 },
-  { m: 'Mei', h: 90, val: 380 },
-  { m: 'Jun', h: 30, val: 120 },
-])
+    return {
+      ...definition,
+      value: card?.value ?? '—',
+      trend: card?.trend ?? '—',
+      trendUp: card?.trend_up ?? true,
+    }
+  }),
+)
 
-const reportRows = ref([
-  {
-    id: 'PRM-2026-0412',
-    unit: 'Fakultas Teknologi Informasi',
-    barang: 'Laboratorium Komputer i7 Gen 13',
-    supplier: 'PT Datascrip',
-    total: 'Rp 850.000.000',
-    status: 'Selesai',
-    tglSelesai: '12 Apr 2026',
-  },
-  {
-    id: 'PRM-2026-0480',
-    unit: 'Fakultas Kedokteran',
-    barang: 'Manekin Anatomi & Alat Peraga Lab',
-    supplier: 'CV Maju Bersama',
-    total: 'Rp 125.000.000',
-    status: 'Selesai',
-    tglSelesai: '05 Mei 2026',
-  },
-  {
-    id: 'PRM-2026-0501',
-    unit: 'Perpustakaan',
-    barang: 'Sistem RFID & Scanner Otomatis',
-    supplier: 'PT Mitra Informatika',
-    total: 'Rp 215.000.000',
-    status: 'Dalam Proses',
-    tglSelesai: '',
-  },
-  {
-    id: 'PRM-2026-0512',
-    unit: 'Biro Administrasi Akademik',
-    barang: 'Lisensi Microsoft 365 E3',
-    supplier: 'PT Swadharma Sarana',
-    total: 'Rp 126.000.000',
-    status: 'Pending',
-    tglSelesai: '',
-  },
-  {
-    id: 'PRM-2026-0390',
-    unit: 'Kerumahtanggaan',
-    barang: 'Renovasi AC & Instalasi Listrik Rektorat',
-    supplier: 'CV Maju Bersama',
-    total: 'Rp 85.000.000',
-    status: 'Ditolak',
-    tglSelesai: '28 Mar 2026',
-  },
-])
+const topUnits = computed(() => archiveStore.meta?.analytics.top_units ?? [])
+
+const trendData = computed(() => {
+  const source = archiveStore.meta?.analytics.monthly_trend ?? []
+  const maximum = Math.max(...source.map((month) => Number(month.value_numeric)), 0)
+
+  return source.map((month) => ({
+    m: month.label,
+    h: maximum > 0 && month.value_numeric > 0 ? Math.max(8, (month.value_numeric / maximum) * 110) : 0,
+    tooltip: month.value,
+  }))
+})
+
+const reportRows = computed(() => archiveStore.items)
+const analyticsTotalItems = computed(() => archiveStore.meta?.analytics.total_items ?? 0)
+
+const yearOptions = computed(() =>
+  archiveStore.meta?.filters.years?.length
+    ? archiveStore.meta.filters.years
+    : [selectedYear.value],
+)
+
+const categoryColors = [
+  { className: 'bg-[#2F6B3F]', hex: '#2F6B3F' },
+  { className: 'bg-blue-500', hex: '#3b82f6' },
+  { className: 'bg-amber-500', hex: '#f59e0b' },
+  { className: 'bg-purple-500', hex: '#8b5cf6' },
+  { className: 'bg-slate-400', hex: '#94a3b8' },
+  { className: 'bg-slate-500', hex: '#64748b' },
+]
+
+const categories = computed(() =>
+  (archiveStore.meta?.analytics.categories ?? []).map((category, index) => ({
+    ...category,
+    colorClass: categoryColors[index % categoryColors.length].className,
+    hex: categoryColors[index % categoryColors.length].hex,
+  })),
+)
+
+const donutGradient = computed(() => {
+  if (!categories.value.length) return 'conic-gradient(#e5e7eb 0% 100%)'
+
+  const total = categories.value.reduce((sum, category) => sum + Number(category.percentage), 0)
+  if (total === 0) return 'conic-gradient(#e5e7eb 0% 100%)'
+
+  let cursor = 0
+  const stops = categories.value.map((category) => {
+    const start = cursor
+    cursor += (Number(category.percentage) / total) * 100
+    return `${category.hex} ${start}% ${cursor}%`
+  })
+
+  return `conic-gradient(${stops.join(', ')})`
+})
+
+const pagination = computed(
+  () =>
+    archiveStore.meta?.pagination ?? {
+      current_page: currentPage.value,
+      per_page: perPage,
+      total: 0,
+      last_page: 1,
+      from: null,
+      to: null,
+    },
+)
+
+const pageNumbers = computed(() => {
+  const lastPage = pagination.value.last_page
+  if (lastPage <= 5) return Array.from({ length: lastPage }, (_, index) => index + 1)
+
+  const start = Math.max(1, Math.min(pagination.value.current_page - 2, lastPage - 4))
+  return Array.from({ length: 5 }, (_, index) => start + index)
+})
+
+const fetchArchive = async () => {
+  await archiveStore.fetchAll({
+    tahun: selectedYear.value,
+    page: currentPage.value,
+    per_page: perPage,
+  })
+}
+
+const applyFilters = async () => {
+  currentPage.value = 1
+  await fetchArchive()
+}
+
+const goToPage = async (page) => {
+  if (page < 1 || page > pagination.value.last_page || page === pagination.value.current_page) return
+
+  currentPage.value = page
+  await fetchArchive()
+}
 
 const statusClass = (s) =>
   ({
     Selesai: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    Arsip: 'bg-slate-50 text-slate-600 border-slate-200',
+    Ditutup: 'bg-gray-100 text-gray-700 border-gray-300',
     'Dalam Proses': 'bg-blue-50 text-blue-700 border-blue-200',
     Pending: 'bg-amber-50 text-amber-700 border-amber-200',
     Ditolak: 'bg-rose-50 text-rose-700 border-rose-200',
   })[s] || 'bg-gray-50 text-gray-500 border-gray-200'
+
+onMounted(fetchArchive)
 </script>

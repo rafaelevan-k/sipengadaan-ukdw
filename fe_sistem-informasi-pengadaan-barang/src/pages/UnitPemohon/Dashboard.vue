@@ -4,7 +4,7 @@
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-6 rounded-sm border border-gray-200 shadow-sm">
       <div>
         <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight">Dashboard Unit Pemohon</h1>
-        <p class="text-sm text-gray-500 mt-1">Selamat datang, Fakultas Teknologi Informasi. Berikut adalah ringkasan pengajuan Anda.</p>
+        <p class="text-sm text-gray-500 mt-1">Selamat datang, {{ displayUnit }}. Berikut adalah ringkasan pengajuan Anda.</p>
       </div>
       <router-link to="/unit-pemohon/ajukan-pengadaan" class="inline-flex items-center justify-center bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] text-white px-5 py-2.5 rounded font-medium transition-all shadow-sm shrink-0 gap-2">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -22,7 +22,7 @@
           <p class="text-sm font-bold text-gray-500 uppercase tracking-widest leading-tight">Pengajuan Aktif</p>
         </div>
         <div class="mt-auto">
-          <h3 class="text-3xl font-light text-gray-900 tracking-tight">12</h3>
+          <h3 class="text-3xl font-light text-gray-900 tracking-tight">{{ summary?.pengajuan_aktif ?? 0 }}</h3>
         </div>
       </div>
 
@@ -34,7 +34,7 @@
           <p class="text-sm font-bold text-gray-500 uppercase tracking-widest leading-tight">Menunggu Verifikasi</p>
         </div>
         <div class="mt-auto">
-          <h3 class="text-3xl font-light text-gray-900 tracking-tight">5</h3>
+          <h3 class="text-3xl font-light text-gray-900 tracking-tight">{{ summary?.menunggu_verifikasi ?? 0 }}</h3>
         </div>
       </div>
 
@@ -46,7 +46,7 @@
           <p class="text-sm font-bold text-gray-500 uppercase tracking-widest leading-tight">Disetujui Bulan Ini</p>
         </div>
         <div class="mt-auto">
-          <h3 class="text-3xl font-light text-gray-900 tracking-tight">8</h3>
+          <h3 class="text-3xl font-light text-gray-900 tracking-tight">{{ summary?.disetujui_bulan_ini ?? 0 }}</h3>
         </div>
       </div>
 
@@ -58,7 +58,7 @@
           <p class="text-sm font-bold text-gray-500 uppercase tracking-widest leading-tight">Barang Siap Diterima</p>
         </div>
         <div class="mt-auto">
-          <h3 class="text-3xl font-light text-gray-900 tracking-tight">2</h3>
+          <h3 class="text-3xl font-light text-gray-900 tracking-tight">{{ summary?.barang_siap_diterima ?? 0 }}</h3>
         </div>
       </div>
     </div>
@@ -106,23 +106,42 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useRoute } from 'vue-router';
+import { useUnitPemohonStore } from '@/stores/unitPemohon.store';
 
-const recentRequests = ref([
-  { id: 'PGD-2026-05-001', barang: '15x Monitor Dell 24"', tanggal: '12 Mei 2026', status: 'Menunggu Verifikasi', pendingDi: 'Biro 2' },
-  { id: 'PGD-2026-05-002', barang: '5x Printer Epson L3210', tanggal: '10 Mei 2026', status: 'Pending Kepala Biro', pendingDi: 'Kepala Biro 2' },
-  { id: 'PGD-2026-04-015', barang: '2x AC Daikin 2PK', tanggal: '28 Apr 2026', status: 'Disetujui', pendingDi: '-' },
-  { id: 'PGD-2026-04-012', barang: '1x Proyektor Epson', tanggal: '25 Apr 2026', status: 'Siap Distribusi', pendingDi: '-' },
-  { id: 'PGD-2026-04-008', barang: '10x Kursi Kerja', tanggal: '15 Apr 2026', status: 'Revisi Diminta', pendingDi: 'Unit Pemohon' },
-]);
+const dashboardStore = useUnitPemohonStore();
+const route = useRoute();
+const { profile, summary, recentRequests } = storeToRefs(dashboardStore);
+const displayUnit = computed(() => profile.value?.unit ?? 'Fakultas Teknologi Informasi');
+
+const routeIdentity = () => {
+  const userId = String(route.query.user_id ?? '');
+  const email = String(route.query.email ?? '');
+
+  if (/^\d+$/.test(userId)) {
+    return { user_id: Number(userId) };
+  }
+
+  return email ? { email } : undefined;
+};
+
+onMounted(() => {
+  dashboardStore.fetchDashboard(routeIdentity());
+});
 
 const getStatusClass = (status) => {
   switch (status) {
     case 'Menunggu Verifikasi': return 'bg-amber-50 text-amber-800 border-amber-200';
     case 'Pending Kepala Biro': return 'bg-orange-50 text-orange-800 border-orange-200';
     case 'Disetujui': return 'bg-green-50 text-green-800 border-green-200';
+    case 'Diproses Pembelian': return 'bg-green-50 text-green-800 border-green-200';
     case 'Siap Distribusi': return 'bg-blue-50 text-blue-800 border-blue-200';
+    case 'Dikirim': return 'bg-blue-50 text-blue-800 border-blue-200';
+    case 'Selesai': return 'bg-blue-50 text-blue-800 border-blue-200';
     case 'Revisi Diminta': return 'bg-yellow-50 text-yellow-800 border-yellow-200';
+    case 'Ditolak': return 'bg-red-50 text-red-800 border-red-200';
     default: return 'bg-gray-50 text-gray-600 border-gray-200';
   }
 };

@@ -20,6 +20,7 @@ class StoreDamageReportRequest extends FormRequest
         return [
             'laporan_id' => ['prohibited'],
             'user_id' => ['nullable', 'integer', 'exists:users,user_id'],
+            'permohonan_id' => ['sometimes', 'nullable', 'integer', 'exists:permohonan_pengadaan,permohonan_id'],
             'unit_pelapor' => ['required', 'string', 'max:150'],
             'nama_barang' => ['required', 'string', 'max:255'],
             'lokasi' => ['required', 'string', 'max:255'],

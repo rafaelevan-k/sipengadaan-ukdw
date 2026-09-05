@@ -26,7 +26,7 @@ class DatabaseSeeder extends Seeder
         );
 
         if (! app()->environment('production')) {
-            $this->call(KepalaBiro2DemoSeeder::class);
+            $this->call(UnitPemohonDemoSeeder::class);
         }
     }
 }

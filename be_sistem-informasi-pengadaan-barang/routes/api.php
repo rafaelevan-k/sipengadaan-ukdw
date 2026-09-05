@@ -6,25 +6,40 @@ use App\Http\Controllers\Api\V1\DistribusiBarangController;
 use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\KepalaBiro2DashboardController;
 use App\Http\Controllers\Api\V1\LaporanKerusakanController;
+use App\Http\Controllers\Api\V1\LaporanPengadaanController;
 use App\Http\Controllers\Api\V1\PembayaranController;
 use App\Http\Controllers\Api\V1\PembelianController;
 use App\Http\Controllers\Api\V1\PermohonanPengadaanController;
+use App\Http\Controllers\Api\V1\RiwayatPengadaanController;
 use App\Http\Controllers\Api\V1\SupplierController;
+use App\Http\Controllers\Api\V1\UnitPemohonDashboardController;
 use App\Http\Controllers\Api\V1\VerifikasiKerusakanController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('/dashboard/kepala-biro-2', KepalaBiro2DashboardController::class)
         ->name('api.v1.dashboard.kepala-biro-2');
+    Route::get('/dashboard/unit-pemohon', UnitPemohonDashboardController::class)
+        ->name('api.v1.dashboard.unit-pemohon');
     Route::get('/dashboard/krt', [LaporanKerusakanController::class, 'dashboard'])
         ->name('api.v1.dashboard.krt');
     Route::get('/audit-log', [AuditLogController::class, 'index'])
         ->name('api.v1.audit-log.index');
+    Route::get('/laporan/pengadaan', [LaporanPengadaanController::class, 'index'])
+        ->name('api.v1.laporan.pengadaan.index');
+    Route::get('/riwayat-pengadaan', [RiwayatPengadaanController::class, 'index'])
+        ->name('api.v1.riwayat-pengadaan.index');
 
     Route::get('/permohonan-pengadaan', [PermohonanPengadaanController::class, 'index'])
         ->name('api.v1.permohonan-pengadaan.index');
+    Route::post('/permohonan-pengadaan', [PermohonanPengadaanController::class, 'store'])
+        ->name('api.v1.permohonan-pengadaan.store');
     Route::get('/permohonan-pengadaan/pipeline', [PermohonanPengadaanController::class, 'pipeline'])
         ->name('api.v1.permohonan-pengadaan.pipeline');
+    Route::get('/permohonan-pengadaan/{permohonanPengadaan}/timeline', [PermohonanPengadaanController::class, 'timeline'])
+        ->name('api.v1.permohonan-pengadaan.timeline');
+    Route::get('/permohonan-pengadaan/{permohonanPengadaan}/lampiran', [PermohonanPengadaanController::class, 'attachment'])
+        ->name('api.v1.permohonan-pengadaan.attachment');
     Route::get('/permohonan-pengadaan/{permohonanPengadaan}', [PermohonanPengadaanController::class, 'show'])
         ->name('api.v1.permohonan-pengadaan.show');
     Route::post('/permohonan-pengadaan/{permohonanPengadaan}/approval', [PermohonanPengadaanController::class, 'approval'])
@@ -49,6 +64,8 @@ Route::prefix('v1')->group(function (): void {
         ->name('api.v1.pembelian.index');
     Route::get('/distribusi-barang', [DistribusiBarangController::class, 'index'])
         ->name('api.v1.distribusi-barang.index');
+    Route::patch('/distribusi-barang/{distribusiBarang}/terima', [DistribusiBarangController::class, 'confirmReceipt'])
+        ->name('api.v1.distribusi-barang.confirm-receipt');
     Route::get('/invoice', [InvoiceController::class, 'index'])
         ->name('api.v1.invoice.index');
     Route::get('/invoice/{invoice}/file', [InvoiceController::class, 'file'])

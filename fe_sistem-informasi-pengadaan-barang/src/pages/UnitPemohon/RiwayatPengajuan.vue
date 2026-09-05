@@ -23,13 +23,12 @@
         <option value="Selesai">Selesai</option>
         <option value="Ditolak">Ditolak</option>
         <option value="Dibatalkan">Dibatalkan</option>
+        <option value="Arsip">Arsip</option>
+        <option value="Ditutup">Ditutup</option>
       </select>
       <select v-model="filterBulan" class="w-full sm:w-48 px-4 py-2 bg-gray-50 border border-gray-300 rounded-sm text-sm text-gray-700 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all">
         <option value="">Semua Periode</option>
-        <option value="05-2026">Mei 2026</option>
-        <option value="04-2026">April 2026</option>
-        <option value="03-2026">Maret 2026</option>
-        <option value="2025">Tahun 2025</option>
+        <option v-for="period in availablePeriods" :key="period.value" :value="period.value">{{ period.label }}</option>
       </select>
     </div>
 
@@ -134,34 +133,88 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useRoute } from 'vue-router';
+import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
+
+const route = useRoute();
+const unitPemohonStore = useUnitPemohonStore();
+const { historyRequests } = storeToRefs(unitPemohonStore);
 
 const searchQuery = ref('');
 const filterStatus = ref('');
 const filterBulan = ref('');
 
-const historyData = ref([
-  { id: 'PGD-2026-03-010', tanggal: '15 Mar 2026', barang: 'Laptop Asus ExpertBook', totalItem: 1, estimasi: 12000000, status: 'Selesai', alasan: 'Penggantian barang rusak', periode: '03-2026' },
-  { id: 'PGD-2026-03-005', tanggal: '05 Mar 2026', barang: 'Kertas HVS A4 & F4', totalItem: 4, estimasi: 2500000, status: 'Selesai', alasan: 'Penambahan kebutuhan rutin', periode: '03-2026' },
-  { id: 'PGD-2026-02-022', tanggal: '20 Feb 2026', barang: 'Microphone Wireless', totalItem: 2, estimasi: 4000000, status: 'Ditolak', alasan: 'Kebutuhan kegiatan', periode: '2025' }, // Using 2025 just to test filter
-  { id: 'PGD-2025-12-040', tanggal: '10 Des 2025', barang: 'Meja Rapat Oval', totalItem: 1, estimasi: 8000000, status: 'Selesai', alasan: 'Barang baru', periode: '2025' },
-  { id: 'PGD-2025-10-015', tanggal: '05 Okt 2025', barang: 'Server Rackmount', totalItem: 3, estimasi: 150000000, status: 'Dibatalkan', alasan: 'Penambahan infrastruktur', periode: '2025' },
-]);
+const routeIdentity = () => {
+  const userId = String(route.query.user_id ?? '');
+  const email = String(route.query.email ?? '');
+
+  if (/^\d+$/.test(userId)) {
+    return { user_id: Number(userId) };
+  }
+
+  return email ? { email } : undefined;
+};
+
+const toPeriod = (date) => {
+  if (!date) return '';
+
+  const [year, month] = date.split('-');
+  return month && year ? `${month}-${year}` : '';
+};
+
+const periodLabel = (period) => {
+  const [month, year] = period.split('-');
+
+  if (!month || !year) return period;
+
+  return new Intl.DateTimeFormat('id-ID', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(Number(year), Number(month) - 1, 1));
+};
+
+const historyData = computed(() => historyRequests.value.map(item => ({
+  ...item,
+  periode: toPeriod(item.tanggal_iso),
+})));
+
+const availablePeriods = computed(() => {
+  return [...new Set(historyData.value.map(item => item.periode).filter(Boolean))]
+    .sort((left, right) => {
+      const [leftMonth, leftYear] = left.split('-');
+      const [rightMonth, rightYear] = right.split('-');
+
+      return `${rightYear}-${rightMonth}`.localeCompare(`${leftYear}-${leftMonth}`);
+    })
+    .map(period => ({ value: period, label: periodLabel(period) }));
+});
 
 const filteredHistory = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+
   return historyData.value.filter(item => {
-    const matchSearch = !searchQuery.value || item.id.toLowerCase().includes(searchQuery.value.toLowerCase()) || item.barang.toLowerCase().includes(searchQuery.value.toLowerCase());
+    const matchSearch = !query
+      || item.id.toLowerCase().includes(query)
+      || item.barang.toLowerCase().includes(query)
+      || (item.alasan || '').toLowerCase().includes(query);
     const matchStatus = !filterStatus.value || item.status === filterStatus.value;
     const matchPeriode = !filterBulan.value || item.periode === filterBulan.value;
-    
+
     return matchSearch && matchStatus && matchPeriode;
   });
+});
+
+onMounted(() => {
+  unitPemohonStore.fetchHistory(routeIdentity());
 });
 
 const getStatusClass = (status) => {
   if (status === 'Selesai') return 'bg-emerald-50 border-emerald-200 text-emerald-800';
   if (status === 'Ditolak') return 'bg-rose-50 border-rose-200 text-rose-800';
-  if (status === 'Dibatalkan') return 'bg-gray-50 border-gray-200 text-gray-700';
+  if (status === 'Dibatalkan' || status === 'Ditutup') return 'bg-gray-50 border-gray-200 text-gray-700';
+  if (status === 'Arsip') return 'bg-slate-50 border-slate-200 text-slate-700';
   return 'bg-gray-50 border-gray-200 text-gray-700';
 };
 </script>

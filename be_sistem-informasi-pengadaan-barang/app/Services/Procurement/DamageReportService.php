@@ -3,6 +3,7 @@
 namespace App\Services\Procurement;
 
 use App\Models\LaporanKerusakan;
+use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\VerifikasiKerusakan;
 use App\Services\Audit\AuditLogService;
@@ -168,9 +169,26 @@ class DamageReportService
             }
 
             $report = DB::transaction(function () use ($data, $photoPath): LaporanKerusakan {
+                $actorId = $this->resolveActorId($data, 'reporter');
+                $linkedRequest = null;
+
+                if (! empty($data['permohonan_id'])) {
+                    $linkedRequest = PermohonanPengadaan::query()
+                        ->findOrFail((int) $data['permohonan_id']);
+
+                    if ((int) $linkedRequest->user_id !== $actorId) {
+                        throw new DomainException('Laporan kerusakan hanya dapat ditautkan ke permohonan milik akun yang sama.');
+                    }
+
+                    if (blank($linkedRequest->unit_pemohon)) {
+                        throw new DomainException('Permohonan belum memiliki unit pemohon.');
+                    }
+                }
+
                 $report = LaporanKerusakan::query()->create([
-                    'user_id' => $this->resolveActorId($data, 'reporter'),
-                    'unit_pelapor' => $data['unit_pelapor'],
+                    'user_id' => $actorId,
+                    'permohonan_id' => $linkedRequest?->permohonan_id,
+                    'unit_pelapor' => $linkedRequest?->unit_pemohon ?? $data['unit_pelapor'],
                     'nama_barang' => $data['nama_barang'],
                     'lokasi' => $data['lokasi'],
                     'deskripsi' => $data['deskripsi'],

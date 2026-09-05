@@ -67,6 +67,7 @@ export interface DamageReportSummary {
 
 export interface DamageReportPayload {
   user_id?: number
+  permohonan_id?: number
   unit_pelapor: string
   nama_barang: string
   lokasi: string

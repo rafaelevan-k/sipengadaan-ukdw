@@ -17,13 +17,17 @@ class DetailBarangPengadaan extends Model
         'permohonan_id',
         'nama_barang',
         'detail_jumlah',
+        'satuan',
+        'harga_satuan',
         'spesifikasi',
+        'catatan',
     ];
 
     protected function casts(): array
     {
         return [
             'detail_jumlah' => 'integer',
+            'harga_satuan' => 'integer',
         ];
     }
 

@@ -37,6 +37,8 @@
                 type="text"
                 placeholder="Cari ID Pengajuan, Barang atau Supplier..."
                 class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
+                v-model="searchQuery"
+                @keyup.enter="applyFilters"
               />
               <svg
                 class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
@@ -55,36 +57,42 @@
             <div>
               <select
                 class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                v-model="selectedYear"
               >
                 <option value="">Tahun</option>
-                <option>2026</option>
-                <option>2025</option>
+                <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
               </select>
             </div>
             <div>
               <select
                 class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                v-model="selectedCategory"
               >
                 <option value="">Kategori</option>
-                <option>Peralatan TI</option>
-                <option>Perlengkapan Lab</option>
-                <option>ATK</option>
+                <option
+                  v-for="category in categoryOptions"
+                  :key="category.value"
+                  :value="category.value"
+                >
+                  {{ category.label }}
+                </option>
               </select>
             </div>
             <div>
               <select
                 class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                v-model="selectedStatus"
               >
                 <option value="">Status Akhir</option>
-                <option>Selesai</option>
-                <option>Arsip</option>
-                <option>Ditutup</option>
-                <option>Ditolak</option>
+                <option v-for="status in statusOptions" :key="status.value" :value="status.value">
+                  {{ status.label }}
+                </option>
               </select>
             </div>
             <div>
               <button
                 class="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 text-sm font-bold transition-colors"
+                @click="applyFilters"
               >
                 Terapkan
               </button>
@@ -168,20 +176,34 @@
           <div
             class="px-5 py-3 border-t border-gray-100 bg-gray-50 flex justify-between items-center text-xs text-gray-500"
           >
-            <span>Menampilkan 1 - 5 dari 856 arsip pengadaan</span>
+            <span>
+              Menampilkan {{ pagination.from ?? 0 }} - {{ pagination.to ?? 0 }} dari
+              {{ pagination.total }} arsip pengadaan
+            </span>
             <div class="flex gap-1">
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">
+              <button
+                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                :disabled="pagination.current_page <= 1"
+                @click="goToPage(pagination.current_page - 1)"
+              >
                 &lt;
               </button>
+              <template v-for="(page, index) in pageNumbers" :key="`${page}-${index}`">
+                <span v-if="page === null" class="px-2 py-1">...</span>
+                <button
+                  v-else
+                  class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100"
+                  :class="page === pagination.current_page ? 'text-[#2F6B3F] font-bold' : ''"
+                  @click="goToPage(page)"
+                >
+                  {{ page }}
+                </button>
+              </template>
               <button
-                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 text-[#2F6B3F] font-bold"
+                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                :disabled="pagination.current_page >= pagination.last_page"
+                @click="goToPage(pagination.current_page + 1)"
               >
-                1
-              </button>
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">2</button>
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">3</button>
-              <span class="px-2 py-1">...</span>
-              <button class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100">
                 &gt;
               </button>
             </div>
@@ -248,8 +270,8 @@
               <div class="absolute left-[15px] top-2 bottom-2 w-0.5 bg-gray-200"></div>
 
               <div
-                v-for="(step, idx) in dummyTimeline"
-                :key="idx"
+                v-for="(step, idx) in timelineSteps"
+                :key="step.key || idx"
                 class="relative flex gap-5 mb-6 last:mb-0"
               >
                 <div
@@ -288,71 +310,113 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
+import { useRiwayatPengadaanStore } from '../../stores/riwayatPengadaan.store'
 
+const historyStore = useRiwayatPengadaanStore()
 const selectedItem = ref(null)
+const searchQuery = ref('')
+const selectedYear = ref('')
+const selectedCategory = ref('')
+const selectedStatus = ref('')
+const currentPage = ref(1)
 
-const openDetail = (item) => {
+const fallbackCategories = [
+  { value: 'peralatan_ti', label: 'Peralatan TI' },
+  { value: 'perlengkapan_lab', label: 'Perlengkapan Lab' },
+  { value: 'atk', label: 'ATK' },
+]
+const fallbackStatuses = [
+  { value: 'selesai', label: 'Selesai' },
+  { value: 'arsip', label: 'Arsip' },
+  { value: 'ditutup', label: 'Ditutup' },
+  { value: 'ditolak', label: 'Ditolak' },
+]
+
+const historyRequests = computed(() => historyStore.items)
+const timelineSteps = computed(() => historyStore.selectedTimeline?.timeline ?? [])
+const pagination = computed(
+  () =>
+    historyStore.meta?.pagination ?? {
+      current_page: 1,
+      per_page: 5,
+      total: 0,
+      last_page: 1,
+      from: null,
+      to: null,
+    },
+)
+const yearOptions = computed(
+  () => historyStore.meta?.filters.years?.length
+    ? historyStore.meta.filters.years
+    : [new Date().getFullYear(), new Date().getFullYear() - 1],
+)
+const categoryOptions = computed(
+  () => historyStore.meta?.filters.categories?.length
+    ? historyStore.meta.filters.categories
+    : fallbackCategories,
+)
+const statusOptions = computed(
+  () => historyStore.meta?.filters.statuses?.length
+    ? historyStore.meta.filters.statuses
+    : fallbackStatuses,
+)
+const pageNumbers = computed(() => {
+  const lastPage = pagination.value.last_page
+  const activePage = pagination.value.current_page
+
+  if (lastPage <= 5) {
+    return Array.from({ length: lastPage }, (_, index) => index + 1)
+  }
+
+  if (activePage <= 3) {
+    return [1, 2, 3, null, lastPage]
+  }
+
+  if (activePage >= lastPage - 2) {
+    return [1, null, lastPage - 2, lastPage - 1, lastPage]
+  }
+
+  return [1, null, activePage, null, lastPage]
+})
+
+const requestFilters = () => ({
+  q: searchQuery.value,
+  tahun: selectedYear.value,
+  kategori: selectedCategory.value,
+  status: selectedStatus.value,
+  page: currentPage.value,
+  per_page: 5,
+})
+
+const loadHistory = async () => {
+  await historyStore.fetchAll(requestFilters())
+}
+
+const applyFilters = async () => {
+  currentPage.value = 1
+  await loadHistory()
+}
+
+const goToPage = async (page) => {
+  if (page < 1 || page > pagination.value.last_page || page === pagination.value.current_page) {
+    return
+  }
+
+  currentPage.value = page
+  await loadHistory()
+}
+
+const openDetail = async (item) => {
   selectedItem.value = item
+  await historyStore.fetchTimeline(item.permohonan_id)
 }
 
 const closeDetail = () => {
   selectedItem.value = null
+  historyStore.selectedTimeline = null
 }
-
-const historyRequests = ref([
-  {
-    id: 'PRM-2026-0412',
-    unit: 'Fakultas Teknologi Informasi',
-    barang: 'Laboratorium Komputer i7 Gen 13',
-    anggaran: 'Rp 850.000.000',
-    supplier: 'PT Datascrip',
-    tglSelesai: '12 Apr 2026',
-    distribusi: 'Selesai Diterima',
-    status: 'Selesai',
-  },
-  {
-    id: 'PRM-2026-0480',
-    unit: 'Fakultas Kedokteran',
-    barang: 'Manekin Anatomi & Alat Peraga Lab',
-    anggaran: 'Rp 125.000.000',
-    supplier: 'CV Maju Bersama',
-    tglSelesai: '05 Mei 2026',
-    distribusi: 'Selesai Diterima',
-    status: 'Selesai',
-  },
-  {
-    id: 'PRM-2026-0390',
-    unit: 'Kerumahtanggaan',
-    barang: 'Renovasi AC & Instalasi Listrik Rektorat',
-    anggaran: 'Rp 85.000.000',
-    supplier: '',
-    tglSelesai: '28 Mar 2026',
-    distribusi: '',
-    status: 'Ditolak',
-  },
-  {
-    id: 'PRM-2025-1102',
-    unit: 'Biro Administrasi Akademik',
-    barang: 'Mesin Cetak Kartu Mahasiswa (KTM)',
-    anggaran: 'Rp 45.000.000',
-    supplier: 'PT Swadharma Sarana',
-    tglSelesai: '15 Des 2025',
-    distribusi: 'Selesai Diterima',
-    status: 'Arsip',
-  },
-  {
-    id: 'PRM-2025-0955',
-    unit: 'Perpustakaan',
-    barang: 'Buku Literatur Import Berbahasa Asing',
-    anggaran: 'Rp 35.000.000',
-    supplier: 'CV Gramedia Utama',
-    tglSelesai: '10 Nov 2025',
-    distribusi: 'Selesai Diterima',
-    status: 'Arsip',
-  },
-])
 
 const statusClass = (s) =>
   ({
@@ -362,62 +426,7 @@ const statusClass = (s) =>
     Ditolak: 'bg-rose-50 text-rose-700 border-rose-200',
   })[s] || 'bg-gray-50 text-gray-500 border-gray-200'
 
-const dummyTimeline = ref([
-  {
-    title: 'Pengajuan Permohonan',
-    desc: 'Permohonan berhasil dibuat beserta spesifikasi barang.',
-    date: '01 Mar 2026, 09:12',
-    actor: 'Unit Pemohon',
-    done: true,
-  },
-  {
-    title: 'Verifikasi Dokumen',
-    desc: 'Dokumen lengkap, estimasi anggaran disetujui sesuai pagu.',
-    date: '02 Mar 2026, 14:30',
-    actor: 'Biro 2',
-    done: true,
-  },
-  {
-    title: 'Approval Wakil Rektor 2',
-    desc: 'Pengadaan disetujui untuk diteruskan ke tahap pembelian.',
-    date: '05 Mar 2026, 10:15',
-    actor: 'Wakil Rektor 2',
-    done: true,
-  },
-  {
-    title: 'Proses Pembelian (PO)',
-    desc: 'Purchase Order diterbitkan dan dikirim ke supplier (PT Datascrip).',
-    date: '08 Mar 2026, 11:00',
-    actor: 'Biro 2',
-    done: true,
-  },
-  {
-    title: 'Penerimaan Invoice & Barang',
-    desc: 'Barang diterima di gudang, invoice masuk antrean pembayaran.',
-    date: '25 Mar 2026, 13:45',
-    actor: 'Biro 2',
-    done: true,
-  },
-  {
-    title: 'Pembayaran Lunas',
-    desc: 'Pembayaran ke supplier telah dikonfirmasi.',
-    date: '02 Apr 2026, 15:20',
-    actor: 'Biro Keuangan',
-    done: true,
-  },
-  {
-    title: 'Distribusi Barang',
-    desc: 'Barang didistribusikan ke Fakultas Teknologi Informasi.',
-    date: '10 Apr 2026, 09:00',
-    actor: 'Biro 2',
-    done: true,
-  },
-  {
-    title: 'Pengadaan Selesai',
-    desc: 'Unit telah mengkonfirmasi penerimaan barang. Siklus ditutup.',
-    date: '12 Apr 2026, 16:30',
-    actor: 'Sistem',
-    done: true,
-  },
-])
+onMounted(() => {
+  void loadHistory()
+})
 </script>

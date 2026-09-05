@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Procurement;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class IndexDistributionRequest extends FormRequest
 {
@@ -12,13 +13,16 @@ class IndexDistributionRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
+            'scope' => ['sometimes', Rule::in(['saya'])],
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:100'],
+            'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,user_id'],
+            'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }

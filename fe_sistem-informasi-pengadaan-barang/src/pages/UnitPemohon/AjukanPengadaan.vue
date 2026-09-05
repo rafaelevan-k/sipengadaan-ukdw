@@ -177,7 +177,7 @@
             <div class="space-y-2">
               <label class="block text-sm font-bold text-gray-700">Lampiran Tambahan (Opsional)</label>
               <div class="border border-gray-300 rounded-sm px-4 py-3 bg-white flex items-center gap-3">
-                <input type="file" class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-sm file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200" />
+                <input ref="attachmentInput" type="file" accept=".pdf,.doc,.docx,.zip" @change="handleAttachmentUpload" class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-sm file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200" />
               </div>
               <p class="text-[11px] text-gray-500">Proposal pendukung, surat kebutuhan, atau dokumen lain (.pdf, .doc, .zip)</p>
             </div>
@@ -284,14 +284,19 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, reactive, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from '../../composables/useAlert';
 import { useKrtStore } from '../../stores/krt.store';
+import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
 
 const router = useRouter();
+const route = useRoute();
 const { showWarning, showSuccess, showError } = useAlert();
 const krtStore = useKrtStore();
+const unitPemohonStore = useUnitPemohonStore();
+const { profile } = storeToRefs(unitPemohonStore);
 
 const currentStep = ref(1);
 const totalSteps = 5;
@@ -305,6 +310,8 @@ const stepTitles = [
 
 const photoPreview = ref(null);
 const fileInput = ref(null);
+const attachmentInput = ref(null);
+const additionalAttachment = ref(null);
 
 const form = reactive({
   unit: 'Fakultas Teknologi Informasi',
@@ -323,6 +330,26 @@ const form = reactive({
     { nama: '', jumlah: 1, satuan: 'Unit', spesifikasi: '', harga: 0, catatan: '' }
   ],
   catatanUmum: ''
+});
+
+const routeIdentity = () => {
+  const userId = String(route.query.user_id ?? '');
+  const email = String(route.query.email ?? '');
+
+  if (/^\d+$/.test(userId)) {
+    return { user_id: Number(userId) };
+  }
+
+  return email ? { email } : undefined;
+};
+
+onMounted(async () => {
+  await unitPemohonStore.fetchDashboard(routeIdentity());
+
+  if (profile.value) {
+    form.unit = profile.value.unit;
+    form.namaPengaju = profile.value.name;
+  }
 });
 
 const handleFileUpload = (event) => {
@@ -345,6 +372,31 @@ const removePhoto = () => {
   photoPreview.value = null;
   form.barangRusak.foto = null;
   if (fileInput.value) fileInput.value.value = '';
+};
+
+const handleAttachmentUpload = async (event) => {
+  const file = event.target.files?.[0];
+
+  if (!file) {
+    return;
+  }
+
+  const allowedExtensions = ['pdf', 'doc', 'docx', 'zip'];
+  const extension = file.name.split('.').pop()?.toLowerCase();
+
+  if (!extension || !allowedExtensions.includes(extension)) {
+    await showWarning('Format Lampiran Tidak Sesuai', 'Lampiran hanya boleh berupa PDF, DOC, DOCX, atau ZIP.');
+    event.target.value = '';
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    await showWarning('File Terlalu Besar', 'Ukuran lampiran maksimal 10MB.');
+    event.target.value = '';
+    return;
+  }
+
+  additionalAttachment.value = file;
 };
 
 const addItem = () => {
@@ -399,8 +451,33 @@ const nextStep = async () => {
 
 const submitForm = async () => {
   if (await validateStep()) {
+    const request = await unitPemohonStore.createRequest({
+      user_id: profile.value?.user_id ?? undefined,
+      nama_pengaju: form.namaPengaju,
+      tgl_pengajuan: form.tanggal,
+      alasan: form.alasan,
+      prioritas: form.prioritas,
+      catatan: form.catatanUmum,
+      lampiran_file: additionalAttachment.value,
+      detail_barang: form.items.map((item) => ({
+        nama_barang: item.nama,
+        jumlah: Number(item.jumlah),
+        satuan: item.satuan,
+        spesifikasi: item.spesifikasi,
+        harga_satuan: Number(item.harga || 0),
+        catatan: item.catatan,
+      })),
+    });
+
+    if (!request) {
+      await showError('Permohonan Gagal Dikirim', unitPemohonStore.error || 'Permohonan pengadaan belum dapat disimpan.');
+      return;
+    }
+
     if (form.alasan === 'Penggantian barang rusak') {
       const report = await krtStore.createReport({
+        user_id: request.user_id,
+        permohonan_id: request.permohonan_id,
         unit_pelapor: form.unit,
         nama_barang: form.barangRusak.nama,
         lokasi: form.barangRusak.lokasi,
@@ -411,13 +488,13 @@ const submitForm = async () => {
       });
 
       if (!report) {
-        await showError('Laporan Gagal Dikirim', krtStore.error || 'Laporan kerusakan belum dapat diteruskan ke KRT.');
+        await showError('Laporan Belum Diteruskan', `Permohonan ${request.id} sudah tersimpan, tetapi laporan kerusakan belum dapat diteruskan ke KRT. ${krtStore.error || ''}`.trim());
         return;
       }
 
       await showSuccess('Laporan Diteruskan ke KRT', 'Laporan kerusakan berhasil disimpan dan masuk ke antrean verifikasi Unit KRT.');
     } else {
-      await showSuccess('Data Berhasil Ditambahkan', 'Permohonan pengadaan berhasil dikirim.');
+      await showSuccess('Permohonan Berhasil Dikirim', `Permohonan ${request.id} berhasil dikirim ke antrean verifikasi Biro 2.`);
     }
 
     router.push('/unit-pemohon/status-pengajuan');

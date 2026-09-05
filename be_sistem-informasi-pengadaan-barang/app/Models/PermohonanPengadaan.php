@@ -41,9 +41,11 @@ class PermohonanPengadaan extends Model
         'unit_pemohon',
         'tgl_pengajuan',
         'alasan',
+        'catatan',
         'estimasi_anggaran',
         'prioritas',
         'permohonan_status',
+        'lampiran_file',
     ];
 
     protected function casts(): array

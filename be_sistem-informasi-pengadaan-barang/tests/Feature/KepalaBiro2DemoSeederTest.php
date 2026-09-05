@@ -98,6 +98,31 @@ class KepalaBiro2DemoSeederTest extends TestCase
             ->assertJsonPath('data.summary.active_purchases', fn (int $count): bool => $count >= 1)
             ->assertJsonPath('data.summary.unpaid_invoices', fn (int $count): bool => $count >= 1);
 
+        $this->getJson('/api/v1/laporan/pengadaan?tahun='.now()->year)
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.pagination.total', 12)
+            ->assertJsonPath('meta.analytics.total_records', 12);
+
+        $this->getJson('/api/v1/riwayat-pengadaan?per_page=5')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.summary.total', 3)
+            ->assertJsonPath('meta.summary.selesai', 2)
+            ->assertJsonPath('meta.summary.ditolak', 1);
+
+        $completedDemoRequest = PermohonanPengadaan::query()
+            ->where('alasan', 'Penambahan rak untuk koleksi buku donasi yang telah diterima.')
+            ->firstOrFail();
+
+        $this->getJson(
+            "/api/v1/permohonan-pengadaan/{$completedDemoRequest->permohonan_id}/timeline"
+        )
+            ->assertOk()
+            ->assertJsonCount(8, 'data.timeline')
+            ->assertJsonPath('data.status_code', 'selesai')
+            ->assertJsonPath('data.timeline.7.done', true);
+
         $actionTarget = PermohonanPengadaan::query()
             ->where('alasan', 'Upgrade infrastruktur laboratorium bisnis digital untuk semester baru.')
             ->firstOrFail();

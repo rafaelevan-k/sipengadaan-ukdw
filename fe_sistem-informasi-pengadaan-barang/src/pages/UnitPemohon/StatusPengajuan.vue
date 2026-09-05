@@ -175,12 +175,12 @@
                 <p class="font-semibold text-gray-800 text-sm">{{ selectedItem.alasan }}</p>
                 
                 <div v-if="selectedItem.alasan === 'Penggantian barang rusak'" class="mt-3 pt-3 border-t border-gray-200 text-sm space-y-2">
-                  <p><span class="text-gray-500">Barang Rusak:</span> <span class="font-medium text-gray-800">Monitor Dell 24"</span></p>
-                  <p><span class="text-gray-500">Lokasi:</span> <span class="font-medium text-gray-800">Lab Komputer Dasar</span></p>
-                  <button class="mt-2 text-xs font-bold text-gray-600 hover:text-gray-800 flex items-center gap-1 uppercase tracking-widest">
+                  <p><span class="text-gray-500">Barang Rusak:</span> <span class="font-medium text-gray-800">{{ selectedItem.laporanKerusakan?.nama_barang || '-' }}</span></p>
+                  <p><span class="text-gray-500">Lokasi:</span> <span class="font-medium text-gray-800">{{ selectedItem.laporanKerusakan?.lokasi || '-' }}</span></p>
+                  <a v-if="selectedItem.laporanKerusakan?.foto_url" :href="selectedItem.laporanKerusakan.foto_url" target="_blank" rel="noreferrer" class="mt-2 text-xs font-bold text-gray-600 hover:text-gray-800 flex items-center gap-1 uppercase tracking-widest">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     Lihat Bukti Foto
-                  </button>
+                  </a>
                 </div>
               </div>
             </div>
@@ -194,26 +194,14 @@
             </div>
             
             <div class="space-y-3">
-              <div class="bg-white border border-gray-200 rounded-sm p-3 sm:p-4 flex flex-col sm:flex-row justify-between gap-3 shadow-sm">
+              <div v-for="(detail, index) in selectedItem.detailBarang" :key="detail.detail_id || index" class="bg-white border border-gray-200 rounded-sm p-3 sm:p-4 flex flex-col sm:flex-row justify-between gap-3 shadow-sm">
                 <div>
-                  <h4 class="font-bold text-gray-800 text-sm">{{ selectedItem.barang }}</h4>
-                  <p class="text-xs text-gray-500 mt-1 line-clamp-2">Monitor 24 inch IPS Panel, 75Hz, dengan stand adjustable. Kebutuhan lab komputer dasar untuk praktikum.</p>
+                  <h4 class="font-bold text-gray-800 text-sm">{{ detail.nama_barang }}</h4>
+                  <p class="text-xs text-gray-500 mt-1 line-clamp-2">{{ detail.spesifikasi }}</p>
                 </div>
                 <div class="flex flex-row sm:flex-col justify-between sm:justify-center items-center sm:items-end sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100">
-                  <p class="font-bold text-gray-800 text-sm">15 Unit</p>
-                  <p class="text-[11px] text-gray-500">@ Rp 2.500.000</p>
-                </div>
-              </div>
-              
-              <!-- Dummy additional item if total > 1 -->
-              <div v-if="selectedItem.totalItem > 1" class="bg-white border border-gray-200 rounded-sm p-3 sm:p-4 flex flex-col sm:flex-row justify-between gap-3 shadow-sm">
-                <div>
-                  <h4 class="font-bold text-gray-800 text-sm">Kabel HDMI 2 Meter</h4>
-                  <p class="text-xs text-gray-500 mt-1 line-clamp-2">Kabel HDMI braided kualitas tinggi untuk koneksi monitor ke PC.</p>
-                </div>
-                <div class="flex flex-row sm:flex-col justify-between sm:justify-center items-center sm:items-end sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100">
-                  <p class="font-bold text-gray-800 text-sm">15 Buah</p>
-                  <p class="text-[11px] text-gray-500">@ Rp 50.000</p>
+                  <p class="font-bold text-gray-800 text-sm">{{ detail.jumlah }} {{ detail.satuan }}</p>
+                  <p class="text-[11px] text-gray-500">@ Rp {{ Number(detail.harga_satuan || 0).toLocaleString('id-ID') }}</p>
                 </div>
               </div>
             </div>
@@ -234,25 +222,39 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useRoute } from 'vue-router';
+import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
+
+const route = useRoute();
+const unitPemohonStore = useUnitPemohonStore();
+const { statusRequests } = storeToRefs(unitPemohonStore);
 
 const searchQuery = ref('');
 const selectedItem = ref(null);
+const requests = computed(() => statusRequests.value);
 
-const requests = ref([
-  { id: 'PGD-2026-05-001', barang: 'Monitor Dell 24"', totalItem: 2, tanggal: '12 Mei 2026', status: 'Menunggu Verifikasi', pendingDi: 'Biro 2', estimasi: 38250000, unit: 'Fakultas Teknologi Informasi', pengaju: 'Budi Santoso', prioritas: 'Normal', alasan: 'Penggantian barang rusak' },
-  { id: 'PGD-2026-05-002', barang: 'Printer Epson L3210', totalItem: 1, tanggal: '10 Mei 2026', status: 'Pending Kepala Biro 2', pendingDi: 'Kepala Biro 2', estimasi: 12500000, unit: 'Fakultas Teknologi Informasi', pengaju: 'Budi Santoso', prioritas: 'Normal', alasan: 'Penambahan kebutuhan' },
-  { id: 'PGD-2026-05-003', barang: 'Lisensi Adobe CC', totalItem: 1, tanggal: '08 Mei 2026', status: 'Pending WR2', pendingDi: 'Wakil Rektor 2', estimasi: 45000000, unit: 'Fakultas Teknologi Informasi', pengaju: 'Andi Kusuma', prioritas: 'Mendesak', alasan: 'Kebutuhan kegiatan' },
-  { id: 'PGD-2026-04-015', barang: 'AC Daikin 2PK', totalItem: 1, tanggal: '28 Apr 2026', status: 'Diproses Pembelian', pendingDi: 'Tim Pembelian', estimasi: 16000000, unit: 'Fakultas Teknologi Informasi', pengaju: 'Budi Santoso', prioritas: 'Normal', alasan: 'Barang baru' },
-  { id: 'PGD-2026-04-012', barang: 'Proyektor Epson', totalItem: 1, tanggal: '25 Apr 2026', status: 'Siap Distribusi', pendingDi: 'Gudang / KRT', estimasi: 8500000, unit: 'Fakultas Teknologi Informasi', pengaju: 'Siti Aminah', prioritas: 'Mendesak', alasan: 'Penggantian barang rusak' },
-  { id: 'PGD-2026-04-008', barang: 'Kursi Kerja Ergonomis', totalItem: 1, tanggal: '15 Apr 2026', status: 'Revisi Diminta', pendingDi: 'Unit Pemohon', estimasi: 15000000, unit: 'Fakultas Teknologi Informasi', pengaju: 'Budi Santoso', prioritas: 'Normal', alasan: 'Penambahan kebutuhan', catatanBiro: 'Mohon spesifikasikan merk dan tipe kursi yang diinginkan serta lampirkan foto kursi lama jika alasan penambahan karena kursi lama rusak.' },
-]);
+const routeIdentity = () => {
+  const userId = String(route.query.user_id ?? '');
+  const email = String(route.query.email ?? '');
+
+  if (/^\d+$/.test(userId)) {
+    return { user_id: Number(userId) };
+  }
+
+  return email ? { email } : undefined;
+};
+
+onMounted(() => {
+  unitPemohonStore.fetchStatus(routeIdentity());
+});
 
 const filteredRequests = computed(() => {
   if (!searchQuery.value) return requests.value;
   const q = searchQuery.value.toLowerCase();
-  return requests.value.filter(item => 
-    item.id.toLowerCase().includes(q) || 
+  return requests.value.filter(item =>
+    item.id.toLowerCase().includes(q) ||
     item.barang.toLowerCase().includes(q)
   );
 });

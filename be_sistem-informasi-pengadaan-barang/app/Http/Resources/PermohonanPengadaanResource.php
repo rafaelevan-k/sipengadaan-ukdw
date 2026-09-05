@@ -19,14 +19,21 @@ class PermohonanPengadaanResource extends JsonResource
         return [
             'permohonan_id' => $this->permohonan_id,
             'id' => $this->kodePermohonan(),
+            'user_id' => $this->user_id,
+            'pengaju' => $this->user?->user_name,
             'unit' => $this->unit_pemohon ?: $this->user?->user_name ?: '—',
             'tanggal' => $this->tgl_pengajuan->locale('id')->translatedFormat('j M Y'),
             'tanggal_iso' => $this->tgl_pengajuan->toDateString(),
             'barang' => $mainItem?->nama_barang ?? '—',
             'qty' => $mainItem ? $mainItem->detail_jumlah.' Unit' : '—',
             'alasan' => $this->alasan,
+            'catatan' => $this->catatan,
             'anggaran' => 'Rp '.number_format((int) $this->estimasi_anggaran, 0, ',', '.'),
             'estimasi_anggaran' => (int) $this->estimasi_anggaran,
+            'lampiran_file' => $this->lampiran_file,
+            'lampiran_url' => $this->lampiran_file
+                ? '/api/v1/permohonan-pengadaan/'.$this->permohonan_id.'/lampiran'
+                : null,
             'prioritas' => ucfirst($this->prioritasNormal()),
             'prioritas_code' => $this->prioritasNormal(),
             'status' => $this->statusLabel($status),
@@ -41,7 +48,10 @@ class PermohonanPengadaanResource extends JsonResource
                 'detail_id' => $detail->detail_id,
                 'nama_barang' => $detail->nama_barang,
                 'jumlah' => $detail->detail_jumlah,
+                'satuan' => $detail->satuan,
+                'harga_satuan' => (int) $detail->harga_satuan,
                 'spesifikasi' => $detail->spesifikasi,
+                'catatan' => $detail->catatan,
             ])->values(),
             'approval' => $this->approvalPengadaan->map(fn ($approval): array => [
                 'approval_id' => $approval->approval_id,

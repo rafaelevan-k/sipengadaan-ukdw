@@ -19,9 +19,12 @@ class IndexIncomingRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'scope' => ['sometimes', Rule::in(['saya'])],
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:100'],
             'unit' => ['nullable', 'string', 'max:150'],
+            'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,user_id'],
+            'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
             'prioritas' => [
                 'nullable',
                 Rule::in(array_keys(PermohonanPengadaan::SLA_HARI)),

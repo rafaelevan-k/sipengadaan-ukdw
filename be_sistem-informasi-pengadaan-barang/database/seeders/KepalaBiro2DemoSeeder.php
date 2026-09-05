@@ -52,25 +52,26 @@ class KepalaBiro2DemoSeeder extends Seeder
         ];
 
         $definitions = [
-            'kepala' => ['Kepala Biro 2 Demo', 'kepala.biro2', 'kepala'],
-            'wr2' => ['Wakil Rektor 2 Demo', 'wr2', 'wr2'],
-            'fti' => ['Budi Santoso', 'pemohon.fti', 'pemohon'],
-            'bisnis' => ['Maria Wijaya', 'pemohon.bisnis', 'pemohon'],
-            'baa' => ['Siti Rahma', 'pemohon.baa', 'pemohon'],
-            'perpustakaan' => ['Andi Pratama', 'pemohon.perpustakaan', 'pemohon'],
-            'krt' => ['Dewi Lestari', 'pemohon.krt', 'krt'],
-            'kemahasiswaan' => ['Rina Kurnia', 'pemohon.kemahasiswaan', 'pemohon'],
+            'kepala' => ['Kepala Biro 2 Demo', 'kepala.biro2', 'kepala', null],
+            'wr2' => ['Wakil Rektor 2 Demo', 'wr2', 'wr2', null],
+            'fti' => ['Budi Santoso', 'pemohon.fti', 'pemohon', 'FTI'],
+            'bisnis' => ['Maria Wijaya', 'pemohon.bisnis', 'pemohon', 'Fakultas Bisnis'],
+            'baa' => ['Siti Rahma', 'pemohon.baa', 'pemohon', 'BAA'],
+            'perpustakaan' => ['Andi Pratama', 'pemohon.perpustakaan', 'pemohon', 'Perpustakaan'],
+            'krt' => ['Dewi Lestari', 'pemohon.krt', 'krt', 'Kerumahtanggaan'],
+            'kemahasiswaan' => ['Rina Kurnia', 'pemohon.kemahasiswaan', 'pemohon', 'Bagian Kemahasiswaan'],
         ];
 
         return collect($definitions)
             ->mapWithKeys(function (array $definition, string $key) use ($roles): array {
-                [$name, $emailPrefix, $roleKey] = $definition;
+                [$name, $emailPrefix, $roleKey, $unit] = $definition;
 
                 $user = User::query()->updateOrCreate(
                     ['email' => $emailPrefix.'@'.self::DEMO_DOMAIN],
                     [
                         'role_id' => $roles[$roleKey]->role_id,
                         'user_name' => $name,
+                        'unit_pemohon' => $unit,
                         'password' => 'password',
                     ]
                 );

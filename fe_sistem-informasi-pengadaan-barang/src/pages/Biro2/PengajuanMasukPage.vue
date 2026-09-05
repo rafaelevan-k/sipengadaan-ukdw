@@ -82,9 +82,76 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 xl:grid-cols-4 gap-5 items-start">
-          <!-- LEFT CONTENT: Filters & Main Table -->
-          <div class="xl:col-span-3 space-y-5">
+        <!-- URGENT HORIZONTAL SUMMARY -->
+        <section class="bg-white border border-gray-200 shadow-sm overflow-hidden">
+          <div
+            class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-xs font-bold text-gray-800 uppercase tracking-widest">
+                  Permohonan Mendesak
+                </h2>
+                <p class="text-[11px] text-gray-400 mt-1">
+                  {{ urgentItems.length }} permohonan perlu perhatian
+                </p>
+              </div>
+            </div>
+            <a
+              href="#"
+              class="text-[10px] font-bold text-[#2F6B3F] hover:underline uppercase tracking-widest whitespace-nowrap self-start sm:self-auto"
+              >Lihat Semua</a
+            >
+          </div>
+
+          <div
+            v-if="urgentItems.length"
+            class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-px bg-gray-100"
+          >
+            <div
+              v-for="urgent in urgentItems"
+              :key="urgent.id"
+              class="bg-white p-4 min-w-0 min-h-[126px] hover:bg-gray-50/50 transition-colors"
+            >
+              <p
+                class="font-bold text-sm text-gray-800 leading-snug min-h-[2.5rem]"
+                :title="urgent.barang"
+              >
+                {{ urgent.barang }}
+              </p>
+              <p class="text-xs text-gray-500 mt-1 min-h-4" :title="urgent.unit">
+                {{ urgent.unit }}
+              </p>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span
+                  class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 shrink-0"
+                  >{{ urgent.sla }}</span
+                >
+                <span
+                  class="text-[10px] text-gray-400 font-bold uppercase leading-tight break-words"
+                  :title="urgent.stage"
+                  >{{ urgent.stage }}</span
+                >
+              </div>
+            </div>
+          </div>
+          <div v-else class="px-5 py-4 flex items-center text-xs text-gray-400">
+            Tidak ada permohonan yang mendekati deadline.
+          </div>
+        </section>
+
+        <!-- FILTER & MAIN TABLE -->
+        <div class="space-y-5">
             <!-- FILTER SECTION -->
             <div class="bg-white border border-gray-200 p-4">
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
@@ -251,58 +318,8 @@
             </div>
           </div>
 
-          <!-- RIGHT SIDE PANEL -->
-          <div class="xl:col-span-1 bg-white border border-gray-200">
-            <div class="px-5 py-4 border-b border-gray-100">
-              <h2
-                class="text-xs font-bold text-gray-800 uppercase tracking-widest flex items-center gap-2"
-              >
-                <svg
-                  class="w-4 h-4 text-rose-500"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-                Permohonan Mendesak
-              </h2>
-            </div>
-            <div class="divide-y divide-gray-50">
-              <div
-                v-for="urgent in urgentItems"
-                :key="urgent.id"
-                class="p-4 hover:bg-gray-50/50 transition-colors"
-              >
-                <p class="font-bold text-sm text-gray-800 leading-tight">{{ urgent.barang }}</p>
-                <p class="text-xs text-gray-500 mt-1">{{ urgent.unit }}</p>
-                <div class="mt-3 flex items-center justify-between">
-                  <span
-                    class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5"
-                    >{{ urgent.sla }}</span
-                  >
-                  <span class="text-[10px] text-gray-400 font-bold uppercase">{{
-                    urgent.stage
-                  }}</span>
-                </div>
-              </div>
-            </div>
-            <div class="p-4 border-t border-gray-100 bg-gray-50 text-center">
-              <a
-                href="#"
-                class="text-xs font-bold text-[#2F6B3F] hover:underline uppercase tracking-widest"
-                >Lihat Semua Mendesak</a
-              >
-            </div>
-          </div>
         </div>
       </div>
-    </div>
   </Biro2Layout>
 </template>
 

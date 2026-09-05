@@ -1,0 +1,422 @@
+<?php
+
+namespace App\Services\Procurement;
+
+use App\Models\Pembelian;
+use App\Models\PermohonanPengadaan;
+use App\Models\User;
+use App\Services\Identity\UnitPemohonIdentityService;
+use Illuminate\Database\Eloquent\Builder;
+
+class UnitPemohonStatusService
+{
+    private const FINAL_STATUS_VARIANTS = [
+        'selesai',
+        'Selesai',
+        'ditolak',
+        'Ditolak',
+        'dibatalkan',
+        'Dibatalkan',
+        'arsip',
+        'Arsip',
+        'ditutup',
+        'Ditutup',
+    ];
+
+    /**
+     * @var array<string, array<int, string>>
+     */
+    private const STATUS_VARIANTS = [
+        'diajukan' => ['diajukan', 'Diajukan'],
+        'menunggu_verifikasi_biro_2' => [
+            'menunggu_verifikasi_biro_2',
+            'Menunggu Verifikasi',
+            'Menunggu Verifikasi Biro 2',
+        ],
+        'menunggu_approval_kepala_biro_2' => [
+            'menunggu_approval_kepala_biro_2',
+            'Pending Kepala Biro',
+            'Pending Kepala Biro 2',
+        ],
+        'menunggu_approval_wr2' => ['menunggu_approval_wr2', 'Pending WR2'],
+        'revisi_unit_pemohon' => ['revisi_unit_pemohon', 'Revisi', 'Revisi Unit Pemohon'],
+        'disetujui' => ['disetujui', 'Disetujui'],
+        'diproses_pembelian' => ['diproses_pembelian', 'Diproses Pembelian'],
+        'selesai' => ['selesai', 'Selesai'],
+        'ditolak' => ['ditolak', 'Ditolak'],
+        'dibatalkan' => ['dibatalkan', 'Dibatalkan'],
+        'arsip' => ['arsip', 'Arsip'],
+        'ditutup' => ['ditutup', 'Ditutup'],
+    ];
+
+    public function __construct(
+        private readonly UnitPemohonIdentityService $identity,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
+     */
+    public function daftar(array $filters = []): array
+    {
+        $user = $this->identity->requireUnitPemohon($filters);
+        $statusFilter = $this->normaliseStatusFilter($filters['status'] ?? 'aktif');
+        $query = $this->baseQuery($user);
+
+        $this->applyStatusFilter($query, $statusFilter);
+        $this->applySearch($query, $filters['q'] ?? null);
+
+        $rows = $query
+            ->get()
+            ->map(fn (PermohonanPengadaan $request): array => $this->row($request))
+            ->values();
+        $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
+
+        return [
+            'items' => $rows->take($limit)->all(),
+            'meta' => [
+                'profile' => [
+                    'user_id' => $user->user_id,
+                    'name' => $user->user_name,
+                    'unit' => $this->unitLabel($user->unit_pemohon),
+                    'unit_code' => $user->unit_pemohon,
+                ],
+                'summary' => [
+                    'total' => $rows->count(),
+                    'aktif' => $rows->filter(fn (array $row): bool => $row['is_active'])->count(),
+                ],
+                'total' => $rows->count(),
+                'limit' => $limit,
+                'scope' => 'saya',
+                'status' => $statusFilter,
+                'statuses' => [
+                    'diajukan' => 'Menunggu Verifikasi',
+                    'menunggu_approval_kepala_biro_2' => 'Pending Kepala Biro',
+                    'menunggu_approval_wr2' => 'Pending WR2',
+                    'revisi_unit_pemohon' => 'Revisi Diminta',
+                    'disetujui' => 'Disetujui',
+                    'diproses_pembelian' => 'Diproses Pembelian',
+                    'siap_distribusi' => 'Siap Distribusi',
+                    'dikirim' => 'Dikirim',
+                    'selesai' => 'Selesai',
+                    'ditolak' => 'Ditolak',
+                    'dibatalkan' => 'Dibatalkan',
+                    'arsip' => 'Arsip',
+                    'ditutup' => 'Ditutup',
+                ],
+                'query' => [
+                    'q' => (string) ($filters['q'] ?? ''),
+                    'status' => $statusFilter,
+                ],
+                'generated_at' => now()->toIso8601String(),
+            ],
+        ];
+    }
+
+    private function baseQuery(User $user): Builder
+    {
+        return PermohonanPengadaan::query()
+            ->where('user_id', $user->user_id)
+            ->with([
+                'user',
+                'detailBarangPengadaan',
+                'approvalPengadaan.user',
+                'laporanKerusakan',
+                'pembelian.supplier',
+                'pembelian.invoice.pembayaran',
+                'pembelian.distribusiBarang',
+            ])
+            ->orderByDesc('tgl_pengajuan')
+            ->orderByDesc('permohonan_id');
+    }
+
+    private function applyStatusFilter(Builder $query, string $status): void
+    {
+        if ($status === 'aktif') {
+            $query->whereNotIn('permohonan_status', self::FINAL_STATUS_VARIANTS);
+
+            return;
+        }
+
+        if ($status === 'riwayat') {
+            $query->whereIn('permohonan_status', self::FINAL_STATUS_VARIANTS);
+
+            return;
+        }
+
+        if ($status === 'semua') {
+            return;
+        }
+
+        $query->whereIn('permohonan_status', $this->statusVariants($status));
+    }
+
+    private function applySearch(Builder $query, mixed $value): void
+    {
+        $search = trim((string) $value);
+
+        if ($search === '') {
+            return;
+        }
+
+        $requestId = $this->extractId($search);
+
+        $query->where(function (Builder $request) use ($search, $requestId): void {
+            $request
+                ->where('alasan', 'like', "%{$search}%")
+                ->orWhere('unit_pemohon', 'like', "%{$search}%")
+                ->orWhereHas('user', fn (Builder $user): Builder => $user
+                    ->where('user_name', 'like', "%{$search}%"))
+                ->orWhereHas('detailBarangPengadaan', fn (Builder $detail): Builder => $detail
+                    ->where('nama_barang', 'like', "%{$search}%"));
+
+            if ($requestId !== null) {
+                $request->orWhere('permohonan_id', $requestId);
+            }
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function row(PermohonanPengadaan $request): array
+    {
+        $details = $request->detailBarangPengadaan;
+        $mainItem = $details->first();
+        $statusCode = $request->statusNormal();
+        $activePurchases = $request->pembelian
+            ->filter(fn ($item): bool => $this->normalisePurchaseStatus($item->pembelian_status) !== 'dibatalkan')
+            ->values();
+        $purchase = $activePurchases
+            ->sortByDesc(fn ($item): int => $item->tgl_pesan?->getTimestamp() ?? 0)
+            ->first();
+        $purchaseStatus = $purchase
+            ? $this->normalisePurchaseStatus($purchase->pembelian_status)
+            : null;
+        $distribution = $activePurchases
+            ->flatMap(fn ($item) => $item->distribusiBarang)
+            ->sortByDesc(fn ($item): int => $item->distribusi_tgl?->getTimestamp() ?? 0)
+            ->first();
+        $distributionStatus = $distribution
+            ? $this->normaliseDistributionStatus($distribution->distribusi_status)
+            : null;
+        $approval = $request->approvalPengadaan
+            ->sortByDesc(fn ($item): int => $item->diputuskan_pada?->getTimestamp() ?? $item->approval_id)
+            ->first();
+        $unitCode = $request->unit_pemohon ?: $request->user?->unit_pemohon;
+        $sla = $request->ringkasanSla();
+        $isActive = ! in_array($statusCode, ['selesai', 'ditolak', 'dibatalkan', 'arsip', 'ditutup'], true);
+
+        return [
+            'permohonan_id' => $request->permohonan_id,
+            'id' => $request->kodePermohonan(),
+            'user_id' => $request->user_id,
+            'unit' => $this->unitLabel($unitCode),
+            'unit_code' => $unitCode,
+            'pengaju' => $request->user?->user_name,
+            'tanggal' => $request->tgl_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '—',
+            'tanggal_iso' => $request->tgl_pengajuan?->toDateString(),
+            'barang' => $mainItem?->nama_barang ?? 'Detail barang belum tersedia',
+            'nama_barang' => $mainItem?->nama_barang,
+            'qty' => $mainItem
+                ? $mainItem->detail_jumlah.' '.($mainItem->satuan ?: 'Unit')
+                : '—',
+            'total_item' => $details->count(),
+            'total_quantity' => (int) $details->sum('detail_jumlah'),
+            'alasan' => $request->alasan,
+            'catatan' => $request->catatan,
+            'anggaran' => 'Rp '.number_format((int) $request->estimasi_anggaran, 0, ',', '.'),
+            'estimasi_anggaran' => (int) $request->estimasi_anggaran,
+            'prioritas' => ucfirst($request->prioritasNormal()),
+            'prioritas_code' => $request->prioritasNormal(),
+            'status' => $this->displayStatus($statusCode, $distributionStatus),
+            'status_code' => $statusCode,
+            'stage_code' => $distributionStatus ?: $statusCode,
+            'pendingDi' => $this->pendingAt($statusCode, $distributionStatus, $purchaseStatus),
+            'pending_at' => $this->pendingAt($statusCode, $distributionStatus, $purchaseStatus),
+            'sla' => $sla['label'],
+            'slaOverdue' => $sla['overdue'],
+            'sla_hari' => $request->slaHari(),
+            'sla_deadline' => $sla['deadline'],
+            'sla_sisa_hari' => $sla['days_remaining'],
+            'purchase_status' => $purchaseStatus,
+            'distribution_status' => $distributionStatus,
+            'approval_note' => $approval?->catatan,
+            'catatan_biro' => $approval?->catatan,
+            'is_active' => $isActive,
+            'lampiran_file' => $request->lampiran_file,
+            'lampiran_url' => $request->lampiran_file
+                ? '/api/v1/permohonan-pengadaan/'.$request->permohonan_id.'/lampiran'
+                : null,
+            'detail_barang' => $details->map(fn ($detail): array => [
+                'detail_id' => $detail->detail_id,
+                'nama_barang' => $detail->nama_barang,
+                'jumlah' => (int) $detail->detail_jumlah,
+                'satuan' => $detail->satuan ?: 'Unit',
+                'harga_satuan' => (int) $detail->harga_satuan,
+                'spesifikasi' => $detail->spesifikasi,
+                'catatan' => $detail->catatan,
+            ])->values()->all(),
+            'approval' => $request->approvalPengadaan->map(fn ($item): array => [
+                'approval_id' => $item->approval_id,
+                'level' => $item->approval_level,
+                'status' => $item->approval_status,
+                'pemberi_keputusan' => $item->user?->user_name,
+                'catatan' => $item->catatan,
+                'perlu_approval_wr2' => (bool) $item->perlu_approval_wr2,
+                'diputuskan_pada' => $item->diputuskan_pada?->toIso8601String(),
+            ])->values()->all(),
+            'pembelian' => $activePurchases
+                ->map(fn (Pembelian $item): array => $this->purchaseRow($item))
+                ->values()
+                ->all(),
+            'laporan_kerusakan' => $request->laporanKerusakan
+                ? [
+                    'laporan_id' => $request->laporanKerusakan->laporan_id,
+                    'nama_barang' => $request->laporanKerusakan->nama_barang,
+                    'lokasi' => $request->laporanKerusakan->lokasi,
+                    'deskripsi' => $request->laporanKerusakan->deskripsi,
+                    'tanggal' => $request->laporanKerusakan->tgl_lapor?->toDateString(),
+                    'status_code' => $request->laporanKerusakan->statusNormal(),
+                    'foto_url' => $request->laporanKerusakan->foto_file
+                        ? '/api/v1/laporan-kerusakan/'.$request->laporanKerusakan->laporan_id.'/foto'
+                        : null,
+                ]
+                : null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function purchaseRow(Pembelian $purchase): array
+    {
+        return [
+            'pembelian_id' => $purchase->pembelian_id,
+            'tgl_pesan' => $purchase->tgl_pesan?->toDateString(),
+            'status_code' => $this->normalisePurchaseStatus($purchase->pembelian_status),
+            'supplier' => $purchase->supplier
+                ? [
+                    'supplier_id' => $purchase->supplier->supplier_id,
+                    'kode' => $purchase->supplier->kodeSupplier(),
+                    'nama' => $purchase->supplier->supplier_name,
+                    'jenis_barang' => $purchase->supplier->jenis_barang,
+                    'alamat' => $purchase->supplier->alamat,
+                    'no_telp' => $purchase->supplier->no_telp,
+                ]
+                : null,
+            'invoice' => $purchase->invoice->map(fn ($invoice): array => [
+                'invoice_id' => $invoice->invoice_id,
+                'nomor' => $invoice->invoice_nomor,
+                'tanggal' => $invoice->tgl?->toDateString(),
+                'total' => (float) $invoice->total,
+                'invoice_file' => $invoice->invoice_file,
+                'pembayaran' => $invoice->pembayaran->map(fn ($payment): array => [
+                    'pembayaran_id' => $payment->pembayaran_id,
+                    'jenis' => $payment->pembayaran_jenis,
+                    'jumlah' => (float) $payment->pembayaran_jumlah,
+                    'tanggal' => $payment->pembayaran_tgl?->toDateString(),
+                    'status_code' => strtolower(trim((string) $payment->pembayaran_status)),
+                ])->values()->all(),
+            ])->values()->all(),
+            'distribusi' => $purchase->distribusiBarang->map(fn ($distribution): array => [
+                'distribusi_id' => $distribution->distribusi_id,
+                'tanggal' => $distribution->distribusi_tgl?->toDateString(),
+                'penerima' => $distribution->penerima,
+                'status_code' => $this->normaliseDistributionStatus($distribution->distribusi_status),
+            ])->values()->all(),
+        ];
+    }
+
+    private function displayStatus(string $requestStatus, ?string $distributionStatus): string
+    {
+        return match ($distributionStatus) {
+            'siap_distribusi' => 'Siap Distribusi',
+            'dikirim' => 'Dikirim',
+            'diterima_unit' => 'Selesai',
+            default => match ($requestStatus) {
+                'diajukan', 'menunggu_verifikasi_biro_2' => 'Menunggu Verifikasi',
+                'menunggu_approval_kepala_biro_2' => 'Pending Kepala Biro',
+                'menunggu_approval_wr2' => 'Pending WR2',
+                'revisi_unit_pemohon' => 'Revisi Diminta',
+                'disetujui' => 'Disetujui',
+                'diproses_pembelian' => 'Diproses Pembelian',
+                'ditolak' => 'Ditolak',
+                'selesai' => 'Selesai',
+                'dibatalkan' => 'Dibatalkan',
+                'arsip' => 'Arsip',
+                'ditutup' => 'Ditutup',
+                default => ucfirst(str_replace('_', ' ', $requestStatus)),
+            },
+        };
+    }
+
+    private function pendingAt(
+        string $requestStatus,
+        ?string $distributionStatus,
+        ?string $purchaseStatus,
+    ): string {
+        return match (true) {
+            $distributionStatus === 'siap_distribusi' => 'Gudang / Biro 2',
+            $distributionStatus === 'dikirim' => 'Unit Pemohon',
+            $distributionStatus === 'diterima_unit' => '—',
+            in_array($requestStatus, ['diajukan', 'menunggu_verifikasi_biro_2'], true) => 'Biro 2',
+            $requestStatus === 'menunggu_approval_kepala_biro_2' => 'Kepala Biro 2',
+            $requestStatus === 'menunggu_approval_wr2' => 'Wakil Rektor 2',
+            $requestStatus === 'revisi_unit_pemohon' => 'Unit Pemohon',
+            in_array($requestStatus, ['disetujui', 'diproses_pembelian'], true)
+                || filled($purchaseStatus) => 'Tim Pembelian',
+            default => '—',
+        };
+    }
+
+    private function normalisePurchaseStatus(?string $status): string
+    {
+        return match (strtolower(trim((string) $status))) {
+            'menunggu supplier', 'menunggu_supplier' => 'menunggu_supplier',
+            'dipesan' => 'dipesan',
+            'diproses' => 'diproses',
+            'barang diterima', 'barang_diterima' => 'barang_diterima',
+            'selesai' => 'selesai',
+            'dibatalkan' => 'dibatalkan',
+            default => strtolower(str_replace(' ', '_', trim((string) $status))),
+        };
+    }
+
+    private function normaliseDistributionStatus(?string $status): string
+    {
+        return strtolower(str_replace(' ', '_', trim((string) $status)));
+    }
+
+    private function normaliseStatusFilter(mixed $status): string
+    {
+        $value = strtolower(trim((string) $status));
+
+        return $value !== '' ? $value : 'aktif';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function statusVariants(string $status): array
+    {
+        return self::STATUS_VARIANTS[$status] ?? [$status];
+    }
+
+    private function extractId(string $search): ?int
+    {
+        if (preg_match('/^PRM\-\d{4}\-(\d+)$/i', $search, $matches) === 1) {
+            return (int) $matches[1];
+        }
+
+        return preg_match('/^\d+$/', $search) === 1 ? (int) $search : null;
+    }
+
+    private function unitLabel(?string $unitCode): string
+    {
+        return match (strtolower(trim((string) $unitCode))) {
+            'fti', 'fakultas teknologi informasi' => 'Fakultas Teknologi Informasi',
+            default => $unitCode ?: 'Unit Pemohon',
+        };
+    }
+}

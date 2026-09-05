@@ -1,0 +1,291 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ApprovalPengadaan;
+use App\Models\DetailBarangPengadaan;
+use App\Models\DistribusiBarang;
+use App\Models\Invoice;
+use App\Models\Pembayaran;
+use App\Models\Pembelian;
+use App\Models\PermohonanPengadaan;
+use App\Models\Role;
+use App\Models\Supplier;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class UnitPemohonStatusApiTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    public function test_it_returns_only_active_requests_for_one_unit_account_with_process_details(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $suffix = Str::lower(Str::random(8));
+        $unitRole = Role::query()->firstOrCreate(['role_name' => 'Unit Pemohon']);
+        $reviewerRole = Role::query()->firstOrCreate(['role_name' => 'Kepala Biro 2']);
+
+        $user = $this->createUser($unitRole, 'Pemohon Status '.$suffix, 'unit-status-a-'.$suffix.'@example.test', 'UNIT-STATUS-A-'.$suffix);
+        $otherUser = $this->createUser($unitRole, 'Pemohon Lain '.$suffix, 'unit-status-b-'.$suffix.'@example.test', 'UNIT-STATUS-B-'.$suffix);
+        $reviewer = $this->createUser($reviewerRole, 'Reviewer Status '.$suffix, 'reviewer-status-'.$suffix.'@example.test');
+
+        $revision = $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-23',
+            'permohonan_status' => 'revisi_unit_pemohon',
+        ], [
+            ['nama_barang' => 'Monitor Status', 'jumlah' => 2, 'harga_satuan' => 2_500_000],
+            ['nama_barang' => 'Kabel HDMI Status', 'jumlah' => 3, 'harga_satuan' => 50_000],
+        ]);
+        ApprovalPengadaan::query()->create([
+            'permohonan_id' => $revision->permohonan_id,
+            'user_id' => $reviewer->user_id,
+            'approval_level' => ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+            'approval_status' => 'revisi',
+            'catatan' => 'Mohon lengkapi spesifikasi barang.',
+            'diputuskan_pada' => '2035-08-24 10:00:00',
+        ]);
+
+        $ready = $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-22',
+            'permohonan_status' => 'diproses_pembelian',
+        ], [
+            ['nama_barang' => 'Printer Status', 'jumlah' => 1, 'harga_satuan' => 3_000_000],
+        ]);
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier Status '.$suffix,
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-000000',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+        $purchase = Pembelian::query()->create([
+            'permohonan_id' => $ready->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-23',
+            'pembelian_status' => 'diproses',
+        ]);
+        $invoice = Invoice::query()->create([
+            'pembelian_id' => $purchase->pembelian_id,
+            'invoice_nomor' => 'INV-STATUS-'.$suffix,
+            'tgl' => '2035-08-24',
+            'total' => 3_000_000,
+            'invoice_file' => 'demo/invoice-status.pdf',
+        ]);
+        Pembayaran::query()->create([
+            'invoice_id' => $invoice->invoice_id,
+            'pembayaran_jenis' => 'dp',
+            'pembayaran_jumlah' => 1_000_000,
+            'pembayaran_tgl' => '2035-08-24',
+            'pembayaran_status' => 'berhasil',
+        ]);
+        DistribusiBarang::query()->create([
+            'pembelian_id' => $purchase->pembelian_id,
+            'distribusi_tgl' => '2035-08-24',
+            'penerima' => $user->unit_pemohon,
+            'distribusi_status' => 'siap_distribusi',
+        ]);
+
+        $cancelledPurchase = Pembelian::query()->create([
+            'permohonan_id' => $ready->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-25',
+            'pembelian_status' => 'dibatalkan',
+        ]);
+        DistribusiBarang::query()->create([
+            'pembelian_id' => $cancelledPurchase->pembelian_id,
+            'distribusi_tgl' => '2035-08-25',
+            'penerima' => $user->unit_pemohon,
+            'distribusi_status' => 'dikirim',
+        ]);
+
+        $completed = $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-10',
+            'permohonan_status' => 'selesai',
+        ], [
+            ['nama_barang' => 'Kursi Status Selesai', 'jumlah' => 1, 'harga_satuan' => 1_000_000],
+        ]);
+        $this->createRequest($otherUser, [
+            'unit_pemohon' => $otherUser->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-24',
+            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+        ], [
+            ['nama_barang' => 'Jangan Tampil Status', 'jumlah' => 1, 'harga_satuan' => 1_000_000],
+        ]);
+
+        $response = $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&user_id='.$user->user_id)
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => [
+                        'permohonan_id',
+                        'id',
+                        'unit',
+                        'pengaju',
+                        'barang',
+                        'total_item',
+                        'total_quantity',
+                        'status',
+                        'status_code',
+                        'pendingDi',
+                        'pending_at',
+                        'estimasi_anggaran',
+                        'detail_barang',
+                        'approval',
+                        'pembelian',
+                        'laporan_kerusakan',
+                    ],
+                ],
+                'meta' => [
+                    'profile',
+                    'summary',
+                    'total',
+                    'limit',
+                    'scope',
+                    'status',
+                    'statuses',
+                    'generated_at',
+                ],
+            ])
+            ->assertJsonPath('meta.profile.user_id', $user->user_id)
+            ->assertJsonPath('meta.profile.unit_code', $user->unit_pemohon)
+            ->assertJsonPath('meta.scope', 'saya')
+            ->assertJsonPath('meta.status', 'aktif')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.summary.total', 2)
+            ->assertJsonPath('meta.summary.aktif', 2)
+            ->assertJsonCount(2, 'data');
+
+        $items = collect($response->json('data'))->keyBy('permohonan_id')->all();
+
+        $this->assertArrayHasKey($revision->permohonan_id, $items);
+        $this->assertArrayHasKey($ready->permohonan_id, $items);
+        $this->assertArrayNotHasKey($completed->permohonan_id, $items);
+        $this->assertSame('Revisi Diminta', $items[$revision->permohonan_id]['status']);
+        $this->assertSame('Unit Pemohon', $items[$revision->permohonan_id]['pendingDi']);
+        $this->assertSame('Mohon lengkapi spesifikasi barang.', $items[$revision->permohonan_id]['catatan_biro']);
+        $this->assertSame(2, $items[$revision->permohonan_id]['total_item']);
+        $this->assertSame(5, $items[$revision->permohonan_id]['total_quantity']);
+        $this->assertSame('Monitor Status', $items[$revision->permohonan_id]['detail_barang'][0]['nama_barang']);
+        $this->assertSame('Siap Distribusi', $items[$ready->permohonan_id]['status']);
+        $this->assertSame('Gudang / Biro 2', $items[$ready->permohonan_id]['pendingDi']);
+        $this->assertSame('siap_distribusi', $items[$ready->permohonan_id]['distribution_status']);
+        $this->assertCount(1, $items[$ready->permohonan_id]['pembelian']);
+        $this->assertSame('diproses', $items[$ready->permohonan_id]['pembelian'][0]['status_code']);
+        $this->assertSame('Supplier Status '.$suffix, $items[$ready->permohonan_id]['pembelian'][0]['supplier']['nama']);
+        $this->assertCount(1, $items[$ready->permohonan_id]['pembelian'][0]['invoice']);
+        $this->assertSame('dp', $items[$ready->permohonan_id]['pembelian'][0]['invoice'][0]['pembayaran'][0]['jenis']);
+        $this->assertNotContains('Jangan Tampil Status', collect($items)->pluck('barang')->all());
+    }
+
+    public function test_it_supports_riwayat_filter_and_server_side_search_for_the_same_account(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $suffix = Str::lower(Str::random(8));
+        $role = Role::query()->firstOrCreate(['role_name' => 'Unit Pemohon']);
+        $user = $this->createUser($role, 'Pemohon Filter '.$suffix, 'unit-filter-'.$suffix.'@example.test', 'UNIT-FILTER-'.$suffix);
+
+        $active = $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-23',
+            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+        ], [
+            ['nama_barang' => 'Laptop Aktif Status', 'jumlah' => 1],
+        ]);
+        $completed = $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-10',
+            'permohonan_status' => 'ditolak',
+        ], [
+            ['nama_barang' => 'Laptop Riwayat Status', 'jumlah' => 1],
+        ]);
+        $cancelled = $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-09',
+            'permohonan_status' => 'dibatalkan',
+        ], [
+            ['nama_barang' => 'Laptop Dibatalkan Status', 'jumlah' => 1],
+        ]);
+
+        $historyResponse = $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=riwayat&user_id='.$user->user_id)
+            ->assertOk()
+            ->assertJsonPath('meta.status', 'riwayat')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonCount(2, 'data');
+
+        $historyItems = collect($historyResponse->json('data'))->keyBy('permohonan_id');
+        $this->assertSame('Ditolak', $historyItems[$completed->permohonan_id]['status']);
+        $this->assertSame('Dibatalkan', $historyItems[$cancelled->permohonan_id]['status']);
+
+        $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&q=Laptop%20Aktif&user_id='.$user->user_id)
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.permohonan_id', $active->permohonan_id);
+    }
+
+    public function test_it_rejects_a_scoped_account_that_is_not_a_unit_pemohon(): void
+    {
+        $suffix = Str::lower(Str::random(8));
+        $role = Role::query()->firstOrCreate(['role_name' => 'Kepala Biro 2']);
+        $user = $this->createUser($role, 'Bukan Pemohon '.$suffix, 'bukan-pemohon-'.$suffix.'@example.test', 'UNIT-INVALID-'.$suffix);
+
+        $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&user_id='.$user->user_id)
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'Akun tidak memiliki role Unit Pemohon.');
+    }
+
+    private function createUser(Role $role, string $name, string $email, ?string $unit = null): User
+    {
+        return User::query()->create([
+            'role_id' => $role->role_id,
+            'user_name' => $name,
+            'unit_pemohon' => $unit,
+            'email' => $email,
+            'password' => 'password',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function createRequest(User $user, array $attributes, array $items): PermohonanPengadaan
+    {
+        $request = PermohonanPengadaan::query()->create([
+            'user_id' => $user->user_id,
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2035-08-20',
+            'alasan' => 'Kebutuhan pengadaan untuk pengujian status Unit Pemohon.',
+            'catatan' => 'Catatan pengujian status.',
+            'estimasi_anggaran' => collect($items)->sum(fn (array $item): int => (int) ($item['jumlah'] ?? 1) * (int) ($item['harga_satuan'] ?? 0)),
+            'prioritas' => 'sedang',
+            'permohonan_status' => 'diajukan',
+            ...$attributes,
+        ]);
+
+        foreach ($items as $item) {
+            DetailBarangPengadaan::query()->create([
+                'permohonan_id' => $request->permohonan_id,
+                'nama_barang' => $item['nama_barang'],
+                'detail_jumlah' => $item['jumlah'] ?? 1,
+                'satuan' => $item['satuan'] ?? 'Unit',
+                'harga_satuan' => $item['harga_satuan'] ?? 0,
+                'spesifikasi' => $item['spesifikasi'] ?? 'Spesifikasi pengujian status Unit Pemohon.',
+                'catatan' => $item['catatan'] ?? null,
+            ]);
+        }
+
+        return $request;
+    }
+}

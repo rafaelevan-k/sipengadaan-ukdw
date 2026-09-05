@@ -28,7 +28,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-50 text-sm">
-          <tr v-for="item in distributionData" :key="item.id" class="hover:bg-gray-50/50 transition-colors">
+          <tr v-for="item in distributionData" :key="item.distribusi_id" class="hover:bg-gray-50/50 transition-colors">
             <td class="px-6 py-4 font-medium text-gray-800">{{ item.id }}</td>
             <td class="px-6 py-4">
               <p class="font-medium text-gray-800">{{ item.barang }}</p>
@@ -49,7 +49,7 @@
             <td class="px-6 py-4 text-center">
               <button 
                 v-if="item.status === 'Siap Distribusi' || item.status === 'Dikirim'"
-                @click="confirmReceipt(item.id)"
+                @click="confirmReceipt(item)"
                 class="bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] text-white px-4 py-2 rounded-sm text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 mx-auto">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 Konfirmasi Terima
@@ -67,7 +67,7 @@
 
     <!-- Mobile View: Cards -->
     <div class="md:hidden space-y-4">
-      <div v-for="item in distributionData" :key="item.id + '_mobile'" class="bg-white rounded-sm border border-gray-200 shadow-sm p-4 relative overflow-hidden">
+      <div v-for="item in distributionData" :key="item.distribusi_id + '_mobile'" class="bg-white rounded-sm border border-gray-200 shadow-sm p-4 relative overflow-hidden">
         <!-- Status Indicator line -->
         <div class="absolute left-0 top-0 bottom-0 w-1.5" :class="getMobileStatusBorder(item.status)"></div>
         
@@ -96,7 +96,7 @@
           <!-- Actions -->
           <button 
             v-if="item.status === 'Siap Distribusi' || item.status === 'Dikirim'"
-            @click="confirmReceipt(item.id)"
+            @click="confirmReceipt(item)"
             class="w-full bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] text-white py-2.5 rounded-sm text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             Konfirmasi Terima Barang
@@ -114,33 +114,58 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { computed, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useRoute } from 'vue-router';
 import { useAlert } from '../../composables/useAlert';
+import { useDistribusiStore } from '../../stores/distribusi.store';
 
-const { showConfirm, showSuccess } = useAlert();
+const route = useRoute();
+const distribusiStore = useDistribusiStore();
+const { unitItems, unitError } = storeToRefs(distribusiStore);
+const { showConfirm, showSuccess, showError } = useAlert();
 
-const distributionData = ref([
-  { id: 'PGD-2026-04-012', barang: 'Proyektor Epson EB-X51', jumlah: 1, status: 'Siap Distribusi', tanggal: '26 Apr 2026' },
-  { id: 'PGD-2026-04-015', barang: 'AC Daikin 2PK + Pemasangan', jumlah: 2, status: 'Dikirim', tanggal: '29 Apr 2026' },
-  { id: 'PGD-2026-04-001', barang: 'Rak Buku Besi 5 Susun', jumlah: 3, status: 'Diterima Unit', tanggal: '15 Apr 2026' },
-  { id: 'PGD-2026-05-010', barang: 'Kabel UTP Cat6 1 Roll', jumlah: 1, status: 'Menunggu Distribusi', tanggal: '18 Mei 2026' }
-]);
+const routeIdentity = () => {
+  const userId = String(route.query.user_id ?? '');
+  const email = String(route.query.email ?? '');
 
-const confirmReceipt = async (id) => {
+  if (/^\d+$/.test(userId)) {
+    return { user_id: Number(userId) };
+  }
+
+  return email ? { email } : undefined;
+};
+
+const distributionData = computed(() => unitItems.value.map(item => ({
+  ...item,
+  id: item.permohonan_code || item.id,
+  jumlah: item.jumlah ?? item.qty_value,
+})));
+
+onMounted(async () => {
+  const loaded = await distribusiStore.fetchForUnit(routeIdentity());
+
+  if (!loaded) {
+    await showError('Data Gagal Dimuat', unitError.value || 'Status distribusi gagal dimuat.');
+  }
+});
+
+const confirmReceipt = async (item) => {
   const confirmed = await showConfirm({
     title: 'Konfirmasi Penerimaan',
-    message: `Apakah Anda yakin telah menerima fisik barang untuk ID ${id} dengan baik?`,
+    message: `Apakah Anda yakin telah menerima fisik barang untuk ID ${item.id} dengan baik?`,
     confirmText: 'Ya, Konfirmasi',
     cancelText: 'Batalkan',
     type: 'confirm'
   });
   
   if (confirmed) {
-    const item = distributionData.value.find(i => i.id === id);
-    if (item) {
-      item.status = 'Diterima Unit';
-      // In real app, trigger API
+    const updated = await distribusiStore.confirmReceipt(item.distribusi_id, routeIdentity());
+
+    if (updated) {
       await showSuccess('Konfirmasi Berhasil', 'Terima kasih. Penerimaan barang telah dikonfirmasi.');
+    } else {
+      await showError('Konfirmasi Gagal', distribusiStore.unitError || 'Penerimaan barang belum dapat dikonfirmasi.');
     }
   }
 };
