@@ -13,15 +13,6 @@
         <span class="mx-2 text-gray-400">/</span>
         <span class="text-gray-800">{{ route.meta?.subtitle || 'Dashboard' }}</span>
       </nav>
-
-      <div class="h-4 w-px bg-gray-300 mx-4"></div>
-
-      <select
-        class="text-xs border border-gray-200 rounded px-2 py-1 bg-gray-50 text-gray-700 font-semibold tracking-tight focus:outline-none focus:border-[#2F6B3F] cursor-pointer"
-      >
-        <option>Tahun Anggaran 2026</option>
-        <option>Tahun Anggaran 2025</option>
-      </select>
     </div>
 
     <!-- Right: Search & Profile -->

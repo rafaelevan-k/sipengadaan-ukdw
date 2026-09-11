@@ -65,6 +65,14 @@ class InvoicePaymentApiTest extends TestCase
                     ],
                     'total',
                     'limit',
+                    'pagination' => [
+                        'current_page',
+                        'per_page',
+                        'total',
+                        'last_page',
+                        'from',
+                        'to',
+                    ],
                     'statuses',
                     'period',
                     'generated_at',
@@ -89,6 +97,8 @@ class InvoicePaymentApiTest extends TestCase
                         'tanggal_pembayaran',
                         'status',
                         'statusCode',
+                        'pembayaran_file',
+                        'pembayaran_file_url',
                     ],
                 ],
                 'meta' => [
@@ -101,6 +111,14 @@ class InvoicePaymentApiTest extends TestCase
                     ],
                     'total',
                     'limit',
+                    'pagination' => [
+                        'current_page',
+                        'per_page',
+                        'total',
+                        'last_page',
+                        'from',
+                        'to',
+                    ],
                     'statuses',
                     'types',
                     'generated_at',
@@ -164,6 +182,14 @@ class InvoicePaymentApiTest extends TestCase
             'pembayaran_status' => 'berhasil',
         ]);
 
+        $nextMonthInvoice = Invoice::query()->create([
+            'pembelian_id' => $purchase->pembelian_id,
+            'invoice_nomor' => 'INV-API-2035-NEXT-MONTH',
+            'tgl' => '2035-09-02',
+            'total' => 10_000_000,
+            'invoice_file' => 'demo/invoice-api-next-month.pdf',
+        ]);
+
         $response = $this->getJson('/api/v1/invoice')
             ->assertOk()
             ->assertJsonPath('meta.summary.total_invoice_bulan_ini', 2)
@@ -186,6 +212,34 @@ class InvoicePaymentApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.invoice_id', $partialInvoice->invoice_id);
+
+        $this->getJson('/api/v1/invoice?q=INV-API-2035&periode=2035-08')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.period.year', 2035)
+            ->assertJsonPath('meta.period.month', 8)
+            ->assertJsonPath('meta.query.periode', '2035-08')
+            ->assertJsonPath('meta.summary.total_invoice_bulan_ini', 2)
+            ->assertJsonPath('meta.summary.total_nominal_value', 150_000_000);
+
+        $this->getJson('/api/v1/invoice?q=INV-API-2035&periode=2035-09')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.invoice_id', $nextMonthInvoice->invoice_id);
+
+        $this->getJson('/api/v1/invoice?q=INV-API-2035&periode=2035-08&limit=1&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.pagination.current_page', 2)
+            ->assertJsonPath('meta.pagination.per_page', 1)
+            ->assertJsonPath('meta.pagination.total', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2)
+            ->assertJsonPath('meta.pagination.from', 2)
+            ->assertJsonPath('meta.pagination.to', 2);
+
+        $this->getJson('/api/v1/invoice?periode=2035-13')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['periode']);
 
         $paymentResponse = $this->getJson('/api/v1/pembayaran')
             ->assertOk()
@@ -216,6 +270,16 @@ class InvoicePaymentApiTest extends TestCase
             ->assertJsonPath('data.0.no_invoice', 'INV-API-2035-PARTIAL')
             ->assertJsonPath('data.0.jenis_pembayaran', 'DP')
             ->assertJsonPath('data.0.status', 'Berhasil');
+
+        $this->getJson('/api/v1/pembayaran?q=INV-API-2035-PARTIAL&limit=1&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.pagination.current_page', 2)
+            ->assertJsonPath('meta.pagination.per_page', 1)
+            ->assertJsonPath('meta.pagination.total', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2)
+            ->assertJsonPath('meta.pagination.from', 2)
+            ->assertJsonPath('meta.pagination.to', 2);
     }
 
     public function test_it_supports_invoice_and_payment_crud_with_business_constraints(): void
@@ -246,6 +310,7 @@ class InvoicePaymentApiTest extends TestCase
             'pembelian_id' => $purchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-001',
             'tgl' => '2036-01-12',
+            'tgl_jatuh_tempo' => '2036-01-20',
             'total' => 25_000_000,
         ]);
 
@@ -255,6 +320,7 @@ class InvoicePaymentApiTest extends TestCase
             'pembelian_id' => $purchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-001',
             'tgl' => '2036-01-12',
+            'tgl_jatuh_tempo' => '2036-01-20',
             'total' => 25_000_000,
             'invoice_file' => UploadedFile::fake()->create(
                 'INV-CRUD-2036-001.pdf',
@@ -264,7 +330,8 @@ class InvoicePaymentApiTest extends TestCase
         ], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.invoice_nomor', 'INV-CRUD-2036-001')
-            ->assertJsonPath('data.pembelian_id', $purchase->pembelian_id);
+            ->assertJsonPath('data.pembelian_id', $purchase->pembelian_id)
+            ->assertJsonPath('data.jatuh_tempo_iso', '2036-01-20');
 
         $invoice = Invoice::query()->findOrFail($invoiceResponse->json('data.invoice_id'));
         $originalFilePath = $invoice->invoice_file;
@@ -284,46 +351,105 @@ class InvoicePaymentApiTest extends TestCase
             'pembelian_id' => $purchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-UPDATED',
             'tgl' => '2036-01-13',
+            'tgl_jatuh_tempo' => '2036-01-21',
             'total' => 30_000_000,
             'invoice_file' => $updatedFile,
         ], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJsonPath('data.invoice_nomor', 'INV-CRUD-2036-UPDATED')
-            ->assertJsonPath('data.total_value', 30_000_000);
+            ->assertJsonPath('data.total_value', 30_000_000)
+            ->assertJsonPath('data.jatuh_tempo_iso', '2036-01-21');
 
         $invoice->refresh();
         $updatedFilePath = $invoice->invoice_file;
         Storage::disk('public')->assertExists($updatedFilePath);
         Storage::disk('public')->assertMissing($originalFilePath);
 
-        $paymentResponse = $this->postJson('/api/v1/pembayaran', [
+        $this->post('/api/v1/pembayaran', [
+            'invoice_id' => $invoice->invoice_id,
+            'pembayaran_jenis' => 'dp',
+            'pembayaran_jumlah' => 30_000_001,
+            'pembayaran_tgl' => '2036-01-14',
+            'pembayaran_status' => 'menunggu',
+            'pembayaran_file' => UploadedFile::fake()->create(
+                'bukti-pembayaran-over-total.pdf',
+                100,
+                'application/pdf'
+            ),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pembayaran_jumlah']);
+
+        $this->post('/api/v1/pembayaran', [
+            'invoice_id' => $invoice->invoice_id,
+            'pembayaran_jenis' => 'termin',
+            'pembayaran_jumlah' => 1_000_000,
+            'pembayaran_tgl' => '2036-01-14',
+            'pembayaran_status' => 'menunggu',
+            'pembayaran_file' => UploadedFile::fake()->create(
+                'bukti-pembayaran-termin.pdf',
+                100,
+                'application/pdf'
+            ),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pembayaran_jenis']);
+
+        $paymentResponse = $this->post('/api/v1/pembayaran', [
             'invoice_id' => $invoice->invoice_id,
             'pembayaran_jenis' => 'DP',
             'pembayaran_jumlah' => 10_000_000,
             'pembayaran_tgl' => '2036-01-14',
             'pembayaran_status' => 'Menunggu',
-        ])
+            'pembayaran_file' => UploadedFile::fake()->create(
+                'bukti-pembayaran-2036-001.pdf',
+                100,
+                'application/pdf'
+            ),
+        ], ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.jenis_pembayaran', 'DP')
             ->assertJsonPath('data.status', 'Menunggu');
 
         $payment = Pembayaran::query()->findOrFail($paymentResponse->json('data.pembayaran_id'));
+        $this->assertSame(
+            '/api/v1/pembayaran/'.$payment->pembayaran_id.'/file',
+            $paymentResponse->json('data.pembayaran_file_url')
+        );
+        $originalPaymentFilePath = $payment->pembayaran_file;
+        Storage::disk('public')->assertExists($originalPaymentFilePath);
 
-        $this->putJson('/api/v1/pembayaran/'.$payment->pembayaran_id, [
+        $this->getJson('/api/v1/pembayaran/'.$payment->pembayaran_id.'/file')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->post('/api/v1/pembayaran/'.$payment->pembayaran_id, [
+            '_method' => 'PUT',
             'invoice_id' => $invoice->invoice_id,
             'pembayaran_jenis' => 'pelunasan',
             'pembayaran_jumlah' => 30_000_000,
             'pembayaran_tgl' => '2036-01-15',
             'pembayaran_status' => 'berhasil',
-        ])
+            'pembayaran_file' => UploadedFile::fake()->create(
+                'bukti-pembayaran-2036-002.pdf',
+                100,
+                'application/pdf'
+            ),
+        ], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJsonPath('data.jenis_pembayaran', 'Pelunasan')
             ->assertJsonPath('data.status', 'Berhasil');
+
+        $payment->refresh();
+        $updatedPaymentFilePath = $payment->pembayaran_file;
+        Storage::disk('public')->assertExists($updatedPaymentFilePath);
+        Storage::disk('public')->assertMissing($originalPaymentFilePath);
 
         $this->putJson('/api/v1/invoice/'.$invoice->invoice_id, [
             'pembelian_id' => $otherPurchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-MOVED',
             'tgl' => '2036-01-16',
+            'tgl_jatuh_tempo' => '2036-01-22',
             'total' => 30_000_000,
         ])
             ->assertStatus(409)
@@ -350,6 +476,7 @@ class InvoicePaymentApiTest extends TestCase
         $this->assertDatabaseMissing('invoice', ['invoice_id' => $invoice->invoice_id]);
         $this->assertDatabaseMissing('pembayaran', ['pembayaran_id' => $payment->pembayaran_id]);
         Storage::disk('public')->assertMissing($updatedFilePath);
+        Storage::disk('public')->assertMissing($updatedPaymentFilePath);
     }
 
     public function test_invoice_and_payment_crud_validates_schema_values(): void
@@ -373,6 +500,7 @@ class InvoicePaymentApiTest extends TestCase
             'pembelian_id' => $cancelledPurchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-CANCELLED',
             'tgl' => '2036-02-11',
+            'tgl_jatuh_tempo' => '2036-02-12',
             'total' => 1_000_000,
             'invoice_file' => UploadedFile::fake()->create(
                 'INV-CRUD-2036-CANCELLED.pdf',
@@ -392,8 +520,24 @@ class InvoicePaymentApiTest extends TestCase
 
         $this->post('/api/v1/invoice', [
             'pembelian_id' => $activePurchase->pembelian_id,
+            'invoice_nomor' => 'INV-CRUD-2036-DUE-DATE',
+            'tgl' => '2036-02-12',
+            'tgl_jatuh_tempo' => '2036-02-11',
+            'total' => 1_000_000,
+            'invoice_file' => UploadedFile::fake()->create(
+                'INV-CRUD-2036-DUE-DATE.pdf',
+                100,
+                'application/pdf'
+            ),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tgl_jatuh_tempo']);
+
+        $this->post('/api/v1/invoice', [
+            'pembelian_id' => $activePurchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-IMAGE',
             'tgl' => '2036-02-12',
+            'tgl_jatuh_tempo' => '2036-02-13',
             'total' => 1_000_000,
             'invoice_file' => UploadedFile::fake()->create('invoice.jpg', 100, 'image/jpeg'),
         ], ['Accept' => 'application/json'])
@@ -404,11 +548,34 @@ class InvoicePaymentApiTest extends TestCase
             'pembelian_id' => $activePurchase->pembelian_id,
             'invoice_nomor' => 'INV-CRUD-2036-LARGE',
             'tgl' => '2036-02-13',
+            'tgl_jatuh_tempo' => '2036-02-14',
             'total' => 1_000_000,
             'invoice_file' => UploadedFile::fake()->create('invoice-large.pdf', 3073, 'application/pdf'),
         ], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['invoice_file']);
+
+        $this->post('/api/v1/pembayaran', [
+            'invoice_id' => 999_999_999,
+            'pembayaran_jenis' => 'dp',
+            'pembayaran_jumlah' => 1_000_000,
+            'pembayaran_tgl' => '2036-02-14',
+            'pembayaran_status' => 'menunggu',
+            'pembayaran_file' => UploadedFile::fake()->create('bukti-pembayaran.jpg', 100, 'image/jpeg'),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pembayaran_file']);
+
+        $this->post('/api/v1/pembayaran', [
+            'invoice_id' => 999_999_999,
+            'pembayaran_jenis' => 'dp',
+            'pembayaran_jumlah' => 1_000_000,
+            'pembayaran_tgl' => '2036-02-15',
+            'pembayaran_status' => 'menunggu',
+            'pembayaran_file' => UploadedFile::fake()->create('bukti-pembayaran-large.pdf', 3073, 'application/pdf'),
+        ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pembayaran_file']);
 
         $this->postJson('/api/v1/pembayaran', [
             'invoice_id' => 999_999_999,
@@ -418,7 +585,7 @@ class InvoicePaymentApiTest extends TestCase
             'pembayaran_status' => 'menunggu',
         ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['invoice_id', 'pembayaran_jenis']);
+            ->assertJsonValidationErrors(['invoice_id', 'pembayaran_jenis', 'pembayaran_file']);
     }
 
     private function createUser(): User

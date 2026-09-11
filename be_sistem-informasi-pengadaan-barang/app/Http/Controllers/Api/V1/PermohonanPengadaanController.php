@@ -11,12 +11,14 @@ use App\Http\Resources\ProcurementPipelineResource;
 use App\Http\Resources\ProcurementTimelineResource;
 use App\Http\Resources\UnitPemohonStatusResource;
 use App\Models\PermohonanPengadaan;
+use App\Models\Role;
 use App\Services\Procurement\IncomingRequestService;
 use App\Services\Procurement\ProcurementHistoryService;
 use App\Services\Procurement\ProcurementPipelineService;
 use App\Services\Procurement\ProcurementRequestService;
 use App\Services\Procurement\UnitPemohonStatusService;
 use DomainException;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
@@ -33,6 +35,13 @@ class PermohonanPengadaanController extends Controller
         UnitPemohonStatusService $unitPemohonStatusService,
     ): AnonymousResourceCollection|JsonResponse {
         $filters = $request->validated();
+        $roleCode = $request->user()?->role?->code();
+
+        // A requester must never be able to broaden the collection by
+        // omitting scope=saya. WR2 uses the same own-submission view.
+        if (in_array($roleCode, [Role::UNIT_PEMOHON, Role::WAKIL_REKTOR_2], true)) {
+            $filters['scope'] = 'saya';
+        }
 
         if (($filters['scope'] ?? null) === 'saya') {
             try {
@@ -79,6 +88,8 @@ class PermohonanPengadaanController extends Controller
         PermohonanPengadaan $permohonanPengadaan,
         ProcurementHistoryService $historyService
     ): ProcurementTimelineResource {
+        $this->assertCanView($permohonanPengadaan);
+
         return new ProcurementTimelineResource(
             $historyService->timeline($permohonanPengadaan)
         );
@@ -86,6 +97,8 @@ class PermohonanPengadaanController extends Controller
 
     public function attachment(PermohonanPengadaan $permohonanPengadaan): BinaryFileResponse|JsonResponse
     {
+        $this->assertCanView($permohonanPengadaan);
+
         if ($permohonanPengadaan->lampiran_file === null) {
             return response()->json(['message' => 'Permohonan tidak memiliki lampiran.'], 404);
         }
@@ -99,8 +112,36 @@ class PermohonanPengadaanController extends Controller
         return response()->file($disk->path($permohonanPengadaan->lampiran_file));
     }
 
+    public function suratPermintaanPembelian(PermohonanPengadaan $permohonanPengadaan): BinaryFileResponse|JsonResponse
+    {
+        $this->assertCanView($permohonanPengadaan);
+
+        if ($permohonanPengadaan->surat_permintaan_pembelian_file === null) {
+            return response()->json(['message' => 'Surat Permintaan Pembelian belum tersedia.'], 404);
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($permohonanPengadaan->surat_permintaan_pembelian_file)) {
+            return response()->json(['message' => 'Surat Permintaan Pembelian tidak ditemukan.'], 404);
+        }
+
+        $filename = str_replace(
+            '/',
+            '-',
+            $permohonanPengadaan->nomorSuratPermintaanPembelian()
+        ).'.pdf';
+
+        return response()->file($disk->path($permohonanPengadaan->surat_permintaan_pembelian_file), [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+        ]);
+    }
+
     public function show(PermohonanPengadaan $permohonanPengadaan): PermohonanPengadaanResource
     {
+        $this->assertCanView($permohonanPengadaan);
+
         return new PermohonanPengadaanResource(
             $permohonanPengadaan->load([
                 'user',
@@ -123,5 +164,37 @@ class PermohonanPengadaanController extends Controller
                 'message' => $exception->getMessage(),
             ], 409);
         }
+    }
+
+    /**
+     * Kepala Biro 2 and Logistics need cross-unit visibility. Requester roles
+     * can only inspect records that belong to their authenticated account.
+     */
+    private function assertCanView(PermohonanPengadaan $permohonanPengadaan): void
+    {
+        $user = request()->user();
+        $roleCode = $user?->role?->code();
+
+        // The HTTP route is protected by auth middleware. A null user is
+        // still allowed here for legacy direct-service contract tests.
+        if ($user === null) {
+            return;
+        }
+
+        if (in_array($roleCode, [
+            Role::ADMIN,
+            Role::KEPALA_BIRO_2,
+            Role::UNIT_LOGISTIK_INVENTARIS,
+        ], true)) {
+            return;
+        }
+
+        if ($user !== null && (int) $permohonanPengadaan->user_id === (int) $user->user_id) {
+            return;
+        }
+
+        throw new AuthorizationException(
+            'Permohonan hanya dapat dilihat oleh akun pemiliknya.'
+        );
     }
 }

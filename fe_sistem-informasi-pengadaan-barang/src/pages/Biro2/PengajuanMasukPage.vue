@@ -294,7 +294,7 @@
 
                           <div
                             class="relative group flex gap-2"
-                            v-if="req.status === 'Menunggu Verifikasi'"
+                            v-if="req.can_decide"
                           >
                             <button
                               class="text-xs font-bold text-white bg-[#2F6B3F] border border-[#2F6B3F] px-3 py-1.5 hover:bg-[#245230] transition-colors"
@@ -332,7 +332,7 @@ import { useIncomingRequestStore } from '../../stores/incoming-request.store'
 
 const store = useIncomingRequestStore()
 const { items, meta, loading, error } = storeToRefs(store)
-const { showSuccess, showError, showInfo } = useAlert()
+const { showConfirm, showConfirmInput, showSuccess, showError, showInfo } = useAlert()
 const searchQuery = ref('')
 const filterStatus = ref('')
 const filterUnit = ref('')
@@ -369,15 +369,61 @@ const handleAction = async (action, req) => {
       return
     }
 
-    await showInfo(
-      `Detail ${detail.id}`,
+    const rejectionNotes = detail.approval
+      .filter(
+        (approval) =>
+          approval.status.toLowerCase() === 'ditolak' && approval.catatan?.trim(),
+      )
+      .map((approval) => `${approval.level_label}: ${approval.catatan.trim()}`)
+
+    const detailMessage = [
       `${detail.barang} (${detail.qty}) dari ${detail.unit}. ${detail.alasan} Estimasi anggaran ${detail.anggaran}.`,
-    )
+      rejectionNotes.length ? `Alasan penolakan: ${rejectionNotes.join(' | ')}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+
+    await showInfo(`Detail ${detail.id}`, detailMessage, {
+      actionText: detail.surat_permintaan_pembelian_url ? 'Lihat Surat' : '',
+      actionUrl: detail.surat_permintaan_pembelian_url || '',
+    })
     return
   }
 
   const decision = action === 'Approve' ? 'approve' : 'tolak'
-  const decided = await store.decide(req.permohonan_id, decision)
+  const isApproval = decision === 'approve'
+  let rejectionReason = ''
+
+  if (isApproval) {
+    const confirmed = await showConfirm({
+      title: 'Approve Pengajuan?',
+      message: `Apakah Anda yakin ingin menyetujui pengajuan ${req.id} untuk ${req.barang}? Tindakan ini akan diproses dan tidak dapat dibatalkan dari halaman ini.`,
+      confirmText: 'Ya, Approve',
+      cancelText: 'Batal',
+      type: 'confirm',
+      confirmButtonClass: 'bg-[#2F6B3F] text-white hover:bg-[#245230] focus:ring-[#2F6B3F]',
+    })
+
+    if (!confirmed) return
+  } else {
+    const rejection = await showConfirmInput({
+      title: 'Tolak Pengajuan?',
+      message: `Pengajuan ${req.id} untuk ${req.barang} akan ditolak. Masukkan alasan penolakan agar dapat dibaca Unit Pemohon dan tercatat di riwayat pengajuan.`,
+      confirmText: 'Ya, Tolak',
+      cancelText: 'Batal',
+      type: 'confirm',
+      confirmButtonClass: 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600',
+      inputLabel: 'Alasan penolakan',
+      inputPlaceholder: 'Tuliskan alasan penolakan secara jelas...',
+      inputRequired: true,
+    })
+
+    if (!rejection.confirmed) return
+
+    rejectionReason = rejection.value
+  }
+
+  const decided = await store.decide(req.permohonan_id, decision, rejectionReason)
   if (!decided) {
     await showError('Aksi Gagal', error.value || `${action} gagal diproses untuk ${req.id}.`)
     return

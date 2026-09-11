@@ -38,20 +38,30 @@ class PermohonanPengadaan extends Model
 
     protected $fillable = [
         'user_id',
+        'nama_pengaju',
         'unit_pemohon',
         'tgl_pengajuan',
         'alasan',
+        'nomor_tor_kas_bon_permintaan',
+        'tanggal_tor_kas_bon_permintaan',
+        'kode_budget_coa',
+        'nama_kegiatan',
+        'tanggal_dibutuhkan',
+        'tujuan_pengiriman',
         'catatan',
         'estimasi_anggaran',
         'prioritas',
         'permohonan_status',
         'lampiran_file',
+        'surat_permintaan_pembelian_file',
     ];
 
     protected function casts(): array
     {
         return [
             'tgl_pengajuan' => 'date',
+            'tanggal_tor_kas_bon_permintaan' => 'date',
+            'tanggal_dibutuhkan' => 'date',
             'estimasi_anggaran' => 'integer',
         ];
     }
@@ -61,6 +71,13 @@ class PermohonanPengadaan extends Model
         $year = $this->tgl_pengajuan?->format('Y') ?? now()->format('Y');
 
         return sprintf('PRM-%s-%04d', $year, $this->permohonan_id);
+    }
+
+    public function nomorSuratPermintaanPembelian(): string
+    {
+        $year = $this->tgl_pengajuan?->format('Y') ?? now()->format('Y');
+
+        return sprintf('PP/%s/%04d', $year, $this->permohonan_id);
     }
 
     public function prioritasNormal(): string

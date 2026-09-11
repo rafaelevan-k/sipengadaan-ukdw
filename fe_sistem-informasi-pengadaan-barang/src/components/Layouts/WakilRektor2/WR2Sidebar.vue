@@ -261,7 +261,7 @@
     </div>
 
     <!-- User Role Card -->
-    <SidebarUserFooter initials="WR2" roleName="Wakil Rektor 2" accessDesc="Executive & Approval" />
+    <SidebarUserFooter />
   </aside>
 </template>
 

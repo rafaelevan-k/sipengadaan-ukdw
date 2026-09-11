@@ -56,15 +56,28 @@ export interface UnitPemohonRequest extends UnitPemohonRecentRequest {
   user_id: number
   unit: string
   pengaju: string | null
+  nama_pengaju: string | null
+  nomor_tor_kas_bon_permintaan: string | null
+  tanggal_tor_kas_bon_permintaan: string | null
+  kode_budget_coa: string | null
+  nama_kegiatan: string | null
+  tanggal_dibutuhkan: string | null
+  tujuan_pengiriman: string | null
   catatan: string | null
   lampiran_file: string | null
   lampiran_url: string | null
+  surat_permintaan_pembelian_file: string | null
+  nomor_surat_permintaan_pembelian: string
+  surat_permintaan_pembelian_url: string | null
   detail_barang: Array<{
     detail_id: number
     nama_barang: string
     jumlah: number
     satuan: string
+    unit_desc: string | null
+    vendor_rekomendasi_user: string | null
     harga_satuan: number
+    subtotal: number
     spesifikasi: string
     catatan: string | null
   }>
@@ -124,6 +137,8 @@ export interface CreateProcurementItem {
   nama_barang: string
   jumlah: number
   satuan: string
+  unit_desc: string
+  vendor_rekomendasi_user?: string
   spesifikasi: string
   harga_satuan?: number
   catatan?: string
@@ -134,6 +149,12 @@ export interface CreateProcurementPayload {
   email?: string
   nama_pengaju: string
   tgl_pengajuan: string
+  nomor_tor_kas_bon_permintaan: string
+  tanggal_tor_kas_bon_permintaan: string
+  kode_budget_coa: string
+  nama_kegiatan: string
+  tanggal_dibutuhkan: string
+  tujuan_pengiriman: string
   alasan: string
   prioritas: string
   catatan?: string
@@ -358,6 +379,12 @@ export const useUnitPemohonStore = defineStore('unitPemohon', () => {
       const formData = new FormData()
       formData.append('nama_pengaju', payload.nama_pengaju)
       formData.append('tgl_pengajuan', payload.tgl_pengajuan)
+      formData.append('nomor_tor_kas_bon_permintaan', payload.nomor_tor_kas_bon_permintaan)
+      formData.append('tanggal_tor_kas_bon_permintaan', payload.tanggal_tor_kas_bon_permintaan)
+      formData.append('kode_budget_coa', payload.kode_budget_coa)
+      formData.append('nama_kegiatan', payload.nama_kegiatan)
+      formData.append('tanggal_dibutuhkan', payload.tanggal_dibutuhkan)
+      formData.append('tujuan_pengiriman', payload.tujuan_pengiriman)
       formData.append('alasan', payload.alasan)
       formData.append('prioritas', payload.prioritas)
       formData.append('detail_barang', JSON.stringify(payload.detail_barang))

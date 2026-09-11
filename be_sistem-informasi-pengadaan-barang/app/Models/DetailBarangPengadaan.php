@@ -17,6 +17,8 @@ class DetailBarangPengadaan extends Model
         'permohonan_id',
         'nama_barang',
         'detail_jumlah',
+        'unit_desc',
+        'vendor_rekomendasi_user',
         'satuan',
         'harga_satuan',
         'spesifikasi',

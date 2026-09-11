@@ -136,11 +136,13 @@
           </div>
           
           <!-- Catatan / Note if available -->
-          <div v-if="selectedItem.catatanBiro" class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-sm flex gap-3">
-            <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
+          <div v-if="selectedItem.catatanBiro" class="mb-6 flex gap-3 rounded-sm border p-4" :class="selectedItem.status === 'Ditolak' ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'">
+            <svg class="w-5 h-5 shrink-0 mt-0.5" :class="selectedItem.status === 'Ditolak' ? 'text-rose-600' : 'text-amber-600'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
             <div>
-              <p class="text-[10px] font-bold text-amber-800 uppercase tracking-widest mb-1">Catatan dari Biro 2</p>
-              <p class="text-sm text-amber-900">{{ selectedItem.catatanBiro }}</p>
+              <p class="mb-1 text-[10px] font-bold uppercase tracking-widest" :class="selectedItem.status === 'Ditolak' ? 'text-rose-800' : 'text-amber-800'">
+                {{ selectedItem.status === 'Ditolak' ? 'Alasan Penolakan' : 'Catatan dari Biro 2' }}
+              </p>
+              <p class="text-sm" :class="selectedItem.status === 'Ditolak' ? 'text-rose-900' : 'text-amber-900'">{{ selectedItem.catatanBiro }}</p>
             </div>
           </div>
 

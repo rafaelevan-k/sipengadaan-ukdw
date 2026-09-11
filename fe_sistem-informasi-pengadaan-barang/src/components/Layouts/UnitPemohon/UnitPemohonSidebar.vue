@@ -104,7 +104,7 @@
     </div>
 
     <!-- User Role Card -->
-    <SidebarUserFooter initials="UP" roleName="Unit Pemohon" accessDesc="Fakultas Teknologi Informasi" />
+    <SidebarUserFooter />
   </aside>
 </template>
 

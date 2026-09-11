@@ -62,9 +62,12 @@
                 <span :class="getStatusClass(item.status)" class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide border inline-flex items-center">
                   {{ item.status }}
                 </span>
+                <p v-if="item.status === 'Ditolak' && item.approval_note" class="mt-2 max-w-[220px] whitespace-normal text-left text-[11px] leading-4 text-rose-700">
+                  <span class="font-bold">Alasan:</span> {{ item.approval_note }}
+                </p>
               </td>
               <td class="px-6 py-4 text-center">
-                <button class="text-gray-600 border border-gray-300 font-bold text-xs px-3 py-1.5 hover:bg-gray-100 transition-colors" title="Lihat Detail">
+                <button @click="openDetail(item)" class="text-gray-600 border border-gray-300 font-bold text-xs px-3 py-1.5 hover:bg-gray-100 transition-colors" title="Lihat Detail">
                   Detail
                 </button>
               </td>
@@ -102,7 +105,12 @@
             </div>
           </div>
 
-          <button class="w-full py-2 bg-white border border-gray-300 text-gray-600 rounded-sm text-xs font-bold hover:bg-gray-50 transition-colors flex justify-center items-center gap-1.5 uppercase tracking-widest">
+          <div v-if="item.status === 'Ditolak' && item.approval_note" class="mb-3 rounded-sm border border-rose-200 bg-rose-50 p-3 text-xs">
+            <p class="font-bold uppercase tracking-widest text-rose-800">Alasan Penolakan</p>
+            <p class="mt-1 leading-5 text-rose-900">{{ item.approval_note }}</p>
+          </div>
+
+          <button @click="openDetail(item)" class="w-full py-2 bg-white border border-gray-300 text-gray-600 rounded-sm text-xs font-bold hover:bg-gray-50 transition-colors flex justify-center items-center gap-1.5 uppercase tracking-widest">
             Lihat Detail
           </button>
         </div>
@@ -137,10 +145,12 @@ import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRoute } from 'vue-router';
 import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
+import { useAlert } from '../../composables/useAlert';
 
 const route = useRoute();
 const unitPemohonStore = useUnitPemohonStore();
 const { historyRequests } = storeToRefs(unitPemohonStore);
+const { showInfo } = useAlert();
 
 const searchQuery = ref('');
 const filterStatus = ref('');
@@ -205,6 +215,21 @@ const filteredHistory = computed(() => {
     return matchSearch && matchStatus && matchPeriode;
   });
 });
+
+const openDetail = async (item) => {
+  const decisionNote = item.status === 'Ditolak'
+    ? `Alasan penolakan: ${item.approval_note || 'Belum ada alasan yang tercatat.'}`
+    : item.approval_note
+      ? `Catatan Biro 2: ${item.approval_note}`
+      : '';
+
+  const message = [
+    `${item.barang} (${item.qty}) diajukan pada ${item.tanggal}. Estimasi anggaran Rp ${item.estimasi.toLocaleString('id-ID')}.`,
+    decisionNote,
+  ].filter(Boolean).join(' ');
+
+  await showInfo(`Detail ${item.id}`, message);
+};
 
 onMounted(() => {
   unitPemohonStore.fetchHistory(routeIdentity());

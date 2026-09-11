@@ -7,11 +7,17 @@ export interface IncomingRequestDetail {
   nama_barang: string
   jumlah: number
   spesifikasi: string
+  unit_desc: string | null
+  vendor_rekomendasi_user: string | null
+  harga_satuan: number
+  subtotal: number
 }
 
 export interface IncomingRequestApproval {
   approval_id: number
   level: number
+  level_code: string
+  level_label: string
   status: string
   pemberi_keputusan: string | null
   catatan: string | null
@@ -23,8 +29,18 @@ export interface IncomingRequest {
   permohonan_id: number
   id: string
   unit: string
+  pengaju: string | null
   tanggal: string
   tanggal_iso: string
+  nama_pengaju: string | null
+  nomor_tor_kas_bon_permintaan: string | null
+  tanggal_tor_kas_bon_permintaan: string | null
+  kode_budget_coa: string | null
+  nama_kegiatan: string | null
+  tanggal_dibutuhkan: string | null
+  tujuan_pengiriman: string | null
+  nomor_surat_permintaan_pembelian: string
+  surat_permintaan_pembelian_url: string | null
   barang: string
   qty: string
   alasan: string
@@ -40,6 +56,9 @@ export interface IncomingRequest {
   sla_hari: number
   sla_deadline: string
   sla_sisa_hari: number | null
+  can_decide: boolean
+  decision_role: string | null
+  available_decisions: string[]
   detail_barang: IncomingRequestDetail[]
   approval: IncomingRequestApproval[]
 }
@@ -135,14 +154,25 @@ export const useIncomingRequestStore = defineStore('incoming-request', () => {
     }
   }
 
-  const decide = async (id: number, decision: Decision): Promise<IncomingRequest | null> => {
+  const decide = async (
+    id: number,
+    decision: Decision,
+    catatan?: string,
+  ): Promise<IncomingRequest | null> => {
     if (deciding.value) return null
 
     deciding.value = true
     error.value = null
     try {
+      const payload: { keputusan: Decision; catatan?: string } = { keputusan: decision }
+      const trimmedNote = catatan?.trim()
+
+      if (trimmedNote) {
+        payload.catatan = trimmedNote
+      }
+
       const response = await postJson<ItemResponse>(`/api/v1/permohonan-pengadaan/${id}/approval`, {
-        keputusan: decision,
+        ...payload,
       })
       const index = items.value.findIndex((item) => item.permohonan_id === id)
       if (index >= 0) items.value[index] = response.data

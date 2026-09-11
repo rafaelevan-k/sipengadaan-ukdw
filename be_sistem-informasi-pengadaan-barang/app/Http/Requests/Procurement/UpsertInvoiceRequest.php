@@ -41,6 +41,7 @@ class UpsertInvoiceRequest extends FormRequest
             ],
             'invoice_nomor' => ['required', 'string', 'max:100', $uniqueNumber],
             'tgl' => ['required', 'date_format:Y-m-d'],
+            'tgl_jatuh_tempo' => ['required', 'date_format:Y-m-d', 'after_or_equal:tgl'],
             'total' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
             'invoice_file' => $invoice instanceof Invoice
                 ? ['sometimes', ...$fileRules]
@@ -57,7 +58,9 @@ class UpsertInvoiceRequest extends FormRequest
             'invoice_id.prohibited' => 'ID internal invoice tidak boleh diisi atau diubah.',
             'pembelian_id.exists' => 'Pembelian tidak ditemukan atau sudah dibatalkan.',
             'invoice_nomor.unique' => 'Nomor invoice sudah terdaftar.',
-            'tgl.date_format' => 'Tanggal invoice harus menggunakan format YYYY-MM-DD.',
+            'tgl.date_format' => 'Tanggal upload invoice harus menggunakan format YYYY-MM-DD.',
+            'tgl_jatuh_tempo.date_format' => 'Tanggal jatuh tempo harus menggunakan format YYYY-MM-DD.',
+            'tgl_jatuh_tempo.after_or_equal' => 'Tanggal jatuh tempo tidak boleh sebelum tanggal upload invoice.',
             'total.decimal' => 'Total invoice maksimal memiliki dua angka desimal.',
             'invoice_file.required' => 'Lampiran invoice wajib diunggah.',
             'invoice_file.file' => 'Lampiran invoice harus berupa file.',

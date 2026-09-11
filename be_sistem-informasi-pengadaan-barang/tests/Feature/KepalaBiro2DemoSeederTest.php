@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\LaporanKerusakan;
 use App\Models\PermohonanPengadaan;
+use App\Models\User;
 use Database\Seeders\KepalaBiro2DemoSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -22,11 +24,27 @@ class KepalaBiro2DemoSeederTest extends TestCase
         $firstRequestIds = $this->demoRequests()->pluck('permohonan_id')->sort()->values()->all();
 
         $this->assertCount(12, $firstRequestIds);
+        foreach ($this->demoRequests() as $demoRequest) {
+            $this->assertNotNull($demoRequest->surat_permintaan_pembelian_file);
+            Storage::disk('public')->assertExists($demoRequest->surat_permintaan_pembelian_file);
+        }
         $this->assertDatabaseHas('supplier', [
             'supplier_name' => 'PT Teknologi Nusantara Demo',
         ]);
         $this->assertDatabaseHas('supplier', [
             'supplier_name' => 'CV Sarana Kampus Demo',
+        ]);
+        $verifiedRequest = PermohonanPengadaan::query()
+            ->where('alasan', 'Pembaruan lisensi tahunan untuk mendukung operasional akademik.')
+            ->firstOrFail();
+        $logistics = User::query()
+            ->where('email', 'logistik@demo.sip-ukdw.test')
+            ->firstOrFail();
+        $this->assertDatabaseHas('approval_pengadaan', [
+            'permohonan_id' => $verifiedRequest->permohonan_id,
+            'user_id' => $logistics->user_id,
+            'approval_level' => ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2,
+            'approval_status' => 'disetujui',
         ]);
         $this->assertDatabaseHas('pembelian', [
             'pembelian_status' => 'dipesan',

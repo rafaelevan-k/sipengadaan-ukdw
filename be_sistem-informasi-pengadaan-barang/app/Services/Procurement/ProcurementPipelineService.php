@@ -108,8 +108,8 @@ class ProcurementPipelineService
             '03' => $requestStages['urgent']['menunggu_approval_kepala_biro_2'] > 0,
             '04' => $requestStages['urgent']['menunggu_approval_wr2'] > 0,
             '05' => false,
-            // There is no invoice due-date column in the current schema. An
-            // unpaid invoice remains an actionable item, so it is highlighted.
+            // An unpaid invoice remains an actionable item; its due-date detail
+            // is exposed by the Unit Kasir dashboard.
             '06' => $counts['06'] > 0,
             '07' => false,
             '08' => $this->overdueDistributionCount($today) > 0,

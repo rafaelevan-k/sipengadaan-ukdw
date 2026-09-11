@@ -1,4 +1,8 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+const CSRF_COOKIE_PATH = '/api/v1/auth/csrf-cookie'
+
+let csrfToken: string | null = null
+let csrfRequest: Promise<void> | null = null
 
 export class ApiError extends Error {
   constructor(
@@ -11,24 +15,71 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    ...(init.headers as Record<string, string> | undefined),
+async function ensureCsrfToken(): Promise<void> {
+  if (csrfToken) {
+    return
   }
 
+  if (!csrfRequest) {
+    csrfRequest = (async () => {
+      let response: Response
+
+      try {
+        response = await fetch(`${API_BASE_URL}${CSRF_COOKIE_PATH}`, {
+          headers: { Accept: 'application/json' },
+          credentials: 'include',
+        })
+      } catch {
+        throw new ApiError('Backend tidak dapat dihubungi. Pastikan server Laravel sedang berjalan.', 0)
+      }
+
+      if (!response.ok) {
+        throw new ApiError('Token keamanan tidak dapat dibuat.', response.status)
+      }
+
+      const body = (await response.json()) as { csrf_token?: string }
+      csrfToken = body.csrf_token || null
+
+      if (!csrfToken) {
+        throw new ApiError('Token keamanan tidak tersedia dari backend.', 500)
+      }
+    })().finally(() => {
+      csrfRequest = null
+    })
+  }
+
+  await csrfRequest
+}
+
+async function requestJson<T>(path: string, init: RequestInit = {}, retryOnCsrfFailure = true): Promise<T> {
+  let response: Response
+  const method = (init.method ?? 'GET').toUpperCase()
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+
   if (init.body && !(init.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json'
+    headers.set('Content-Type', 'application/json')
+  }
+
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    await ensureCsrfToken()
+    headers.set('X-CSRF-TOKEN', csrfToken ?? '')
   }
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers,
+      credentials: 'include',
     })
   } catch {
     throw new ApiError('Backend tidak dapat dihubungi. Pastikan server Laravel sedang berjalan.', 0)
+  }
+
+  if (response.status === 419 && retryOnCsrfFailure && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    csrfToken = null
+    await ensureCsrfToken()
+    return requestJson<T>(path, init, false)
   }
 
   if (!response.ok) {

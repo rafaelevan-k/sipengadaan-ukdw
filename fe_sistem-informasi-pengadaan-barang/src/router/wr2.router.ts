@@ -12,12 +12,12 @@ export default [
     component: WR2Layout,
     children: [
       { path: '', redirect: '/wr2/dashboard' },
-      { path: 'dashboard', name: 'WR2Dashboard', component: DashboardPage, meta: { title: 'Utama', subtitle: 'Dashboard' } },
-      { path: 'approval-final', name: 'WR2ApprovalFinal', component: ApprovalFinalPage, meta: { title: 'Utama', subtitle: 'Approval Final' } },
-      { path: 'ajukan-pengadaan', name: 'WR2AjukanPengadaan', component: AjukanPengadaanPage, meta: { title: 'Pengajuan', subtitle: 'Ajukan Pengadaan' } },
-      { path: 'pengajuan-saya', name: 'WR2PengajuanSaya', component: PengajuanSayaPage, meta: { title: 'Pengajuan', subtitle: 'Pengajuan Saya' } },
-      { path: 'laporan-pengadaan', name: 'WR2LaporanPengadaan', component: LaporanPengadaanPage, meta: { title: 'Monitoring', subtitle: 'Laporan Pengadaan' } },
-      { path: 'riwayat-pengadaan', name: 'WR2RiwayatPengadaan', component: RiwayatPengadaanPage, meta: { title: 'Monitoring', subtitle: 'Riwayat Pengadaan' } }
+      { path: 'dashboard', name: 'WR2Dashboard', component: DashboardPage, meta: { title: 'Utama', subtitle: 'Dashboard', allowedRoles: ['wakil_rektor_2'] } },
+      { path: 'approval-final', name: 'WR2ApprovalFinal', component: ApprovalFinalPage, meta: { title: 'Utama', subtitle: 'Approval Final', allowedRoles: ['wakil_rektor_2'] } },
+      { path: 'ajukan-pengadaan', name: 'WR2AjukanPengadaan', component: AjukanPengadaanPage, meta: { title: 'Pengajuan', subtitle: 'Ajukan Pengadaan', allowedRoles: ['wakil_rektor_2'] } },
+      { path: 'pengajuan-saya', name: 'WR2PengajuanSaya', component: PengajuanSayaPage, meta: { title: 'Pengajuan', subtitle: 'Pengajuan Saya', allowedRoles: ['wakil_rektor_2'] } },
+      { path: 'laporan-pengadaan', name: 'WR2LaporanPengadaan', component: LaporanPengadaanPage, meta: { title: 'Monitoring', subtitle: 'Laporan Pengadaan', allowedRoles: ['wakil_rektor_2'] } },
+      { path: 'riwayat-pengadaan', name: 'WR2RiwayatPengadaan', component: RiwayatPengadaanPage, meta: { title: 'Monitoring', subtitle: 'Riwayat Pengadaan', allowedRoles: ['wakil_rektor_2'] } }
     ]
   }
 ]

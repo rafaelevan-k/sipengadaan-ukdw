@@ -78,7 +78,9 @@
             </div>
             <div class="flex items-end justify-between">
               <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">369M</span>
+                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
+                  totalNominal
+                }}</span>
               </div>
             </div>
           </div>
@@ -227,6 +229,14 @@
           </div>
         </div>
 
+        <div
+          v-if="error"
+          class="flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          <span>{{ error }}</span>
+          <button type="button" class="font-bold hover:underline" @click="loadData">Coba lagi</button>
+        </div>
+
         <!-- Main Table -->
         <div class="bg-white border border-gray-200 overflow-hidden">
           <div class="overflow-x-auto hidden md:block">
@@ -288,7 +298,12 @@
                     </button>
                   </td>
                 </tr>
-                <tr v-if="filteredPayments.length === 0">
+                <tr v-if="loading">
+                  <td colspan="7" class="px-5 py-8 text-center text-sm text-gray-500">
+                    Memuat riwayat pembayaran...
+                  </td>
+                </tr>
+                <tr v-else-if="filteredPayments.length === 0">
                   <td colspan="7" class="px-5 py-8 text-center text-sm text-gray-500">
                     Tidak ada riwayat pembayaran yang ditemukan.
                   </td>
@@ -340,10 +355,24 @@
                 Lihat Detail
               </button>
             </div>
-            <div v-if="filteredPayments.length === 0" class="p-6 text-center text-sm text-gray-500">
+            <div v-if="loading" class="p-6 text-center text-sm text-gray-500">
+              Memuat riwayat pembayaran...
+            </div>
+            <div v-else-if="filteredPayments.length === 0" class="p-6 text-center text-sm text-gray-500">
               Tidak ada riwayat pembayaran yang ditemukan.
             </div>
           </div>
+
+          <AppPagination
+            :current-page="pagination.current_page"
+            :last-page="pagination.last_page"
+            :total="pagination.total"
+            :from="pagination.from"
+            :to="pagination.to"
+            :disabled="loading"
+            label="pembayaran"
+            @change="goToPaymentPage"
+          />
         </div>
       </div>
     </div>
@@ -426,7 +455,21 @@
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   Petugas Kasir
                 </p>
-                <p class="text-sm font-medium text-gray-700">Veronica S.</p>
+                <p class="text-sm font-medium text-gray-700">
+                  {{ selectedPayment.petugas_kasir || 'Unit Kasir' }}
+                </p>
+              </div>
+              <div class="col-span-2">
+                <a
+                  v-if="selectedPayment.pembayaran_file_url"
+                  :href="selectedPayment.pembayaran_file_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-xs font-bold text-[#2F6B3F] border border-[#2F6B3F]/30 px-3 py-1.5 hover:bg-[#2F6B3F]/5 transition-colors inline-flex items-center gap-2"
+                >
+                  Lihat Bukti Pembayaran PDF
+                </a>
+                <p v-else class="text-xs text-gray-500">Bukti pembayaran belum tersedia.</p>
               </div>
             </div>
           </div>
@@ -453,24 +496,24 @@
               </div>
               <div>
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                  Tanggal Invoice
+                  Tanggal Upload Invoice
                 </p>
-                <p class="text-sm text-gray-600">10 Mei 2026</p>
+                <p class="text-sm text-gray-600">{{ selectedPayment.invoice_tanggal }}</p>
               </div>
               <div>
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   Total Invoice
                 </p>
                 <p class="text-sm font-semibold text-gray-800">
-                  {{
-                    selectedPayment.jumlah_pembayaran === 'Rp 104.400.000'
-                      ? 'Rp 348.000.000'
-                      : selectedPayment.jumlah_pembayaran
-                  }}
+                  {{ selectedPayment.invoice_total }}
                 </p>
               </div>
               <div class="col-span-2">
-                <button
+                <a
+                  v-if="selectedPayment.invoice_file_url"
+                  :href="selectedPayment.invoice_file_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   class="text-xs font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-100 transition-colors flex items-center gap-2"
                 >
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -482,7 +525,8 @@
                     />
                   </svg>
                   Lihat Dokumen Invoice Asli
-                </button>
+                </a>
+                <p v-else class="text-xs text-gray-500">Dokumen invoice belum tersedia.</p>
               </div>
             </div>
           </div>
@@ -499,13 +543,17 @@
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   ID Pembelian
                 </p>
-                <p class="text-sm font-mono text-gray-600">PO-2026-001</p>
+                <p class="text-sm font-mono text-gray-600">
+                  {{ selectedPayment.pembelian_code || '—' }}
+                </p>
               </div>
               <div>
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   Unit Pemohon
                 </p>
-                <p class="text-sm font-medium text-gray-700">Fakultas Teknologi Informasi</p>
+                <p class="text-sm font-medium text-gray-700">
+                  {{ selectedPayment.unit_pemohon || '—' }}
+                </p>
               </div>
               <div class="col-span-2">
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Barang</p>
@@ -515,13 +563,15 @@
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   Tanggal Pesan
                 </p>
-                <p class="text-sm text-gray-600">2 Mei 2026</p>
+                <p class="text-sm text-gray-600">{{ selectedPayment.pembelian_tanggal }}</p>
               </div>
               <div>
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   Status Pembelian
                 </p>
-                <p class="text-sm font-medium text-gray-700">Diproses</p>
+                <p class="text-sm font-medium text-gray-700">
+                  {{ selectedPayment.pembelian_status_label }}
+                </p>
               </div>
             </div>
           </div>
@@ -537,37 +587,31 @@
               <div class="relative">
                 <div class="absolute w-2.5 h-2.5 bg-gray-300 rounded-full -left-[21px] top-1"></div>
                 <p class="text-xs font-bold text-gray-700">Invoice diterima dari Unit Logistik</p>
-                <p class="text-[10px] text-gray-400 mt-0.5">10 Mei 2026, 09:12</p>
-              </div>
-              <div class="relative">
-                <div class="absolute w-2.5 h-2.5 bg-gray-300 rounded-full -left-[21px] top-1"></div>
-                <p class="text-xs font-bold text-gray-700">Pembayaran DP diproses</p>
-                <p class="text-[10px] text-gray-400 mt-0.5">16 Mei 2026, 14:30</p>
-              </div>
-              <div v-if="selectedPayment.status === 'Berhasil'" class="relative">
-                <div
-                  class="absolute w-2.5 h-2.5 bg-[#2F6B3F] rounded-full -left-[21px] top-1 shadow-[0_0_0_2px_white]"
-                ></div>
-                <p class="text-xs font-bold text-[#2F6B3F]">
-                  Pembayaran berhasil diverifikasi Bank
-                </p>
                 <p class="text-[10px] text-gray-400 mt-0.5">
-                  {{ selectedPayment.tanggal_pembayaran }}, 08:15
+                  {{ selectedPayment.invoice_tanggal }}
                 </p>
               </div>
               <div
-                v-if="
-                  selectedPayment.jenis_pembayaran === 'Pelunasan' &&
-                  selectedPayment.status === 'Berhasil'
-                "
+                v-for="event in selectedPayment.riwayat_pembayaran"
+                :key="event.pembayaran_id"
                 class="relative"
               >
                 <div
-                  class="absolute w-2.5 h-2.5 bg-[#2F6B3F] rounded-full -left-[21px] top-1 shadow-[0_0_0_2px_white]"
+                  :class="
+                    event.status === 'Berhasil'
+                      ? 'bg-[#2F6B3F] shadow-[0_0_0_2px_white]'
+                      : 'bg-gray-300'
+                  "
+                  class="absolute w-2.5 h-2.5 rounded-full -left-[21px] top-1"
                 ></div>
-                <p class="text-xs font-bold text-[#2F6B3F]">Pelunasan selesai</p>
+                <p
+                  :class="event.status === 'Berhasil' ? 'text-[#2F6B3F]' : 'text-gray-700'"
+                  class="text-xs font-bold"
+                >
+                  {{ event.jenis }} {{ historyEventVerb(event.status) }}
+                </p>
                 <p class="text-[10px] text-gray-400 mt-0.5">
-                  {{ selectedPayment.tanggal_pembayaran }}, 10:00
+                  {{ event.tanggal }}
                 </p>
               </div>
             </div>
@@ -598,89 +642,78 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import AppAlertModal from '../../components/AppAlertModal.vue'
+import AppPagination from '../../components/common/AppPagination.vue'
+import { usePaymentHistoryStore } from '../../stores/payment-history.store'
 
-const payments = ref([
-  {
-    id_pembayaran: 'PAY-2026-001',
-    no_invoice: 'INV-2026-052',
-    supplier: 'PT Datascrip',
-    barang: 'Server Dell PowerEdge R750',
-    jenis_pembayaran: 'DP 30%',
-    jumlah_pembayaran: 'Rp 104.400.000',
-    tanggal_pembayaran: '17 Mei 2026',
-    status: 'Berhasil',
-  },
-  {
-    id_pembayaran: 'PAY-2026-002',
-    no_invoice: 'INV-2026-039',
-    supplier: 'PT Mitra Informatika',
-    barang: 'Lisensi Microsoft 365 E3',
-    jenis_pembayaran: 'Pelunasan',
-    jumlah_pembayaran: 'Rp 126.000.000',
-    tanggal_pembayaran: '18 Mei 2026',
-    status: 'Berhasil',
-  },
-  {
-    id_pembayaran: 'PAY-2026-003',
-    no_invoice: 'INV-2026-045',
-    supplier: 'PT Swadharma Sarana',
-    barang: 'Switch Cisco Catalyst 9300',
-    jenis_pembayaran: 'DP 50%',
-    jumlah_pembayaran: 'Rp 36.250.000',
-    tanggal_pembayaran: '14 Mei 2026',
-    status: 'Berhasil',
-  },
-  {
-    id_pembayaran: 'PAY-2026-004',
-    no_invoice: 'INV-2026-049',
-    supplier: 'CV Maju Bersama',
-    barang: 'Proyektor Epson EB-1485Fi',
-    jenis_pembayaran: 'Pelunasan',
-    jumlah_pembayaran: 'Rp 89.600.000',
-    tanggal_pembayaran: '12 Mei 2026',
-    status: 'Diproses',
-  },
-  {
-    id_pembayaran: 'PAY-2026-005',
-    no_invoice: 'INV-2026-035',
-    supplier: 'CV Sumber Jaya',
-    barang: 'Rak Buku Baja',
-    jenis_pembayaran: 'DP 30%',
-    jumlah_pembayaran: 'Rp 13.500.000',
-    tanggal_pembayaran: '8 Mei 2026',
-    status: 'Berhasil',
-  },
-])
-
-const totalPembayaran = computed(() => payments.value.length)
-const totalDP = computed(
-  () => payments.value.filter((p) => p.jenis_pembayaran.includes('DP')).length,
-)
-const totalPelunasan = computed(
-  () => payments.value.filter((p) => p.jenis_pembayaran === 'Pelunasan').length,
-)
+const store = usePaymentHistoryStore()
+const payments = computed(() => store.items)
+const loading = computed(() => store.loading)
+const error = computed(() => store.error)
+const totalPembayaran = computed(() => store.summary?.total_pembayaran ?? 0)
+const totalNominal = computed(() => compactNominal(store.summary?.total_nominal_value ?? 0))
+const totalDP = computed(() => store.summary?.pembayaran_dp ?? 0)
+const totalPelunasan = computed(() => store.summary?.pelunasan ?? 0)
 
 // State Filter
 const searchQuery = ref('')
 const filterJenis = ref('')
 const filterStatus = ref('')
 const filterPeriode = ref('Bulan Ini')
+const paymentPerPage = 10
+const currentPage = ref(1)
 
-const filteredPayments = computed(() => {
-  return payments.value.filter((p) => {
-    const matchQuery =
-      p.no_invoice.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      p.supplier.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      p.id_pembayaran.toLowerCase().includes(searchQuery.value.toLowerCase())
+const filteredPayments = computed(() => payments.value)
+const pagination = computed(() => {
+  const apiPagination = store.meta?.pagination
+  if (apiPagination) return apiPagination
 
-    const matchJenis = filterJenis.value === '' || p.jenis_pembayaran === filterJenis.value
-    const matchStatus = filterStatus.value === '' || p.status === filterStatus.value
+  const total = store.meta?.total ?? payments.value.length
+  const lastPage = Math.max(1, Math.ceil(total / paymentPerPage))
+  const from = total > 0 ? (currentPage.value - 1) * paymentPerPage + 1 : null
+  const to = total > 0 ? Math.min(currentPage.value * paymentPerPage, total) : null
 
-    return matchQuery && matchJenis && matchStatus
+  return {
+    current_page: currentPage.value,
+    per_page: paymentPerPage,
+    total,
+    last_page: lastPage,
+    from,
+    to,
+  }
+})
+
+const backendType = (value) => (value.startsWith('DP') ? 'dp' : value)
+
+const backendPeriod = (value) => {
+  if (value === 'Bulan Ini') return 'bulan_ini'
+  if (value === '3 Bulan Terakhir') return '3_bulan_terakhir'
+  if (value === 'Custom Range') return undefined
+
+  const year = value.match(/^Tahun (\d{4})$/)
+  return year ? `tahun_${year[1]}` : value
+}
+
+const loadData = async () => {
+  await store.fetchAll({
+    q: searchQuery.value.trim(),
+    jenis: filterJenis.value ? backendType(filterJenis.value) : undefined,
+    status: filterStatus.value || undefined,
+    periode: backendPeriod(filterPeriode.value),
+    page: currentPage.value,
+    limit: paymentPerPage,
   })
+}
+
+let filterTimer
+watch([searchQuery, filterJenis, filterStatus, filterPeriode], () => {
+  currentPage.value = 1
+  clearTimeout(filterTimer)
+  filterTimer = setTimeout(() => {
+    void loadData()
+  }, 250)
 })
 
 const resetFilters = () => {
@@ -688,6 +721,12 @@ const resetFilters = () => {
   filterJenis.value = ''
   filterStatus.value = ''
   filterPeriode.value = 'Bulan Ini'
+  currentPage.value = 1
+}
+
+const goToPaymentPage = async (page) => {
+  currentPage.value = page
+  await loadData()
 }
 
 // Modal State
@@ -716,9 +755,38 @@ const closeExportModal = () => {
 // Helpers
 const statusClass = (s) =>
   ({
+    Menunggu: 'bg-gray-50 text-gray-600 border-gray-200',
     Berhasil: 'bg-green-50 text-green-700 border-green-200',
     Diproses: 'bg-amber-50 text-amber-700 border-amber-200',
     Gagal: 'bg-rose-50 text-rose-700 border-rose-200',
     Dibatalkan: 'bg-slate-50 text-slate-600 border-slate-200',
   })[s] || 'bg-gray-50 text-gray-600 border-gray-200'
+
+const historyEventVerb = (status) =>
+  ({
+    Menunggu: 'menunggu diproses',
+    Diproses: 'diproses',
+    Berhasil: 'berhasil',
+    Gagal: 'gagal',
+    Dibatalkan: 'dibatalkan',
+  })[status] || status
+
+const compactNominal = (amount) => {
+  const units = [
+    [1_000_000_000, 'B'],
+    [1_000_000, 'M'],
+    [1_000, 'K'],
+  ]
+
+  for (const [threshold, suffix] of units) {
+    if (amount >= threshold) {
+      const value = amount / threshold
+      return `${Number(value.toFixed(value >= 100 ? 0 : 1))}${suffix}`
+    }
+  }
+
+  return String(amount)
+}
+
+onMounted(loadData)
 </script>

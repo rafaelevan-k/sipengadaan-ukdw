@@ -9,6 +9,7 @@ use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Procurement\PurchaseRequestPdfService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,7 @@ class UnitPemohonDemoSeeder extends Seeder
                     [
                         'role_id' => $role->role_id,
                         'user_name' => $account['name'],
+                        'nik' => $account['nik'],
                         'unit_pemohon' => $account['unit'],
                         'password' => 'password',
                     ]
@@ -49,8 +51,15 @@ class UnitPemohonDemoSeeder extends Seeder
                             'alasan' => $definition['reason'],
                         ],
                         [
+                            'nama_pengaju' => $user->user_name,
                             'unit_pemohon' => $account['unit'],
                             'tgl_pengajuan' => $today->subDays($definition['days_ago'])->toDateString(),
+                            'nomor_tor_kas_bon_permintaan' => 'TOR/DEMO/'.strtoupper($account['unit']).'/'.$definition['days_ago'],
+                            'tanggal_tor_kas_bon_permintaan' => $today->subDays($definition['days_ago'] + 7)->toDateString(),
+                            'kode_budget_coa' => 'COA-DEMO-'.$definition['days_ago'],
+                            'nama_kegiatan' => 'Pengadaan '.$definition['item'],
+                            'tanggal_dibutuhkan' => $today->addDays($definition['priority'] === 'tinggi' ? 7 : 14)->toDateString(),
+                            'tujuan_pengiriman' => 'Unit '.$account['unit'],
                             'estimasi_anggaran' => $definition['budget'],
                             'prioritas' => $definition['priority'],
                             'permohonan_status' => $definition['status'],
@@ -64,12 +73,20 @@ class UnitPemohonDemoSeeder extends Seeder
                         ],
                         [
                             'detail_jumlah' => $definition['quantity'],
+                            'unit_desc' => strtok($definition['item'], ' ') ?: 'Unit',
+                            'vendor_rekomendasi_user' => 'Vendor Demo '.$account['unit'],
                             'satuan' => $definition['unit'],
                             'harga_satuan' => intdiv($definition['budget'], max(1, $definition['quantity'])),
                             'spesifikasi' => $definition['specification'],
                             'catatan' => null,
                         ]
                     );
+
+                    $request->load(['user', 'detailBarangPengadaan']);
+                    $pdfPath = app(PurchaseRequestPdfService::class)->store($request);
+                    $request->forceFill([
+                        'surat_permintaan_pembelian_file' => $pdfPath,
+                    ])->save();
 
                     if ($definition['distribution'] !== null) {
                         $purchase = Pembelian::query()->updateOrCreate(
@@ -102,7 +119,7 @@ class UnitPemohonDemoSeeder extends Seeder
     }
 
     /**
-     * @return array<int, array{name: string, email: string, unit: string, requests: array<int, array<string, mixed>>}>
+     * @return array<int, array{name: string, email: string, nik: string, unit: string, requests: array<int, array<string, mixed>>}>
      */
     private function accounts(): array
     {
@@ -110,6 +127,7 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Budi Santoso',
                 'email' => 'pemohon.fti',
+                'nik' => '9000000101',
                 'unit' => 'FTI',
                 'requests' => [
                     $this->request(
@@ -152,6 +170,7 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Maria Wijaya',
                 'email' => 'pemohon.bisnis',
+                'nik' => '9000000102',
                 'unit' => 'Fakultas Bisnis',
                 'requests' => [
                     $this->request(
@@ -179,6 +198,7 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Siti Rahma',
                 'email' => 'pemohon.baa',
+                'nik' => '9000000103',
                 'unit' => 'BAA',
                 'requests' => [
                     $this->request(
@@ -211,6 +231,7 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Andi Pratama',
                 'email' => 'pemohon.perpustakaan',
+                'nik' => '9000000104',
                 'unit' => 'Perpustakaan',
                 'requests' => [
                     $this->request(
@@ -243,6 +264,7 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Rina Kurnia',
                 'email' => 'pemohon.kemahasiswaan',
+                'nik' => '9000000105',
                 'unit' => 'Bagian Kemahasiswaan',
                 'requests' => [
                     $this->request(

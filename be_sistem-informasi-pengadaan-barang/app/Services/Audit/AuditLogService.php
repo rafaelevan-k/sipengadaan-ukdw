@@ -45,6 +45,7 @@ class AuditLogService
         'process' => 'Memproses data',
         'receive' => 'Mengonfirmasi penerimaan',
         'login' => 'Masuk ke sistem',
+        'logout' => 'Keluar dari sistem',
     ];
 
     /**
@@ -75,17 +76,20 @@ class AuditLogService
     }
 
     /**
-     * Record an append-only business activity. The user identity is optional
-     * until the authentication layer is enabled; actor_name remains a snapshot
-     * so old audit records stay readable when a user changes or is removed.
+     * Record an append-only business activity. Authenticated HTTP requests use
+     * the current session identity; actor fields remain snapshots so old audit
+     * records stay readable when a user changes or is removed.
      *
      * @param  array<string, mixed>  $data
      */
     public function record(array $data): AuditLog
     {
-        $user = ! empty($data['user_id'])
-            ? User::query()->with('role')->find((int) $data['user_id'])
-            : null;
+        $authenticatedUser = auth()->user();
+        $user = $authenticatedUser instanceof User
+            ? $authenticatedUser->loadMissing('role')
+            : (! empty($data['user_id'])
+                ? User::query()->with('role')->find((int) $data['user_id'])
+                : null);
         $eventKey = isset($data['event_key']) ? trim((string) $data['event_key']) : null;
         $createdAt = $data['created_at'] ?? now();
         $status = strtolower(trim((string) ($data['status'] ?? AuditLog::STATUS_BERHASIL)));
@@ -96,8 +100,14 @@ class AuditLogService
 
         $attributes = [
             'user_id' => $user?->user_id,
-            'actor_name' => trim((string) ($data['actor_name'] ?? $data['actor'] ?? $user?->user_name ?? 'Sistem')),
-            'actor_role' => $data['actor_role'] ?? $user?->role?->role_name,
+            'actor_name' => trim((string) ($authenticatedUser?->user_name
+                ?? $data['actor_name']
+                ?? $data['actor']
+                ?? $user?->user_name
+                ?? 'Sistem')),
+            'actor_role' => $authenticatedUser?->role?->role_name
+                ?? $data['actor_role']
+                ?? $user?->role?->role_name,
             'module' => $this->normaliseModule((string) ($data['module'] ?? 'sistem')),
             'action' => $this->normaliseAction((string) ($data['action'] ?? 'update')),
             'action_label' => trim((string) ($data['action_label']
@@ -251,7 +261,8 @@ class AuditLogService
     private function relativeTime(CarbonInterface $date): string
     {
         $now = CarbonImmutable::now();
-        $minutes = $date->diffInMinutes($now);
+        // Carbon 3 returns a float here; activity labels should use whole minutes.
+        $minutes = (int) $date->diffInMinutes($now);
 
         if ($date->isFuture()) {
             return $date->locale('id')->translatedFormat('j M Y, H.i');

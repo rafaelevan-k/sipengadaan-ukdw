@@ -79,7 +79,7 @@
     </div>
 
     <!-- User Role Card -->
-    <SidebarUserFooter initials="KRT" roleName="Unit KRT" accessDesc="Unit Kerumahtanggaan" />
+    <SidebarUserFooter />
   </aside>
 </template>
 

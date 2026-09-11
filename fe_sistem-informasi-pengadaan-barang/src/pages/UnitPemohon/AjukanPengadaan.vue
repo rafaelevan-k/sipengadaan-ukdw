@@ -52,6 +52,30 @@
                   <option value="Mendesak">Mendesak</option>
                 </select>
               </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700">No. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span></label>
+                <input type="text" v-model="form.nomorTorKasBonPermintaan" placeholder="Contoh: TOR/FTI/2026/001" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+              </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700">Tgl. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span></label>
+                <input type="date" v-model="form.tanggalTorKasBonPermintaan" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+              </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700">Kode Budget/COA <span class="text-rose-500">*</span></label>
+                <input type="text" v-model="form.kodeBudgetCoa" placeholder="Contoh: 5211101" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+              </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700">Nama Kegiatan <span class="text-rose-500">*</span></label>
+                <input type="text" v-model="form.namaKegiatan" placeholder="Contoh: Pengadaan perangkat laboratorium" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+              </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-bold text-gray-700">Tgl. Dibutuhkan <span class="text-rose-500">*</span></label>
+                <input type="date" v-model="form.tanggalDibutuhkan" :min="form.tanggal" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+              </div>
+              <div class="space-y-2 md:col-span-2">
+                <label class="block text-sm font-bold text-gray-700">Tujuan Pengiriman <span class="text-rose-500">*</span></label>
+                <input type="text" v-model="form.tujuanPengiriman" placeholder="Contoh: Gedung Agape Lantai 3, Ruang FTI" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+              </div>
             </div>
           </div>
 
@@ -145,6 +169,14 @@
                   <textarea v-model="item.spesifikasi" rows="2" placeholder="Merk, Tipe, Ukuran, Warna, dll..." class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all resize-none" required></textarea>
                 </div>
                 <div class="space-y-2 md:col-span-6">
+                  <label class="block text-sm font-bold text-gray-700">Unit Desc. / Merek <span class="text-rose-500">*</span></label>
+                  <input type="text" v-model="item.unitDesc" placeholder="Contoh: Acer, Panasonic, Epson" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                </div>
+                <div class="space-y-2 md:col-span-6">
+                  <label class="block text-sm font-bold text-gray-700">Vendor Rekomendasi User</label>
+                  <input type="text" v-model="item.vendorRekomendasiUser" placeholder="Opsional" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
+                </div>
+                <div class="space-y-2 md:col-span-6">
                   <label class="block text-sm font-bold text-gray-700">Estimasi Harga Satuan (Rp)</label>
                   <input type="number" min="0" v-model="item.harga" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
                 </div>
@@ -215,6 +247,18 @@
                 </div>
               </div>
 
+              <div class="mt-4 pt-4 border-t border-gray-200">
+                <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-3">Data Surat Permintaan Pembelian</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-y-3 gap-x-6 text-sm">
+                  <div><span class="text-gray-500">No. TOR/Kas Bon/Permintaan:</span> <span class="font-medium text-gray-800">{{ form.nomorTorKasBonPermintaan || '-' }}</span></div>
+                  <div><span class="text-gray-500">Tgl. TOR/Kas Bon/Permintaan:</span> <span class="font-medium text-gray-800">{{ form.tanggalTorKasBonPermintaan || '-' }}</span></div>
+                  <div><span class="text-gray-500">Kode Budget/COA:</span> <span class="font-medium text-gray-800">{{ form.kodeBudgetCoa || '-' }}</span></div>
+                  <div><span class="text-gray-500">Nama Kegiatan:</span> <span class="font-medium text-gray-800">{{ form.namaKegiatan || '-' }}</span></div>
+                  <div><span class="text-gray-500">Tgl. Dibutuhkan:</span> <span class="font-medium text-gray-800">{{ form.tanggalDibutuhkan || '-' }}</span></div>
+                  <div class="md:col-span-2"><span class="text-gray-500">Tujuan Pengiriman:</span> <span class="font-medium text-gray-800">{{ form.tujuanPengiriman || '-' }}</span></div>
+                </div>
+              </div>
+
               <!-- Bukti Kerusakan Summary -->
               <div v-if="form.alasan === 'Penggantian barang rusak'" class="mt-4 pt-4 border-t border-gray-200">
                 <p class="text-[10px] text-rose-600 font-bold mb-2 uppercase tracking-widest">Detail Barang Rusak</p>
@@ -240,6 +284,7 @@
                     <div>
                       <p class="font-semibold text-gray-800 text-sm">{{ item.nama || '-' }}</p>
                       <p class="text-xs text-gray-500 mt-0.5">{{ item.spesifikasi || '-' }}</p>
+                      <p class="text-xs text-gray-500 mt-0.5">Unit Desc: {{ item.unitDesc || '-' }} · Vendor: {{ item.vendorRekomendasiUser || '-' }}</p>
                     </div>
                     <div class="text-right">
                       <p class="font-bold text-gray-800 text-sm">{{ item.jumlah || 0 }} {{ item.satuan }}</p>
@@ -318,6 +363,12 @@ const form = reactive({
   namaPengaju: '',
   tanggal: new Date().toISOString().split('T')[0],
   prioritas: '',
+  nomorTorKasBonPermintaan: '',
+  tanggalTorKasBonPermintaan: '',
+  kodeBudgetCoa: '',
+  namaKegiatan: '',
+  tanggalDibutuhkan: '',
+  tujuanPengiriman: '',
   alasan: '',
   barangRusak: {
     nama: '',
@@ -327,7 +378,7 @@ const form = reactive({
     foto: null
   },
   items: [
-    { nama: '', jumlah: 1, satuan: 'Unit', spesifikasi: '', harga: 0, catatan: '' }
+    { nama: '', jumlah: 1, satuan: 'Unit', unitDesc: '', vendorRekomendasiUser: '', spesifikasi: '', harga: 0, catatan: '' }
   ],
   catatanUmum: ''
 });
@@ -400,7 +451,7 @@ const handleAttachmentUpload = async (event) => {
 };
 
 const addItem = () => {
-  form.items.push({ nama: '', jumlah: 1, satuan: 'Unit', spesifikasi: '', harga: 0, catatan: '' });
+  form.items.push({ nama: '', jumlah: 1, satuan: 'Unit', unitDesc: '', vendorRekomendasiUser: '', spesifikasi: '', harga: 0, catatan: '' });
 };
 
 const removeItem = (index) => {
@@ -416,8 +467,12 @@ const calculateTotal = () => {
 const validateStep = async () => {
   // Basic validation before moving next
   if (currentStep.value === 1) {
-    if (!form.namaPengaju || !form.tanggal || !form.prioritas) {
+    if (!form.namaPengaju || !form.tanggal || !form.prioritas || !form.nomorTorKasBonPermintaan || !form.tanggalTorKasBonPermintaan || !form.kodeBudgetCoa || !form.namaKegiatan || !form.tanggalDibutuhkan || !form.tujuanPengiriman) {
       await showWarning('Data Tidak Lengkap', 'Harap lengkapi semua bidang yang wajib diisi pada langkah ini.');
+      return false;
+    }
+    if (form.tanggalDibutuhkan < form.tanggal) {
+      await showWarning('Tanggal Tidak Sesuai', 'Tanggal dibutuhkan tidak boleh sebelum tanggal pengajuan.');
       return false;
     }
   } else if (currentStep.value === 2) {
@@ -433,7 +488,7 @@ const validateStep = async () => {
     }
   } else if (currentStep.value === 3) {
     for (let i = 0; i < form.items.length; i++) {
-      if (!form.items[i].nama || !form.items[i].jumlah || !form.items[i].satuan || !form.items[i].spesifikasi) {
+      if (!form.items[i].nama || !form.items[i].jumlah || !form.items[i].satuan || !form.items[i].unitDesc || !form.items[i].spesifikasi) {
         await showWarning('Data Tidak Lengkap', `Harap lengkapi informasi Barang #${i+1}`);
         return false;
       }
@@ -455,6 +510,12 @@ const submitForm = async () => {
       user_id: profile.value?.user_id ?? undefined,
       nama_pengaju: form.namaPengaju,
       tgl_pengajuan: form.tanggal,
+      nomor_tor_kas_bon_permintaan: form.nomorTorKasBonPermintaan,
+      tanggal_tor_kas_bon_permintaan: form.tanggalTorKasBonPermintaan,
+      kode_budget_coa: form.kodeBudgetCoa,
+      nama_kegiatan: form.namaKegiatan,
+      tanggal_dibutuhkan: form.tanggalDibutuhkan,
+      tujuan_pengiriman: form.tujuanPengiriman,
       alasan: form.alasan,
       prioritas: form.prioritas,
       catatan: form.catatanUmum,
@@ -463,6 +524,8 @@ const submitForm = async () => {
         nama_barang: item.nama,
         jumlah: Number(item.jumlah),
         satuan: item.satuan,
+        unit_desc: item.unitDesc,
+        vendor_rekomendasi_user: item.vendorRekomendasiUser,
         spesifikasi: item.spesifikasi,
         harga_satuan: Number(item.harga || 0),
         catatan: item.catatan,

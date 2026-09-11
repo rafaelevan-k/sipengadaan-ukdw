@@ -4,6 +4,7 @@ namespace App\Services\Procurement;
 
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Identity\UnitPemohonIdentityService;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,7 +60,10 @@ class UnitPemohonStatusService
      */
     public function daftar(array $filters = []): array
     {
-        $user = $this->identity->requireUnitPemohon($filters);
+        $resolvedUser = $this->identity->resolve($filters);
+        $user = $resolvedUser?->role?->code() === Role::WAKIL_REKTOR_2
+            ? $this->identity->requireRequester($filters)
+            : $this->identity->requireUnitPemohon($filters);
         $statusFilter = $this->normaliseStatusFilter($filters['status'] ?? 'aktif');
         $query = $this->baseQuery($user);
 
@@ -78,7 +82,7 @@ class UnitPemohonStatusService
                 'profile' => [
                     'user_id' => $user->user_id,
                     'name' => $user->user_name,
-                    'unit' => $this->unitLabel($user->unit_pemohon),
+                    'unit' => $this->unitLabel($user->unit_pemohon ?: 'Wakil Rektor 2'),
                     'unit_code' => $user->unit_pemohon,
                 ],
                 'summary' => [
@@ -213,7 +217,14 @@ class UnitPemohonStatusService
             'user_id' => $request->user_id,
             'unit' => $this->unitLabel($unitCode),
             'unit_code' => $unitCode,
-            'pengaju' => $request->user?->user_name,
+            'pengaju' => $request->nama_pengaju ?: $request->user?->user_name,
+            'nama_pengaju' => $request->nama_pengaju,
+            'nomor_tor_kas_bon_permintaan' => $request->nomor_tor_kas_bon_permintaan,
+            'tanggal_tor_kas_bon_permintaan' => $request->tanggal_tor_kas_bon_permintaan?->toDateString(),
+            'kode_budget_coa' => $request->kode_budget_coa,
+            'nama_kegiatan' => $request->nama_kegiatan,
+            'tanggal_dibutuhkan' => $request->tanggal_dibutuhkan?->toDateString(),
+            'tujuan_pengiriman' => $request->tujuan_pengiriman,
             'tanggal' => $request->tgl_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '—',
             'tanggal_iso' => $request->tgl_pengajuan?->toDateString(),
             'barang' => $mainItem?->nama_barang ?? 'Detail barang belum tersedia',
@@ -248,18 +259,28 @@ class UnitPemohonStatusService
             'lampiran_url' => $request->lampiran_file
                 ? '/api/v1/permohonan-pengadaan/'.$request->permohonan_id.'/lampiran'
                 : null,
+            'surat_permintaan_pembelian_file' => $request->surat_permintaan_pembelian_file,
+            'nomor_surat_permintaan_pembelian' => $request->nomorSuratPermintaanPembelian(),
+            'surat_permintaan_pembelian_url' => $request->surat_permintaan_pembelian_file
+                ? '/api/v1/permohonan-pengadaan/'.$request->permohonan_id.'/surat-permintaan-pembelian'
+                : null,
             'detail_barang' => $details->map(fn ($detail): array => [
                 'detail_id' => $detail->detail_id,
                 'nama_barang' => $detail->nama_barang,
                 'jumlah' => (int) $detail->detail_jumlah,
                 'satuan' => $detail->satuan ?: 'Unit',
+                'unit_desc' => $detail->unit_desc,
+                'vendor_rekomendasi_user' => $detail->vendor_rekomendasi_user,
                 'harga_satuan' => (int) $detail->harga_satuan,
+                'subtotal' => (int) $detail->detail_jumlah * (int) $detail->harga_satuan,
                 'spesifikasi' => $detail->spesifikasi,
                 'catatan' => $detail->catatan,
             ])->values()->all(),
             'approval' => $request->approvalPengadaan->map(fn ($item): array => [
                 'approval_id' => $item->approval_id,
                 'level' => $item->approval_level,
+                'level_code' => $item->levelCode(),
+                'level_label' => $item->levelLabel(),
                 'status' => $item->approval_status,
                 'pemberi_keputusan' => $item->user?->user_name,
                 'catatan' => $item->catatan,
@@ -416,6 +437,9 @@ class UnitPemohonStatusService
     {
         return match (strtolower(trim((string) $unitCode))) {
             'fti', 'fakultas teknologi informasi' => 'Fakultas Teknologi Informasi',
+            'fb', 'fakultas bisnis' => 'Fakultas Bisnis',
+            'ft', 'fakultas teologi' => 'Fakultas Teologi',
+            'biro2', 'biro 2', 'biro 2 (keuangan)' => 'Biro 2 (Keuangan)',
             default => $unitCode ?: 'Unit Pemohon',
         };
     }

@@ -16,6 +16,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\VerifikasiKerusakan;
 use App\Services\Audit\AuditLogService;
+use App\Services\Procurement\PurchaseRequestPdfService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -47,30 +48,33 @@ class KepalaBiro2DemoSeeder extends Seeder
         $roles = [
             'pemohon' => Role::query()->firstOrCreate(['role_name' => 'Unit Pemohon']),
             'kepala' => Role::query()->firstOrCreate(['role_name' => 'Kepala Biro 2']),
+            'logistik' => Role::query()->firstOrCreate(['role_name' => 'Unit Logistik & Inventaris']),
             'krt' => Role::query()->firstOrCreate(['role_name' => 'Unit KRT']),
             'wr2' => Role::query()->firstOrCreate(['role_name' => 'Wakil Rektor 2']),
         ];
 
         $definitions = [
-            'kepala' => ['Kepala Biro 2 Demo', 'kepala.biro2', 'kepala', null],
-            'wr2' => ['Wakil Rektor 2 Demo', 'wr2', 'wr2', null],
-            'fti' => ['Budi Santoso', 'pemohon.fti', 'pemohon', 'FTI'],
-            'bisnis' => ['Maria Wijaya', 'pemohon.bisnis', 'pemohon', 'Fakultas Bisnis'],
-            'baa' => ['Siti Rahma', 'pemohon.baa', 'pemohon', 'BAA'],
-            'perpustakaan' => ['Andi Pratama', 'pemohon.perpustakaan', 'pemohon', 'Perpustakaan'],
-            'krt' => ['Dewi Lestari', 'pemohon.krt', 'krt', 'Kerumahtanggaan'],
-            'kemahasiswaan' => ['Rina Kurnia', 'pemohon.kemahasiswaan', 'pemohon', 'Bagian Kemahasiswaan'],
+            'kepala' => ['Kepala Biro 2 Demo', 'kepala.biro2', 'kepala', null, '9000000001'],
+            'logistik' => ['Unit Logistik & Inventaris Demo', 'logistik', 'logistik', null, '9000000003'],
+            'wr2' => ['Wakil Rektor 2 Demo', 'wr2', 'wr2', null, '9000000002'],
+            'fti' => ['Budi Santoso', 'pemohon.fti', 'pemohon', 'FTI', '9000000101'],
+            'bisnis' => ['Maria Wijaya', 'pemohon.bisnis', 'pemohon', 'Fakultas Bisnis', '9000000102'],
+            'baa' => ['Siti Rahma', 'pemohon.baa', 'pemohon', 'BAA', '9000000103'],
+            'perpustakaan' => ['Andi Pratama', 'pemohon.perpustakaan', 'pemohon', 'Perpustakaan', '9000000104'],
+            'krt' => ['Dewi Lestari', 'pemohon.krt', 'krt', 'Kerumahtanggaan', '9000000201'],
+            'kemahasiswaan' => ['Rina Kurnia', 'pemohon.kemahasiswaan', 'pemohon', 'Bagian Kemahasiswaan', '9000000105'],
         ];
 
         return collect($definitions)
             ->mapWithKeys(function (array $definition, string $key) use ($roles): array {
-                [$name, $emailPrefix, $roleKey, $unit] = $definition;
+                [$name, $emailPrefix, $roleKey, $unit, $nik] = $definition;
 
                 $user = User::query()->updateOrCreate(
                     ['email' => $emailPrefix.'@'.self::DEMO_DOMAIN],
                     [
                         'role_id' => $roles[$roleKey]->role_id,
                         'user_name' => $name,
+                        'nik' => $nik,
                         'unit_pemohon' => $unit,
                         'password' => 'password',
                     ]
@@ -387,8 +391,15 @@ class KepalaBiro2DemoSeeder extends Seeder
                     ['alasan' => $definition['reason']],
                     [
                         'user_id' => $users[$definition['user']]->user_id,
+                        'nama_pengaju' => $users[$definition['user']]->user_name,
                         'unit_pemohon' => $definition['unit'],
                         'tgl_pengajuan' => $today->subDays($definition['days_ago'])->toDateString(),
+                        'nomor_tor_kas_bon_permintaan' => 'TOR/DEMO/'.strtoupper($definition['unit']).'/'.$definition['days_ago'],
+                        'tanggal_tor_kas_bon_permintaan' => $today->subDays($definition['days_ago'] + 7)->toDateString(),
+                        'kode_budget_coa' => 'COA-DEMO-'.$definition['days_ago'],
+                        'nama_kegiatan' => 'Pengadaan '.$definition['item'],
+                        'tanggal_dibutuhkan' => $today->addDays($definition['priority'] === 'tinggi' ? 7 : 14)->toDateString(),
+                        'tujuan_pengiriman' => 'Unit '.$definition['unit'],
                         'estimasi_anggaran' => $definition['budget'],
                         'prioritas' => $definition['priority'],
                         'permohonan_status' => $definition['status'],
@@ -402,9 +413,19 @@ class KepalaBiro2DemoSeeder extends Seeder
                     ],
                     [
                         'detail_jumlah' => $definition['quantity'],
+                        'unit_desc' => strtok($definition['item'], ' ') ?: 'Unit',
+                        'vendor_rekomendasi_user' => 'Vendor Demo '.$definition['unit'],
+                        'satuan' => 'Unit',
+                        'harga_satuan' => intdiv($definition['budget'], max(1, $definition['quantity'])),
                         'spesifikasi' => $definition['specification'],
                     ]
                 );
+
+                $request->load(['user', 'detailBarangPengadaan']);
+                $pdfPath = app(PurchaseRequestPdfService::class)->store($request);
+                $request->forceFill([
+                    'surat_permintaan_pembelian_file' => $pdfPath,
+                ])->save();
 
                 return [$key => $request];
             })
@@ -425,6 +446,7 @@ class KepalaBiro2DemoSeeder extends Seeder
             ->delete();
 
         $definitions = [
+            ['lisensi_baa', ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2, 'disetujui', false, 'Dokumen kebutuhan telah diverifikasi dan diteruskan ke Kepala Biro 2.', 'logistik', 2],
             ['rfid_perpustakaan', 1, 'disetujui', true, 'Nilai strategis memerlukan approval WR2.', 'kepala', 2],
             ['printer_kemahasiswaan', 1, 'disetujui', false, 'Disetujui untuk dilanjutkan ke pembelian.', 'kepala', 3],
             ['rak_perpustakaan', 1, 'disetujui', false, 'Kebutuhan dan spesifikasi telah sesuai.', 'kepala', 7],
@@ -516,6 +538,7 @@ class KepalaBiro2DemoSeeder extends Seeder
             [
                 'pembelian_id' => $activePurchase->pembelian_id,
                 'tgl' => $today->subDay()->toDateString(),
+                'tgl_jatuh_tempo' => $today->toDateString(),
                 'total' => 12500000,
                 'invoice_file' => $activeInvoiceFile,
             ]
@@ -574,6 +597,7 @@ class KepalaBiro2DemoSeeder extends Seeder
             [
                 'pembelian_id' => $completedPurchase->pembelian_id,
                 'tgl' => $today->subDays(4)->toDateString(),
+                'tgl_jatuh_tempo' => $today->subDays(2)->toDateString(),
                 'total' => 22500000,
                 'invoice_file' => $completedInvoiceFile,
             ]
@@ -620,6 +644,7 @@ class KepalaBiro2DemoSeeder extends Seeder
             [
                 'pembelian_id' => $laptopPurchase->pembelian_id,
                 'tgl' => $today->subDays(3)->toDateString(),
+                'tgl_jatuh_tempo' => $today->addDays(2)->toDateString(),
                 'total' => 42500000,
                 'invoice_file' => $laptopInvoiceFile,
             ]
@@ -643,6 +668,7 @@ class KepalaBiro2DemoSeeder extends Seeder
             [
                 'pembelian_id' => $completedChairPurchase->pembelian_id,
                 'tgl' => $today->subDays(8)->toDateString(),
+                'tgl_jatuh_tempo' => $today->subDays(5)->toDateString(),
                 'total' => 30000000,
                 'invoice_file' => $completedChairInvoiceFile,
             ]

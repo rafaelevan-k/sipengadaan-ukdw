@@ -11,6 +11,8 @@ use App\Services\Procurement\InvoicePaymentMonitoringService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PembayaranController extends Controller
 {
@@ -22,6 +24,23 @@ class PembayaranController extends Controller
 
         return PembayaranResource::collection($payload['items'])->additional([
             'meta' => $payload['meta'],
+        ]);
+    }
+
+    public function file(Pembayaran $pembayaran): BinaryFileResponse|JsonResponse
+    {
+        if ($pembayaran->pembayaran_file === null) {
+            return response()->json(['message' => 'Bukti pembayaran belum tersedia.'], 404);
+        }
+
+        $filePath = Storage::disk('public')->path($pembayaran->pembayaran_file);
+
+        if (! is_file($filePath)) {
+            return response()->json(['message' => 'Bukti pembayaran tidak ditemukan.'], 404);
+        }
+
+        return response()->file($filePath, [
+            'Content-Type' => 'application/pdf',
         ]);
     }
 

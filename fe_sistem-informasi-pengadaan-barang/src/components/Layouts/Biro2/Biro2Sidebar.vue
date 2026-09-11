@@ -290,11 +290,7 @@
     </div>
 
     <!-- User Role Card -->
-    <SidebarUserFooter
-      :initials="identity.initials"
-      :roleName="identity.roleName"
-      :accessDesc="identity.accessDesc"
-    />
+    <SidebarUserFooter />
   </aside>
 </template>
 
@@ -315,25 +311,16 @@ const currentRole = computed(() => {
 // Identitas visual sidebar
 const identity = computed(() => {
   if (currentRole.value === 'logistik') {
-    return {
-      headerTitle: 'BIRO 2 - LOGISTIK & INV.',
-      initials: 'LI',
-      roleName: 'Unit Logistik & Inventaris',
-      accessDesc: 'Pengadaan, Supplier & Distribusi',
-    }
+      return {
+        headerTitle: 'BIRO 2 - LOGISTIK & INV.',
+      }
   } else if (currentRole.value === 'kasir') {
-    return {
-      headerTitle: 'BIRO 2 - UNIT KASIR',
-      initials: 'KS',
-      roleName: 'Unit Kasir',
-      accessDesc: 'Invoice & Pembayaran',
-    }
+      return {
+        headerTitle: 'BIRO 2 - UNIT KASIR',
+      }
   }
   return {
     headerTitle: 'BIRO 2 - KEPALA BIRO',
-    initials: 'KB',
-    roleName: 'Kepala Biro 2',
-    accessDesc: 'Supervisi & Backup Operasional',
   }
 })
 

@@ -17,6 +17,7 @@ class KepalaBiro2RoleSeeder extends Seeder
             [
                 'role_id' => $role->role_id,
                 'user_name' => 'Kepala Biro 2 Demo',
+                'nik' => '9000000001',
                 'unit_pemohon' => null,
                 'password' => 'password',
             ]

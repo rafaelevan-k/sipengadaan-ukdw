@@ -14,6 +14,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(UnitKerjaSeeder::class);
+
         $role = Role::query()->firstOrCreate(['role_name' => 'Admin']);
 
         User::query()->updateOrCreate(
@@ -21,12 +23,16 @@ class DatabaseSeeder extends Seeder
             [
                 'role_id' => $role->role_id,
                 'user_name' => 'Test User',
+                'nik' => '9000000000',
                 'password' => 'password',
             ]
         );
 
         if (! app()->environment('production')) {
-            $this->call(UnitPemohonDemoSeeder::class);
+            $this->call([
+                AuthenticationDemoSeeder::class,
+                UnitPemohonDemoSeeder::class,
+            ]);
         }
     }
 }

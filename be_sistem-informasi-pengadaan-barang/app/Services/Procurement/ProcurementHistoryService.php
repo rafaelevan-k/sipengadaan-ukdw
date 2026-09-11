@@ -2,6 +2,7 @@
 
 namespace App\Services\Procurement;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Supplier;
@@ -333,17 +334,24 @@ class ProcurementHistoryService
         float $invoiceValue,
         ?CarbonImmutable $completionDate
     ): array {
+        $approvalVerification = $request->approvalPengadaan->first(
+            fn (mixed $approval): bool => (int) $approval->approval_level === ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2
+        );
         $approvalHead = $request->approvalPengadaan->first(
-            fn (mixed $approval): bool => (int) $approval->approval_level === 1
+            fn (mixed $approval): bool => (int) $approval->approval_level === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
         );
         $approvalWr2 = $request->approvalPengadaan->first(
-            fn (mixed $approval): bool => (int) $approval->approval_level === 2
+            fn (mixed $approval): bool => (int) $approval->approval_level === ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2
         );
+        $verificationStatus = $this->normaliseApprovalStatus($approvalVerification?->approval_status);
         $headStatus = $this->normaliseApprovalStatus($approvalHead?->approval_status);
         $wr2Status = $this->normaliseApprovalStatus($approvalWr2?->approval_status);
         $headDone = $approvalHead !== null
             ? in_array($headStatus, ['disetujui', 'ditolak', 'revisi'], true)
             : in_array($statusCode, ['disetujui', 'diproses_pembelian', 'selesai', 'arsip', 'ditolak'], true);
+        $verificationDone = $approvalVerification !== null
+            ? in_array($verificationStatus, ['disetujui', 'ditolak', 'revisi'], true)
+            : $headDone;
         $needsWr2 = $approvalWr2 !== null
             || (bool) ($approvalHead?->perlu_approval_wr2)
             || $statusCode === 'menunggu_approval_wr2';
@@ -381,12 +389,14 @@ class ProcurementHistoryService
             $this->timelineStep(
                 'verifikasi_biro_2',
                 'Verifikasi Dokumen',
-                $headDone
-                    ? ($approvalHead?->catatan ?: 'Pemeriksaan dan keputusan Biro 2 telah dicatat.')
+                $verificationDone
+                    ? ($approvalVerification?->catatan
+                        ?: $approvalHead?->catatan
+                        ?: 'Pemeriksaan dan keputusan Biro 2 telah dicatat.')
                     : 'Menunggu pemeriksaan dan keputusan Biro 2.',
-                $approvalHead?->diputuskan_pada,
-                'Biro 2',
-                $headDone
+                $approvalVerification?->diputuskan_pada ?? $approvalHead?->diputuskan_pada,
+                $approvalVerification?->user?->user_name ?? $approvalHead?->user?->user_name ?? 'Biro 2',
+                $verificationDone
             ),
             $this->timelineStep(
                 'approval_wr2',

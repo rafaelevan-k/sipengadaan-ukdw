@@ -18,6 +18,7 @@ class Invoice extends Model
         'pembelian_id',
         'invoice_nomor',
         'tgl',
+        'tgl_jatuh_tempo',
         'total',
         'invoice_file',
     ];
@@ -26,6 +27,7 @@ class Invoice extends Model
     {
         return [
             'tgl' => 'date',
+            'tgl_jatuh_tempo' => 'date',
             'total' => 'decimal:2',
         ];
     }

@@ -19,6 +19,7 @@ class Pembayaran extends Model
         'pembayaran_jumlah',
         'pembayaran_tgl',
         'pembayaran_status',
+        'pembayaran_file',
     ];
 
     protected function casts(): array

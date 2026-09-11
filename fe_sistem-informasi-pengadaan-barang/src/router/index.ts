@@ -5,6 +5,7 @@ import LoginPage from '../pages/Auth/LoginPage.vue';
 import RegisterPage from '../pages/Auth/RegisterPage.vue';
 import unitPemohonRoutes from './unitPemohon.router';
 import krtRoutes from './krt.router';
+import { useAuthStore } from '@/stores/auth.store'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -30,7 +31,36 @@ const router = createRouter({
   ]
 });
 
-// Route guard berbasis role baru akan diaktifkan setelah autentikasi tersedia.
-// Metadata allowedRoles pada setiap route tetap disimpan sebagai persiapan integrasi auth.
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+
+  if (!auth.initialized) {
+    await auth.fetchMe()
+  }
+
+  const isPublicRoute = to.name === 'Login' || to.name === 'Register'
+
+  if (isPublicRoute) {
+    return auth.isAuthenticated ? auth.homePath : true
+  }
+
+  if (!auth.isAuthenticated) {
+    return {
+      name: 'Login',
+      query: { redirect: to.fullPath },
+    }
+  }
+
+  const allowedRoles = to.matched.flatMap((record) => {
+    const roles = record.meta.allowedRoles
+    return Array.isArray(roles) ? roles.map(String) : []
+  })
+
+  if (allowedRoles.length > 0 && !auth.canAccess(allowedRoles)) {
+    return { name: 'Biro2AccessDenied' }
+  }
+
+  return true
+})
 
 export default router;

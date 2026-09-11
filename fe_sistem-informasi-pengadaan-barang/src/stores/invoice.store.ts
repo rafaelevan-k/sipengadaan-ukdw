@@ -5,9 +5,7 @@ import {
   deleteJson,
   getJson,
   postFormData,
-  postJson,
   putFormData,
-  putJson,
 } from '@/services/api'
 
 export interface PaymentMonitoringItem {
@@ -27,6 +25,8 @@ export interface PaymentMonitoringItem {
   tanggal_iso: string | null
   status: string
   statusCode: string
+  pembayaran_file: string | null
+  pembayaran_file_url: string | null
   pembelian_id: number
   pembelian_code: string | null
   permohonan_id: number
@@ -52,6 +52,8 @@ export interface InvoiceMonitoringItem {
   total_value: number
   tanggal: string
   tanggal_iso: string | null
+  jatuh_tempo: string
+  jatuh_tempo_iso: string | null
   jenis: string
   jenisCode: string | null
   status: string
@@ -86,28 +88,48 @@ export interface InvoicePeriod {
   label: string
 }
 
+export interface InvoiceFilters {
+  periode?: string
+  period?: string
+  page?: number
+  limit?: number
+}
+
 export interface InvoicePayload {
   pembelian_id: number
   invoice_nomor: string
   tgl: string
+  tgl_jatuh_tempo: string
   total: number
   invoice_file: File | null
 }
 
 export interface PaymentPayload {
   invoice_id: number
-  pembayaran_jenis: 'dp' | 'termin' | 'pelunasan'
+  pembayaran_jenis: 'dp' | 'pelunasan'
   pembayaran_jumlah: number
   pembayaran_tgl: string
   pembayaran_status: 'menunggu' | 'diproses' | 'berhasil' | 'gagal'
+  pembayaran_file: File | null
 }
 
-interface InvoiceMonitoringMeta {
+export interface InvoicePagination {
+  current_page: number
+  per_page: number
+  total: number
+  last_page: number
+  from: number | null
+  to: number | null
+}
+
+export interface InvoiceMonitoringMeta {
   summary: InvoiceSummary
   total: number
   limit: number
+  pagination?: InvoicePagination
   statuses: Record<string, string>
   period: InvoicePeriod
+  query: Record<string, string | number | null>
   generated_at: string
 }
 
@@ -124,11 +146,25 @@ interface DeleteResponse {
   message: string
 }
 
+const toQueryString = (filters: InvoiceFilters): string => {
+  const params = new URLSearchParams()
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
+    }
+  })
+
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
 const invoiceFormData = (payload: InvoicePayload): FormData => {
   const formData = new FormData()
   formData.append('pembelian_id', String(payload.pembelian_id))
   formData.append('invoice_nomor', payload.invoice_nomor)
   formData.append('tgl', payload.tgl)
+  formData.append('tgl_jatuh_tempo', payload.tgl_jatuh_tempo)
   formData.append('total', String(payload.total))
 
   if (payload.invoice_file instanceof File) {
@@ -138,8 +174,24 @@ const invoiceFormData = (payload: InvoicePayload): FormData => {
   return formData
 }
 
+const paymentFormData = (payload: PaymentPayload): FormData => {
+  const formData = new FormData()
+  formData.append('invoice_id', String(payload.invoice_id))
+  formData.append('pembayaran_jenis', payload.pembayaran_jenis)
+  formData.append('pembayaran_jumlah', String(payload.pembayaran_jumlah))
+  formData.append('pembayaran_tgl', payload.pembayaran_tgl)
+  formData.append('pembayaran_status', payload.pembayaran_status)
+
+  if (payload.pembayaran_file instanceof File) {
+    formData.append('pembayaran_file', payload.pembayaran_file)
+  }
+
+  return formData
+}
+
 export const useInvoiceStore = defineStore('invoice', () => {
   const items = ref<InvoiceMonitoringItem[]>([])
+  const meta = ref<InvoiceMonitoringMeta | null>(null)
   const summary = ref<InvoiceSummary | null>(null)
   const period = ref<InvoicePeriod | null>(null)
   const loading = ref(false)
@@ -147,14 +199,20 @@ export const useInvoiceStore = defineStore('invoice', () => {
   const deleting = ref(false)
   const error = ref<string | null>(null)
   const validationErrors = ref<Record<string, string[]>>({})
+  const activeFilters = ref<InvoiceFilters>({})
 
-  const fetchAll = async (): Promise<boolean> => {
+  const fetchAll = async (nextFilters?: InvoiceFilters): Promise<boolean> => {
     loading.value = true
     error.value = null
+    const requestFilters = nextFilters ? { ...nextFilters } : { ...activeFilters.value }
+    activeFilters.value = requestFilters
 
     try {
-      const response = await getJson<InvoiceCollectionResponse>('/api/v1/invoice')
+      const response = await getJson<InvoiceCollectionResponse>(
+        `/api/v1/invoice${toQueryString(requestFilters)}`,
+      )
       items.value = response.data
+      meta.value = response.meta
       summary.value = response.meta.summary
       period.value = response.meta.period
       return true
@@ -232,11 +290,14 @@ export const useInvoiceStore = defineStore('invoice', () => {
 
     try {
       const response = paymentId
-        ? await putJson<ItemResponse<PaymentMonitoringItem>>(
+        ? await putFormData<ItemResponse<PaymentMonitoringItem>>(
             `/api/v1/pembayaran/${paymentId}`,
-            payload,
+            paymentFormData(payload),
           )
-        : await postJson<ItemResponse<PaymentMonitoringItem>>('/api/v1/pembayaran', payload)
+        : await postFormData<ItemResponse<PaymentMonitoringItem>>(
+            '/api/v1/pembayaran',
+            paymentFormData(payload),
+          )
 
       await fetchAll()
       return response.data
@@ -265,6 +326,7 @@ export const useInvoiceStore = defineStore('invoice', () => {
 
   return {
     items,
+    meta,
     summary,
     period,
     loading,

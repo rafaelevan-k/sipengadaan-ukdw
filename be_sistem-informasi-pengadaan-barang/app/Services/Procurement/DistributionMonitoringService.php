@@ -4,6 +4,7 @@ namespace App\Services\Procurement;
 
 use App\Models\DistribusiBarang;
 use App\Models\PermohonanPengadaan;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Identity\UnitPemohonIdentityService;
@@ -56,7 +57,10 @@ class DistributionMonitoringService
      */
     public function daftar(array $filters = []): array
     {
-        $user = ($filters['scope'] ?? null) === 'saya'
+        $authenticatedUser = auth()->user();
+        $isUnitPemohon = $authenticatedUser instanceof User
+            && $authenticatedUser->role?->code() === Role::UNIT_PEMOHON;
+        $user = $isUnitPemohon || ($filters['scope'] ?? null) === 'saya'
             ? $this->identity->requireUnitPemohon($filters)
             : null;
         $rows = $this->distributionQuery($filters, $user)

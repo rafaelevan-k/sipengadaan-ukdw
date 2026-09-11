@@ -45,7 +45,8 @@ class PurchaseMonitoringService
      */
     public function daftar(array $filters = []): array
     {
-        $rows = $this->rows($filters);
+        $forInvoice = filter_var($filters['for_invoice'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $rows = $forInvoice ? $this->invoiceRows($filters) : $this->rows($filters);
         $limit = (int) ($filters['limit'] ?? 100);
 
         return [
@@ -54,6 +55,7 @@ class PurchaseMonitoringService
                 'summary' => $this->summary(),
                 'total' => count($rows),
                 'limit' => $limit,
+                'mode' => $forInvoice ? 'invoice_options' : 'monitoring',
                 'statuses' => [
                     'menunggu_supplier' => 'Supplier Belum Dipilih',
                     'dipesan' => 'Berjalan',
@@ -65,6 +67,24 @@ class PurchaseMonitoringService
                 'generated_at' => now()->toIso8601String(),
             ],
         ];
+    }
+
+    /**
+     * Return only concrete purchases whose request has passed the approval
+     * stage and can therefore be selected as an invoice source.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<int, array<string, mixed>>
+     */
+    private function invoiceRows(array $filters): array
+    {
+        return $this->purchaseQuery($filters, true)
+            ->orderByDesc('tgl_pesan')
+            ->orderByDesc('pembelian_id')
+            ->get()
+            ->map(fn (Pembelian $purchase): array => $this->purchaseRow($purchase))
+            ->map(fn (array $row): array => array_diff_key($row, ['_sort_date' => true, '_sort_id' => true]))
+            ->all();
     }
 
     /**
@@ -169,11 +189,16 @@ class PurchaseMonitoringService
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function purchaseQuery(array $filters): Builder
+    private function purchaseQuery(array $filters, bool $approvedRequestOnly = false): Builder
     {
         $query = Pembelian::query()
             ->with(['supplier', 'permohonanPengadaan.detailBarangPengadaan'])
             ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN);
+
+        if ($approvedRequestOnly) {
+            $query->whereHas('permohonanPengadaan', fn (Builder $request): Builder => $request
+                ->whereIn('permohonan_status', self::REQUEST_STATUS_APPROVED));
+        }
 
         if (! empty($filters['supplier_id'])) {
             $query->where('supplier_id', (int) $filters['supplier_id']);

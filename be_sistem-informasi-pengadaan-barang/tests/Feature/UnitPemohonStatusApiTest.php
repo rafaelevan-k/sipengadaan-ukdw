@@ -210,6 +210,14 @@ class UnitPemohonStatusApiTest extends TestCase
         ], [
             ['nama_barang' => 'Laptop Riwayat Status', 'jumlah' => 1],
         ]);
+        ApprovalPengadaan::query()->create([
+            'permohonan_id' => $completed->permohonan_id,
+            'user_id' => null,
+            'approval_level' => ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+            'approval_status' => 'ditolak',
+            'catatan' => 'Anggaran tidak tersedia pada periode pengajuan.',
+            'diputuskan_pada' => '2035-08-11 10:00:00',
+        ]);
         $cancelled = $this->createRequest($user, [
             'unit_pemohon' => $user->unit_pemohon,
             'tgl_pengajuan' => '2035-08-09',
@@ -226,6 +234,10 @@ class UnitPemohonStatusApiTest extends TestCase
 
         $historyItems = collect($historyResponse->json('data'))->keyBy('permohonan_id');
         $this->assertSame('Ditolak', $historyItems[$completed->permohonan_id]['status']);
+        $this->assertSame(
+            'Anggaran tidak tersedia pada periode pengajuan.',
+            $historyItems[$completed->permohonan_id]['catatan_biro']
+        );
         $this->assertSame('Dibatalkan', $historyItems[$cancelled->permohonan_id]['status']);
 
         $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&q=Laptop%20Aktif&user_id='.$user->user_id)

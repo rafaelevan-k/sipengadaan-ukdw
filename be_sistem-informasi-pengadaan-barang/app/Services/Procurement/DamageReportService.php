@@ -4,6 +4,7 @@ namespace App\Services\Procurement;
 
 use App\Models\LaporanKerusakan;
 use App\Models\PermohonanPengadaan;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\VerifikasiKerusakan;
 use App\Services\Audit\AuditLogService;
@@ -170,6 +171,7 @@ class DamageReportService
 
             $report = DB::transaction(function () use ($data, $photoPath): LaporanKerusakan {
                 $actorId = $this->resolveActorId($data, 'reporter');
+                $authenticatedUser = auth()->user();
                 $linkedRequest = null;
 
                 if (! empty($data['permohonan_id'])) {
@@ -188,7 +190,9 @@ class DamageReportService
                 $report = LaporanKerusakan::query()->create([
                     'user_id' => $actorId,
                     'permohonan_id' => $linkedRequest?->permohonan_id,
-                    'unit_pelapor' => $linkedRequest?->unit_pemohon ?? $data['unit_pelapor'],
+                    'unit_pelapor' => $linkedRequest?->unit_pemohon
+                        ?? $authenticatedUser?->unit_pemohon
+                        ?? $data['unit_pelapor'],
                     'nama_barang' => $data['nama_barang'],
                     'lokasi' => $data['lokasi'],
                     'deskripsi' => $data['deskripsi'],
@@ -201,8 +205,8 @@ class DamageReportService
 
                 $this->auditLog->record([
                     'user_id' => $report->user_id,
-                    'actor_name' => 'Unit Pemohon ('.$data['unit_pelapor'].')',
-                    'actor_role' => 'Unit Pemohon',
+                    'actor_name' => auth()->user()?->user_name ?? 'Unit Pemohon ('.$data['unit_pelapor'].')',
+                    'actor_role' => auth()->user()?->role?->role_name ?? 'Unit Pemohon',
                     'module' => 'kerusakan',
                     'action' => 'submit',
                     'action_label' => 'membuat laporan kerusakan baru dan meneruskannya ke KRT',
@@ -249,8 +253,9 @@ class DamageReportService
             ]);
 
             $this->auditLog->record([
-                'actor_name' => 'Unit Logistik & Inventaris',
-                'actor_role' => 'Unit Logistik & Inventaris',
+                'user_id' => auth()->id(),
+                'actor_name' => auth()->user()?->user_name ?? 'Unit Logistik & Inventaris',
+                'actor_role' => auth()->user()?->role?->role_name ?? 'Unit Logistik & Inventaris',
                 'module' => 'kerusakan',
                 'action' => 'forward',
                 'action_label' => 'meneruskan laporan kerusakan ke KRT',
@@ -308,8 +313,8 @@ class DamageReportService
 
             $this->auditLog->record([
                 'user_id' => $actorId,
-                'actor_name' => 'Unit KRT',
-                'actor_role' => 'Unit KRT',
+                'actor_name' => auth()->user()?->user_name ?? 'Unit KRT',
+                'actor_role' => auth()->user()?->role?->role_name ?? 'Unit KRT',
                 'module' => 'verifikasi_kerusakan',
                 'action' => 'verify',
                 'action_label' => 'memverifikasi laporan kerusakan sebagai '.$resultLabel,
@@ -612,6 +617,18 @@ class DamageReportService
 
     private function resolveActorId(array $data, string $actor): int
     {
+        $authenticatedUser = auth()->user();
+
+        if ($authenticatedUser instanceof User) {
+            $expectedRole = $actor === 'krt' ? Role::UNIT_KRT : Role::UNIT_PEMOHON;
+
+            if ($authenticatedUser->role?->code() !== $expectedRole) {
+                throw new DomainException('Role akun tidak sesuai untuk aktivitas laporan kerusakan ini.');
+            }
+
+            return $authenticatedUser->user_id;
+        }
+
         if (! empty($data['user_id'])) {
             return (int) $data['user_id'];
         }
