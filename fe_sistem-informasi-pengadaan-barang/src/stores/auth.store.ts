@@ -14,7 +14,6 @@ export type RoleCode =
 export interface AuthenticatedUser {
   user_id: number
   name: string
-  nik: string | null
   email: string | null
   unit: string | null
   role: string | null
@@ -60,13 +59,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  const login = async (nik: string, password: string): Promise<AuthenticatedUser> => {
+  const login = async (email: string, password: string): Promise<AuthenticatedUser> => {
     loading.value = true
     error.value = null
 
     try {
       const response = await postJson<AuthResponse>('/api/v1/auth/login', {
-        username: nik,
+        email,
         password,
       })
       user.value = response.data
@@ -81,8 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const register = async (payload: {
-    nama: string
-    nik: string
+    email: string
     unit: string
     password: string
   }): Promise<AuthenticatedUser> => {

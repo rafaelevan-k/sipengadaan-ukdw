@@ -40,47 +40,12 @@
             class="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2"
             @submit.prevent="handleRegister"
           >
-            <div class="sm:col-span-2">
-              <label
-                for="register-name"
-                class="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-[#435248]"
-              >
-                Nama lengkap
-              </label>
-              <div class="relative">
-                <svg
-                  class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#7b9180]"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.7"
-                    d="M15 19a6 6 0 00-6-6H7a6 6 0 00-6 6m7-9a4 4 0 100-8 4 4 0 000 8zm8 1v6m3-3h-6"
-                  />
-                </svg>
-                <input
-                  id="register-name"
-                  v-model="form.nama"
-                  type="text"
-                  name="nama"
-                  autocomplete="name"
-                  required
-                  placeholder="Nama lengkap beserta gelar"
-                  class="block w-full rounded-xl border border-[#d7e1d7] bg-white px-4 py-3.5 pl-12 text-sm text-[#183022] shadow-[0_4px_16px_-12px_rgba(20,55,32,0.5)] outline-none transition placeholder:text-[#9aa89e] focus:border-[#2f6b3f] focus:ring-4 focus:ring-[#2f6b3f]/10"
-                />
-              </div>
-            </div>
-
             <div>
               <label
-                for="register-nik"
+                for="register-email"
                 class="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-[#435248]"
               >
-                NIK
+                Email
               </label>
               <div class="relative">
                 <svg
@@ -98,14 +63,13 @@
                   />
                 </svg>
                 <input
-                  id="register-nik"
-                  v-model="form.nik"
-                  type="text"
-                  name="nik"
-                  autocomplete="username"
-                  inputmode="numeric"
+                  id="register-email"
+                  v-model="form.email"
+                  type="email"
+                  name="email"
+                  autocomplete="email"
                   required
-                  placeholder="Nomor induk karyawan"
+                  placeholder="nama@ukdw.ac.id"
                   class="block w-full rounded-xl border border-[#d7e1d7] bg-white px-4 py-3.5 pl-12 text-sm text-[#183022] shadow-[0_4px_16px_-12px_rgba(20,55,32,0.5)] outline-none transition placeholder:text-[#9aa89e] focus:border-[#2f6b3f] focus:ring-4 focus:ring-[#2f6b3f]/10"
                 />
               </div>
@@ -504,8 +468,7 @@ const highlightedUnitIndex = ref(0)
 const unitInput = ref(null)
 
 const form = reactive({
-  nama: '',
-  nik: '',
+  email: '',
   unit: '',
   password: '',
 })

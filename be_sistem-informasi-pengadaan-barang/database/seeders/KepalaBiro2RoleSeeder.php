@@ -13,11 +13,9 @@ class KepalaBiro2RoleSeeder extends Seeder
         $role = Role::query()->firstOrCreate(['role_name' => 'Kepala Biro 2']);
 
         User::query()->updateOrCreate(
-            ['email' => 'kepala.biro2@demo.sip-ukdw.test'],
+            ['email' => 'kepalabiro2@sip.ukdw.ac.id'],
             [
                 'role_id' => $role->role_id,
-                'user_name' => 'Kepala Biro 2 Demo',
-                'nik' => '9000000001',
                 'unit_pemohon' => null,
                 'password' => 'password',
             ]

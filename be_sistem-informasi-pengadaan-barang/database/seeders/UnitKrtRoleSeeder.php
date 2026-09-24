@@ -13,11 +13,9 @@ class UnitKrtRoleSeeder extends Seeder
         $role = Role::query()->firstOrCreate(['role_name' => 'Unit KRT']);
 
         User::query()->updateOrCreate(
-            ['email' => 'krt@demo.sip-ukdw.test'],
+            ['email' => 'krt@sip.ukdw.ac.id'],
             [
                 'role_id' => $role->role_id,
-                'user_name' => 'Unit KRT Demo',
-                'nik' => '9000000005',
                 'unit_pemohon' => null,
                 'password' => 'password',
             ]

@@ -54,27 +54,25 @@ class KepalaBiro2DemoSeeder extends Seeder
         ];
 
         $definitions = [
-            'kepala' => ['Kepala Biro 2 Demo', 'kepala.biro2', 'kepala', null, '9000000001'],
-            'logistik' => ['Unit Logistik & Inventaris Demo', 'logistik', 'logistik', null, '9000000003'],
-            'wr2' => ['Wakil Rektor 2 Demo', 'wr2', 'wr2', null, '9000000002'],
-            'fti' => ['Budi Santoso', 'pemohon.fti', 'pemohon', 'FTI', '9000000101'],
-            'bisnis' => ['Maria Wijaya', 'pemohon.bisnis', 'pemohon', 'Fakultas Bisnis', '9000000102'],
-            'baa' => ['Siti Rahma', 'pemohon.baa', 'pemohon', 'BAA', '9000000103'],
-            'perpustakaan' => ['Andi Pratama', 'pemohon.perpustakaan', 'pemohon', 'Perpustakaan', '9000000104'],
-            'krt' => ['Dewi Lestari', 'pemohon.krt', 'krt', 'Kerumahtanggaan', '9000000201'],
-            'kemahasiswaan' => ['Rina Kurnia', 'pemohon.kemahasiswaan', 'pemohon', 'Bagian Kemahasiswaan', '9000000105'],
+            'kepala' => ['Kepala Biro 2 Demo', 'kepalabiro2@sip.ukdw.ac.id', 'kepala', null],
+            'logistik' => ['Unit Logistik & Inventaris Demo', 'logistik@sip.ukdw.ac.id', 'logistik', null],
+            'wr2' => ['Wakil Rektor 2 Demo', 'wr2@sip.ukdw.ac.id', 'wr2', null],
+            'fti' => ['Budi Santoso', 'pemohon.fti@'.self::DEMO_DOMAIN, 'pemohon', 'FTI'],
+            'bisnis' => ['Maria Wijaya', 'pemohon.bisnis@'.self::DEMO_DOMAIN, 'pemohon', 'Fakultas Bisnis'],
+            'baa' => ['Siti Rahma', 'pemohon.baa@'.self::DEMO_DOMAIN, 'pemohon', 'BAA'],
+            'perpustakaan' => ['Andi Pratama', 'pemohon.perpustakaan@'.self::DEMO_DOMAIN, 'pemohon', 'Perpustakaan'],
+            'krt' => ['Dewi Lestari', 'pemohon.krt@'.self::DEMO_DOMAIN, 'krt', 'Kerumahtanggaan'],
+            'kemahasiswaan' => ['Rina Kurnia', 'pemohon.kemahasiswaan@'.self::DEMO_DOMAIN, 'pemohon', 'Bagian Kemahasiswaan'],
         ];
 
         return collect($definitions)
             ->mapWithKeys(function (array $definition, string $key) use ($roles): array {
-                [$name, $emailPrefix, $roleKey, $unit, $nik] = $definition;
+                [$name, $email, $roleKey, $unit] = $definition;
 
                 $user = User::query()->updateOrCreate(
-                    ['email' => $emailPrefix.'@'.self::DEMO_DOMAIN],
+                    ['email' => $email],
                     [
                         'role_id' => $roles[$roleKey]->role_id,
-                        'user_name' => $name,
-                        'nik' => $nik,
                         'unit_pemohon' => $unit,
                         'password' => 'password',
                     ]
@@ -391,7 +389,9 @@ class KepalaBiro2DemoSeeder extends Seeder
                     ['alasan' => $definition['reason']],
                     [
                         'user_id' => $users[$definition['user']]->user_id,
-                        'nama_pengaju' => $users[$definition['user']]->user_name,
+                        'nama_pengaju' => Role::labelForUnit($definition['unit'])
+                            ?? $users[$definition['user']]->role?->role_name
+                            ?? 'Unit Pemohon',
                         'unit_pemohon' => $definition['unit'],
                         'tgl_pengajuan' => $today->subDays($definition['days_ago'])->toDateString(),
                         'nomor_tor_kas_bon_permintaan' => 'TOR/DEMO/'.strtoupper($definition['unit']).'/'.$definition['days_ago'],
@@ -631,7 +631,7 @@ class KepalaBiro2DemoSeeder extends Seeder
             [
                 'supplier_id' => $supplierKomputasi->supplier_id,
                 'tgl_pesan' => $today->subDays(4)->toDateString(),
-                'pembelian_status' => 'dipesan',
+                'pembelian_status' => 'selesai',
             ]
         );
 
@@ -647,6 +647,17 @@ class KepalaBiro2DemoSeeder extends Seeder
                 'tgl_jatuh_tempo' => $today->addDays(2)->toDateString(),
                 'total' => 42500000,
                 'invoice_file' => $laptopInvoiceFile,
+            ]
+        );
+
+        DistribusiBarang::query()->updateOrCreate(
+            [
+                'pembelian_id' => $laptopPurchase->pembelian_id,
+                'penerima' => 'BAA',
+            ],
+            [
+                'distribusi_tgl' => $today->subDays(2)->toDateString(),
+                'distribusi_status' => 'siap_distribusi',
             ]
         );
 

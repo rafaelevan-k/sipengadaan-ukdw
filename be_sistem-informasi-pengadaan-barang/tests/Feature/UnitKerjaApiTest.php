@@ -3,11 +3,21 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class UnitKerjaApiTest extends TestCase
 {
     use DatabaseTransactions;
+
+    public function test_unit_catalog_is_stored_in_the_role_table(): void
+    {
+        $this->assertFalse(Schema::hasTable('unit_kerja'));
+        $this->assertDatabaseHas('role', [
+            'kode_unit' => 'FK',
+            'role_name' => 'Fakultas Kedokteran',
+        ]);
+    }
 
     public function test_public_endpoint_returns_the_requested_work_units_and_faculties(): void
     {
@@ -44,14 +54,13 @@ class UnitKerjaApiTest extends TestCase
     public function test_registration_accepts_an_official_unit_name_and_stores_its_code(): void
     {
         $this->postJson('/api/v1/auth/register', [
-            'nama' => 'Pemohon Fakultas Kedokteran',
-            'nik' => '9200000101',
+            'email' => 'pemohon.fakultas-kedokteran@example.test',
             'unit' => 'Fakultas Kedokteran',
             'password' => 'password-baru',
         ])->assertCreated();
 
         $this->assertDatabaseHas('users', [
-            'nik' => '9200000101',
+            'email' => 'pemohon.fakultas-kedokteran@example.test',
             'unit_pemohon' => 'FK',
         ]);
     }

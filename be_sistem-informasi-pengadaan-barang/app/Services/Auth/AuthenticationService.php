@@ -5,7 +5,6 @@ namespace App\Services\Auth;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class AuthenticationService
 {
@@ -24,10 +23,8 @@ class AuthenticationService
 
             $user = User::query()->create([
                 'role_id' => $role->role_id,
-                'user_name' => $data['nama'],
-                'nik' => $data['nik'],
                 'unit_pemohon' => $data['unit'],
-                'email' => $this->registrationEmail((string) $data['nik']),
+                'email' => $data['email'],
                 'password' => $data['password'],
             ]);
 
@@ -35,22 +32,14 @@ class AuthenticationService
         });
     }
 
-    public function login(string $nik, string $password): ?User
+    public function login(string $email, string $password): ?User
     {
-        if (! auth()->attempt(['nik' => $nik, 'password' => $password])) {
+        if (! auth()->attempt(['email' => $email, 'password' => $password])) {
             return null;
         }
 
         request()->session()->regenerate();
 
         return auth()->user()?->load('role');
-    }
-
-    private function registrationEmail(string $nik): string
-    {
-        $safeNik = Str::slug($nik, '-');
-        $safeNik = $safeNik !== '' ? $safeNik : sha1($nik);
-
-        return 'nik-'.$safeNik.'@registered.sip-ukdw.test';
     }
 }

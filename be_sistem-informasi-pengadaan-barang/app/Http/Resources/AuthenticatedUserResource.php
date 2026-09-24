@@ -18,8 +18,7 @@ class AuthenticatedUserResource extends JsonResource
 
         return [
             'user_id' => $this->user_id,
-            'name' => $this->user_name,
-            'nik' => $this->nik,
+            'name' => $this->email,
             'email' => $this->email,
             'unit' => $this->unit_pemohon,
             'role' => $role?->role_name,

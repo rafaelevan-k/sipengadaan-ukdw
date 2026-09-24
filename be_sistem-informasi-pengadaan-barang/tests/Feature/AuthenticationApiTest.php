@@ -30,35 +30,32 @@ class AuthenticationApiTest extends TestCase
     public function test_public_registration_creates_only_a_unit_pemohon_account(): void
     {
         $response = $this->postJson('/api/v1/auth/register', [
-            'nama' => 'Pemohon Registrasi',
-            'nik' => '9100000001',
+            'email' => 'pemohon.registrasi@example.test',
             'unit' => 'Biro2',
             'password' => 'password-baru',
             'role' => Role::KEPALA_BIRO_2,
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.nik', '9100000001')
+            ->assertJsonPath('data.email', 'pemohon.registrasi@example.test')
             ->assertJsonPath('data.role_code', Role::UNIT_PEMOHON)
             ->assertJsonPath('data.home_path', '/unit-pemohon/dashboard');
 
-        $user = User::query()->where('nik', '9100000001')->firstOrFail();
+        $user = User::query()->where('email', 'pemohon.registrasi@example.test')->firstOrFail();
 
         $this->assertSame(Role::UNIT_PEMOHON, $user->role?->code());
         $this->assertSame('Biro2', $user->unit_pemohon);
         $this->assertTrue(Hash::check('password-baru', $user->password));
 
         $this->postJson('/api/v1/auth/register', [
-            'nama' => 'Pemohon Duplikat',
-            'nik' => '9100000001',
+            'email' => 'pemohon.registrasi@example.test',
             'unit' => 'FT',
             'password' => 'password-baru',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['nik']);
+            ->assertJsonValidationErrors(['email']);
 
         $this->postJson('/api/v1/auth/register', [
-            'nama' => 'Pemohon Unit Duplikat',
-            'nik' => '9100000008',
+            'email' => 'pemohon.unit-duplikat@example.test',
             'unit' => 'Biro2',
             'password' => 'password-baru',
         ])->assertUnprocessable()
@@ -70,7 +67,7 @@ class AuthenticationApiTest extends TestCase
         $user = $this->createAccount(Role::UNIT_KASIR, 'Kasir Autentikasi', '9100000002');
 
         $this->postJson('/api/v1/auth/login', [
-            'username' => $user->nik,
+            'email' => $user->email,
             'password' => 'password',
         ])->assertOk()
             ->assertJsonPath('data.user_id', $user->user_id)
@@ -79,7 +76,7 @@ class AuthenticationApiTest extends TestCase
 
         $this->getJson('/api/v1/auth/me')
             ->assertOk()
-            ->assertJsonPath('data.nik', '9100000002');
+            ->assertJsonPath('data.email', $user->email);
 
         $this->postJson('/api/v1/auth/logout')
             ->assertOk()
@@ -215,6 +212,54 @@ class AuthenticationApiTest extends TestCase
             ->assertJsonPath('message', 'Permohonan belum memiliki verifikasi Logistik yang disetujui.');
     }
 
+    public function test_wr2_approval_queue_only_contains_high_value_requests(): void
+    {
+        $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Queue Auth', '9100000011');
+        $head = $this->createAccount(Role::KEPALA_BIRO_2, 'Kepala Queue Auth', '9100000012');
+        $requester = $this->createAccount(
+            Role::UNIT_PEMOHON,
+            'Pemohon Queue Auth',
+            '9100000013',
+            'Unit Queue Auth'
+        );
+
+        $high = PermohonanPengadaan::query()->create([
+            'user_id' => $requester->user_id,
+            'unit_pemohon' => 'Unit Queue Auth',
+            'tgl_pengajuan' => now()->toDateString(),
+            'alasan' => 'Permohonan yang harus masuk antrean WR2.',
+            'estimasi_anggaran' => 100000001,
+            'prioritas' => 'tinggi',
+            'permohonan_status' => 'menunggu_approval_wr2',
+        ]);
+        PermohonanPengadaan::query()->create([
+            'user_id' => $requester->user_id,
+            'unit_pemohon' => 'Unit Queue Auth',
+            'tgl_pengajuan' => now()->toDateString(),
+            'alasan' => 'Permohonan rendah yang tidak perlu WR2.',
+            'estimasi_anggaran' => 100000000,
+            'prioritas' => 'sedang',
+            'permohonan_status' => 'menunggu_approval_wr2',
+        ]);
+
+        $this->actingAs($wr2)
+            ->getJson('/api/v1/permohonan-pengadaan?scope=approval_wr2&unit=Unit%20Queue%20Auth')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.permohonan_id', $high->permohonan_id)
+            ->assertJsonPath('data.0.requires_wr2_approval', true)
+            ->assertJsonPath('data.0.can_decide', true);
+
+        $this->actingAs($wr2)
+            ->getJson("/api/v1/permohonan-pengadaan/{$high->permohonan_id}")
+            ->assertOk()
+            ->assertJsonPath('data.requires_wr2_approval', true);
+
+        $this->actingAs($head)
+            ->getJson('/api/v1/permohonan-pengadaan?scope=approval_wr2&unit=Unit%20Queue%20Auth')
+            ->assertForbidden();
+    }
+
     public function test_requester_cannot_view_another_account_request(): void
     {
         $owner = $this->createAccount(Role::UNIT_PEMOHON, 'Pemilik Permohonan', '9100000005', 'Unit Pemilik Uji');
@@ -264,7 +309,7 @@ class AuthenticationApiTest extends TestCase
     private function createAccount(
         string $roleCode,
         string $name,
-        string $nik,
+        string $identifier,
         ?string $unit = null,
     ): User {
         $role = Role::query()->firstOrCreate([
@@ -273,8 +318,6 @@ class AuthenticationApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
-            'nik' => $nik,
             'unit_pemohon' => $unit,
             'email' => strtolower(str_replace(' ', '-', $name)).'@auth.test',
             'password' => 'password',

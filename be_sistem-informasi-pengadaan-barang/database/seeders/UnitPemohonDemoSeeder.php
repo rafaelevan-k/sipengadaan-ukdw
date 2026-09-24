@@ -37,8 +37,6 @@ class UnitPemohonDemoSeeder extends Seeder
                     ['email' => $account['email'].'@'.self::DEMO_DOMAIN],
                     [
                         'role_id' => $role->role_id,
-                        'user_name' => $account['name'],
-                        'nik' => $account['nik'],
                         'unit_pemohon' => $account['unit'],
                         'password' => 'password',
                     ]
@@ -51,7 +49,7 @@ class UnitPemohonDemoSeeder extends Seeder
                             'alasan' => $definition['reason'],
                         ],
                         [
-                            'nama_pengaju' => $user->user_name,
+                            'nama_pengaju' => Role::labelForUnit($account['unit']) ?? $role->role_name,
                             'unit_pemohon' => $account['unit'],
                             'tgl_pengajuan' => $today->subDays($definition['days_ago'])->toDateString(),
                             'nomor_tor_kas_bon_permintaan' => 'TOR/DEMO/'.strtoupper($account['unit']).'/'.$definition['days_ago'],
@@ -119,7 +117,7 @@ class UnitPemohonDemoSeeder extends Seeder
     }
 
     /**
-     * @return array<int, array{name: string, email: string, nik: string, unit: string, requests: array<int, array<string, mixed>>}>
+     * @return array<int, array{name: string, email: string, unit: string, requests: array<int, array<string, mixed>>}>
      */
     private function accounts(): array
     {
@@ -127,7 +125,6 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Budi Santoso',
                 'email' => 'pemohon.fti',
-                'nik' => '9000000101',
                 'unit' => 'FTI',
                 'requests' => [
                     $this->request(
@@ -170,7 +167,6 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Maria Wijaya',
                 'email' => 'pemohon.bisnis',
-                'nik' => '9000000102',
                 'unit' => 'Fakultas Bisnis',
                 'requests' => [
                     $this->request(
@@ -198,7 +194,6 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Siti Rahma',
                 'email' => 'pemohon.baa',
-                'nik' => '9000000103',
                 'unit' => 'BAA',
                 'requests' => [
                     $this->request(
@@ -231,7 +226,6 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Andi Pratama',
                 'email' => 'pemohon.perpustakaan',
-                'nik' => '9000000104',
                 'unit' => 'Perpustakaan',
                 'requests' => [
                     $this->request(
@@ -264,7 +258,6 @@ class UnitPemohonDemoSeeder extends Seeder
             [
                 'name' => 'Rina Kurnia',
                 'email' => 'pemohon.kemahasiswaan',
-                'nik' => '9000000105',
                 'unit' => 'Bagian Kemahasiswaan',
                 'requests' => [
                     $this->request(

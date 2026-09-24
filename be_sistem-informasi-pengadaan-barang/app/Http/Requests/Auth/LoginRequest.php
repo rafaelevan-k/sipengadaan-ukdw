@@ -17,17 +17,17 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'username' => ['required', 'string', 'max:50'],
+            'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'max:72'],
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        $username = $this->input('username', $this->input('nik'));
+        $email = $this->input('email', $this->input('username'));
 
-        if ($username !== null) {
-            $this->merge(['username' => trim((string) $username)]);
+        if ($email !== null) {
+            $this->merge(['email' => trim((string) $email)]);
         }
     }
 
@@ -37,7 +37,8 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'username.required' => 'NIK wajib diisi.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Email harus memiliki format yang valid.',
             'password.required' => 'Password wajib diisi.',
         ];
     }

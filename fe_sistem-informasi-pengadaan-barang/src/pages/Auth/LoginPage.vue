@@ -24,22 +24,21 @@
 
           <form class="space-y-5" @submit.prevent="handleLogin">
             <div>
-              <label for="login-nik" class="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-[#435248]">
-                Nomor Induk Karyawan
+              <label for="login-email" class="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-[#435248]">
+                Email
               </label>
               <div class="relative">
                 <svg class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#7b9180]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M15 9h3m-3 3h3m-3 3h3M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2zm3-11h1a1 1 0 011 1v1a1 1 0 01-1 1H9a1 1 0 01-1-1v-1a1 1 0 011-1z" />
                 </svg>
                 <input
-                  id="login-nik"
-                  v-model="form.username"
-                  type="text"
-                  name="username"
+                  id="login-email"
+                  v-model="form.email"
+                  type="email"
+                  name="email"
                   autocomplete="username"
-                  inputmode="numeric"
                   required
-                  placeholder="Masukkan NIK Anda"
+                  placeholder="Masukkan email Anda"
                   class="block w-full rounded-xl border border-[#d7e1d7] bg-white px-4 py-3.5 pl-12 text-sm text-[#183022] shadow-[0_4px_16px_-12px_rgba(20,55,32,0.5)] outline-none transition placeholder:text-[#9aa89e] focus:border-[#2f6b3f] focus:ring-4 focus:ring-[#2f6b3f]/10"
                 />
               </div>
@@ -123,22 +122,29 @@ import { useAlert } from '@/composables/useAlert'
 
 const router = useRouter()
 const auth = useAuthStore()
-const { showError } = useAlert()
+const { showSuccess, showError } = useAlert()
 const showPassword = ref(false)
 
 const form = reactive({
-  username: '',
+  email: '',
   password: ''
 })
 
 const handleLogin = async () => {
   try {
-    const user = await auth.login(form.username, form.password)
+    const user = await auth.login(form.email, form.password)
     await router.replace(user.home_path)
+    const roleName = user.role?.trim() || user.role_code?.replaceAll('_', ' ') || 'Pengguna'
+
+    void showSuccess(
+      'Login Berhasil',
+      `Selamat datang, ${user.name}. Anda masuk sebagai ${roleName}.`,
+      { autoClose: 3000 },
+    )
   } catch (cause) {
     await showError(
       'Login Gagal',
-      cause instanceof Error ? cause.message : 'NIK atau password tidak sesuai.',
+      cause instanceof Error ? cause.message : 'Email atau password tidak sesuai.',
     )
   }
 }

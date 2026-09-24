@@ -3,21 +3,22 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\UnitKerja;
+use App\Models\Role;
 use Illuminate\Http\JsonResponse;
 
 class UnitKerjaController extends Controller
 {
     public function index(): JsonResponse
     {
-        $units = UnitKerja::query()
+        $units = Role::query()
+            ->unit()
             ->aktif()
             ->orderBy('urutan')
-            ->orderBy('nama_unit')
-            ->get(['kode_unit', 'nama_unit'])
-            ->map(static fn (UnitKerja $unit): array => [
+            ->orderBy('role_name')
+            ->get(['kode_unit', 'role_name'])
+            ->map(static fn (Role $unit): array => [
                 'code' => $unit->kode_unit,
-                'name' => $unit->nama_unit,
+                'name' => $unit->role_name,
             ])
             ->values()
             ->all();

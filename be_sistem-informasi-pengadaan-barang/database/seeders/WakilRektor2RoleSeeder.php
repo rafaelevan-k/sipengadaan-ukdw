@@ -13,11 +13,9 @@ class WakilRektor2RoleSeeder extends Seeder
         $role = Role::query()->firstOrCreate(['role_name' => 'Wakil Rektor 2']);
 
         User::query()->updateOrCreate(
-            ['email' => 'wr2@demo.sip-ukdw.test'],
+            ['email' => 'wr2@sip.ukdw.ac.id'],
             [
                 'role_id' => $role->role_id,
-                'user_name' => 'Wakil Rektor 2 Demo',
-                'nik' => '9000000002',
                 'unit_pemohon' => null,
                 'password' => 'password',
             ]

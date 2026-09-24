@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Models\UnitKerja;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -40,13 +40,14 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nama' => ['required', 'string', 'max:255'],
-            'nik' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[A-Za-z0-9._\/-]+$/', Rule::unique('users', 'nik')],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'unit' => [
                 'required',
                 'string',
-                Rule::exists('unit_kerja', 'kode_unit')->where(
-                    static fn ($query) => $query->where('aktif', true)
+                Rule::exists('role', 'kode_unit')->where(
+                    static fn ($query) => $query
+                        ->whereNotNull('kode_unit')
+                        ->where('aktif', true)
                 ),
             ],
             'password' => ['required', 'string', 'min:8', 'max:72'],
@@ -57,7 +58,7 @@ class RegisterRequest extends FormRequest
     {
         $payload = [];
 
-        foreach (['nama', 'nik', 'unit'] as $field) {
+        foreach (['email', 'unit'] as $field) {
             if ($this->has($field)) {
                 $payload[$field] = trim((string) $this->input($field));
             }
@@ -70,11 +71,12 @@ class RegisterRequest extends FormRequest
         $unit = $payload['unit'] ?? null;
 
         if ($unit !== null) {
-            $unitRecord = UnitKerja::query()
+            $unitRecord = Role::query()
+                ->unit()
                 ->aktif()
                 ->where(static function ($query) use ($unit): void {
                     $query->where('kode_unit', $unit)
-                        ->orWhere('nama_unit', $unit);
+                        ->orWhere('role_name', $unit);
                 })
                 ->first();
 
@@ -93,7 +95,8 @@ class RegisterRequest extends FormRequest
                 return;
             }
 
-            $unitRecord = UnitKerja::query()
+            $unitRecord = Role::query()
+                ->unit()
                 ->aktif()
                 ->where('kode_unit', $unit)
                 ->first();
@@ -104,7 +107,7 @@ class RegisterRequest extends FormRequest
 
             $knownValues = array_unique([
                 $unit,
-                $unitRecord->nama_unit,
+                $unitRecord->role_name,
                 ...(self::UNIT_ALIASES[$unit] ?? []),
             ]);
 
@@ -123,10 +126,9 @@ class RegisterRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nama.required' => 'Nama lengkap wajib diisi.',
-            'nik.required' => 'NIK wajib diisi.',
-            'nik.regex' => 'NIK hanya boleh berisi huruf, angka, titik, garis bawah, atau garis miring.',
-            'nik.unique' => 'NIK sudah terdaftar.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Email harus memiliki format yang valid.',
+            'email.unique' => 'Email sudah terdaftar.',
             'unit.required' => 'Unit kerja wajib dipilih.',
             'unit.exists' => 'Unit kerja tidak tersedia pada formulir registrasi.',
             'password.min' => 'Password minimal terdiri dari 8 karakter.',

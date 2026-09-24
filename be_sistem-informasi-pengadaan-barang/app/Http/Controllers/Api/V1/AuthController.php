@@ -29,7 +29,7 @@ class AuthController extends Controller
 
         return (new AuthenticatedUserResource($user))
             ->additional([
-                'message' => 'Registrasi berhasil. Silakan login menggunakan NIK dan password Anda.',
+                'message' => 'Registrasi berhasil. Silakan login menggunakan email dan password Anda.',
             ])
             ->response()
             ->setStatusCode(201);
@@ -41,25 +41,25 @@ class AuthController extends Controller
         AuditLogService $auditLog,
     ): AuthenticatedUserResource|JsonResponse {
         $user = $service->login(
-            (string) $request->validated('username'),
+            (string) $request->validated('email'),
             (string) $request->validated('password'),
         );
 
         if ($user === null) {
             return response()->json([
-                'message' => 'NIK atau password tidak sesuai.',
+                'message' => 'Email atau password tidak sesuai.',
             ], 401);
         }
 
         $auditLog->record([
             'user_id' => $user->user_id,
-            'actor_name' => $user->user_name,
+            'actor_name' => $user->email,
             'actor_role' => $user->role?->role_name,
             'module' => 'auth',
             'action' => 'login',
             'action_label' => 'masuk ke sistem',
-            'reference' => $user->nik,
-            'description' => $user->user_name.' berhasil login.',
+            'reference' => $user->email,
+            'description' => $user->email.' berhasil login.',
         ]);
 
         return new AuthenticatedUserResource($user);
@@ -79,13 +79,13 @@ class AuthController extends Controller
         if ($user !== null) {
             $auditLog->record([
                 'user_id' => $user->user_id,
-                'actor_name' => $user->user_name,
+                'actor_name' => $user->email,
                 'actor_role' => $user->role?->role_name,
                 'module' => 'auth',
                 'action' => 'logout',
                 'action_label' => 'keluar dari sistem',
-                'reference' => $user->nik,
-                'description' => $user->user_name.' keluar dari sistem.',
+                'reference' => $user->email,
+                'description' => $user->email.' keluar dari sistem.',
             ]);
         }
 

@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(UnitKerjaSeeder::class);
+        $this->call(RoleUnitSeeder::class);
 
         $role = Role::query()->firstOrCreate(['role_name' => 'Admin']);
 
@@ -22,8 +22,6 @@ class DatabaseSeeder extends Seeder
             ['email' => 'test@example.com'],
             [
                 'role_id' => $role->role_id,
-                'user_name' => 'Test User',
-                'nik' => '9000000000',
                 'password' => 'password',
             ]
         );

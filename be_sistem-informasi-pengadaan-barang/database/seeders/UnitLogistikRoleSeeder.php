@@ -13,11 +13,9 @@ class UnitLogistikRoleSeeder extends Seeder
         $role = Role::query()->firstOrCreate(['role_name' => 'Unit Logistik & Inventaris']);
 
         User::query()->updateOrCreate(
-            ['email' => 'logistik@demo.sip-ukdw.test'],
+            ['email' => 'logistik@sip.ukdw.ac.id'],
             [
                 'role_id' => $role->role_id,
-                'user_name' => 'Unit Logistik Demo',
-                'nik' => '9000000003',
                 'unit_pemohon' => null,
                 'password' => 'password',
             ]

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -114,16 +115,55 @@ class Role extends Model
 
     protected $fillable = [
         'role_name',
+        'kode_unit',
+        'urutan',
+        'aktif',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'urutan' => 'integer',
+            'aktif' => 'boolean',
+        ];
+    }
 
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'role_id', 'role_id');
     }
 
+    public function scopeUnit(Builder $query): Builder
+    {
+        return $query->whereNotNull('kode_unit');
+    }
+
+    public function scopeAktif(Builder $query): Builder
+    {
+        return $query->where('aktif', true);
+    }
+
     public static function displayNameFor(string $code): string
     {
         return self::DISPLAY_NAMES[$code] ?? $code;
+    }
+
+    public static function labelForUnit(?string $unit): ?string
+    {
+        $value = trim((string) $unit);
+
+        if ($value === '') {
+            return null;
+        }
+
+        return self::query()
+            ->unit()
+            ->aktif()
+            ->where(static function (Builder $query) use ($value): void {
+                $query->where('kode_unit', $value)
+                    ->orWhere('role_name', $value);
+            })
+            ->value('role_name');
     }
 
     public function code(): string

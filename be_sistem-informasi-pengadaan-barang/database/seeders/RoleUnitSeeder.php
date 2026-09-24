@@ -2,14 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\UnitKerja;
+use App\Models\Role;
 use Illuminate\Database\Seeder;
 
-class UnitKerjaSeeder extends Seeder
+class RoleUnitSeeder extends Seeder
 {
     /**
-     * The code values keep compatibility with existing users and requests;
-     * the name values are the official labels shown in the registration form.
+     * The unit catalog lives in the role table alongside the application roles.
      *
      * @return array<int, array{kode_unit: string, nama_unit: string, urutan: int, aktif: bool}>
      */
@@ -46,10 +45,10 @@ class UnitKerjaSeeder extends Seeder
     public function run(): void
     {
         foreach (self::definitions() as $definition) {
-            UnitKerja::query()->updateOrCreate(
+            Role::query()->updateOrCreate(
                 ['kode_unit' => $definition['kode_unit']],
                 [
-                    'nama_unit' => $definition['nama_unit'],
+                    'role_name' => $definition['nama_unit'],
                     'urutan' => $definition['urutan'],
                     'aktif' => $definition['aktif'],
                 ]

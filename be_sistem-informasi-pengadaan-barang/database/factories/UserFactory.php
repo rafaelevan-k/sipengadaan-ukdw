@@ -26,8 +26,6 @@ class UserFactory extends Factory
     {
         return [
             'role_id' => Role::factory(),
-            'user_name' => fake()->name(),
-            'nik' => fake()->unique()->numerify('############'),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
         ];
