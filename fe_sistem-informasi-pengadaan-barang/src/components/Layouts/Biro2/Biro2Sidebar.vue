@@ -81,7 +81,7 @@
       <!-- OPERASIONAL -->
       <div v-if="filteredMenu.operasional.length > 0">
         <p class="text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1 px-2">
-          Operasional
+          Pengadaan
         </p>
         <nav class="space-y-0.5">
           <router-link
@@ -311,13 +311,13 @@ const currentRole = computed(() => {
 // Identitas visual sidebar
 const identity = computed(() => {
   if (currentRole.value === 'logistik') {
-      return {
-        headerTitle: 'BIRO 2 - LOGISTIK & INV.',
-      }
+    return {
+      headerTitle: 'BIRO 2 - LOGISTIK & INV.',
+    }
   } else if (currentRole.value === 'kasir') {
-      return {
-        headerTitle: 'BIRO 2 - UNIT KASIR',
-      }
+    return {
+      headerTitle: 'BIRO 2 - UNIT KASIR',
+    }
   }
   return {
     headerTitle: 'BIRO 2 - KEPALA BIRO',
@@ -377,7 +377,6 @@ const filteredMenu = computed(() => {
       { to: `${prefix}/data-supplier`, label: 'Data Supplier', icon: ICONS.dataSupp },
     )
     menu.operasional = [
-      { to: `${prefix}/proses-pengadaan`, label: 'Proses Pengadaan', icon: ICONS.proses },
       { to: `${prefix}/pembelian-supplier`, label: 'Pembelian & Supplier', icon: ICONS.supplier },
 
       { to: `${prefix}/distribusi-barang`, label: 'Distribusi Barang', icon: ICONS.distribusi },

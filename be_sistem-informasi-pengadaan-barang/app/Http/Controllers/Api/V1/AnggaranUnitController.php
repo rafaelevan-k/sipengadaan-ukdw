@@ -7,6 +7,7 @@ use App\Http\Requests\Anggaran\UpsertAnggaranUnitRequest;
 use App\Http\Resources\AnggaranUnitResource;
 use App\Models\AnggaranUnit;
 use App\Services\Audit\AuditLogService;
+use App\Services\Procurement\AnggaranUnitMetricsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -14,7 +15,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class AnggaranUnitController extends Controller
 {
     public function __construct(
-        private readonly AuditLogService $auditLog
+        private readonly AuditLogService $auditLog,
+        private readonly AnggaranUnitMetricsService $metrics
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -31,12 +33,24 @@ class AnggaranUnitController extends Controller
             ->orderBy('nama_unit')
             ->get();
 
+        $budgets->each(function (AnggaranUnit $budget): void {
+            $this->metrics->sync($budget);
+        });
+
         return AnggaranUnitResource::collection($budgets);
     }
 
-    public function store(UpsertAnggaranUnitRequest $request): JsonResponse
+    public function store(
+        UpsertAnggaranUnitRequest $request
+    ): JsonResponse
     {
-        $budget = AnggaranUnit::query()->create($request->validated());
+        $budget = AnggaranUnit::query()->create([
+            ...$request->validated(),
+            'total_permohonan' => 0,
+            'total_disetujui' => 0,
+            'realisasi_pembelian' => 0,
+        ]);
+        $this->metrics->sync($budget);
         $this->auditLog->record([
             'actor_name' => 'Biro 2',
             'actor_role' => 'Kepala Biro 2',
@@ -57,6 +71,7 @@ class AnggaranUnitController extends Controller
         AnggaranUnit $anggaranUnit
     ): AnggaranUnitResource {
         $anggaranUnit->update($request->validated());
+        $this->metrics->sync($anggaranUnit);
         $this->auditLog->record([
             'actor_name' => 'Biro 2',
             'actor_role' => 'Kepala Biro 2',

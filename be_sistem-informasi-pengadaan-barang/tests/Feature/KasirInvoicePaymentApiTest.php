@@ -119,8 +119,6 @@ class KasirInvoicePaymentApiTest extends TestCase
         ]);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon '.$label,
-            'nik' => '97'.random_int(10000000, 99999999),
             'unit_pemohon' => 'Unit '.$label,
             'email' => uniqid('kasir-invoice-', true).'@example.test',
             'password' => 'password',
@@ -163,8 +161,6 @@ class KasirInvoicePaymentApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
-            'nik' => '98'.random_int(10000000, 99999999),
             'email' => uniqid('kasir-account-', true).'@example.test',
             'password' => 'password',
         ]);

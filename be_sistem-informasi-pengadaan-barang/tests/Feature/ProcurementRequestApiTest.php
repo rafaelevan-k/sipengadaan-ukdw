@@ -32,8 +32,6 @@ class ProcurementRequestApiTest extends TestCase
 
         $response = $this->post('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nama_pengaju' => $user->user_name,
-            'tgl_pengajuan' => '2035-08-25',
             'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/001',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => '5211101',
@@ -41,7 +39,6 @@ class ProcurementRequestApiTest extends TestCase
             'tanggal_dibutuhkan' => '2035-09-01',
             'tujuan_pengiriman' => 'Gedung Agape Lantai 3, Laboratorium FTI',
             'alasan' => 'Penambahan kebutuhan',
-            'prioritas' => 'Mendesak',
             'catatan' => 'Dibutuhkan sebelum kegiatan semester baru.',
             'detail_barang' => json_encode([
                 [
@@ -74,9 +71,9 @@ class ProcurementRequestApiTest extends TestCase
             ->assertJsonPath('data.user_id', $user->user_id)
             ->assertJsonPath('data.unit', 'FTI')
             ->assertJsonPath('data.status_code', 'diajukan')
-            ->assertJsonPath('data.prioritas_code', 'tinggi')
+            ->assertJsonPath('data.prioritas_code', 'rendah')
             ->assertJsonPath('data.estimasi_anggaran', 4_500_000)
-            ->assertJsonPath('data.nama_pengaju', $user->user_name)
+            ->assertJsonPath('data.nama_pengaju', 'Fakultas Teknologi Informasi')
             ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/FTI/2035/001')
             ->assertJsonPath('data.detail_barang.0.satuan', 'Unit')
             ->assertJsonPath('data.detail_barang.0.unit_desc', 'Dell')
@@ -97,6 +94,7 @@ class ProcurementRequestApiTest extends TestCase
         );
         $this->assertSame($user->user_id, $request->user_id);
         $this->assertSame('FTI', $request->unit_pemohon);
+        $this->assertSame('2035-08-20', $request->tgl_pengajuan?->toDateString());
         $this->assertSame('Dibutuhkan sebelum kegiatan semester baru.', $request->catatan);
         $this->assertSame('TOR/FTI/2035/001', $request->nomor_tor_kas_bon_permintaan);
         $this->assertNotNull($request->lampiran_file);
@@ -115,6 +113,31 @@ class ProcurementRequestApiTest extends TestCase
         ]);
     }
 
+    public function test_tor_date_cannot_be_after_today(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $user = $this->createUnitUser('FTI');
+
+        $this->postJson('/api/v1/permohonan-pengadaan', [
+            'user_id' => $user->user_id,
+            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/FUTURE',
+            'tanggal_tor_kas_bon_permintaan' => '2035-08-26',
+            'kode_budget_coa' => '5211101',
+            'nama_kegiatan' => 'Pengajuan dengan tanggal surat masa depan',
+            'tanggal_dibutuhkan' => '2035-08-27',
+            'tujuan_pengiriman' => 'Gedung Agape',
+            'alasan' => 'Barang baru',
+            'detail_barang' => [[
+                'nama_barang' => 'Barang Uji',
+                'jumlah' => 1,
+                'satuan' => 'Unit',
+                'unit_desc' => 'Demo',
+                'spesifikasi' => 'Barang untuk pengujian validasi tanggal.',
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['tanggal_tor_kas_bon_permintaan']);
+    }
+
     public function test_damage_report_can_be_attached_to_the_same_unit_request(): void
     {
         Carbon::setTestNow('2035-08-25 09:00:00');
@@ -123,7 +146,6 @@ class ProcurementRequestApiTest extends TestCase
 
         $request = $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nama_pengaju' => $user->user_name,
             'tgl_pengajuan' => '2035-08-25',
             'nomor_tor_kas_bon_permintaan' => 'TOR/BAA/2035/001',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
@@ -132,7 +154,6 @@ class ProcurementRequestApiTest extends TestCase
             'tanggal_dibutuhkan' => '2035-08-30',
             'tujuan_pengiriman' => 'Ruang Administrasi BAA',
             'alasan' => 'Penggantian barang rusak',
-            'prioritas' => 'tinggi',
             'detail_barang' => [[
                 'nama_barang' => 'Monitor Pengganti',
                 'jumlah' => 1,
@@ -153,7 +174,6 @@ class ProcurementRequestApiTest extends TestCase
             'lokasi' => 'Ruang Administrasi BAA',
             'deskripsi' => 'Panel monitor pecah dan tidak dapat digunakan.',
             'tgl_lapor' => '2035-08-25',
-            'urgensi' => 'mendesak',
             'foto_file' => UploadedFile::fake()->create('monitor-rusak.jpg', 100, 'image/jpeg'),
         ], ['Accept' => 'application/json'])
             ->assertCreated()
@@ -175,7 +195,6 @@ class ProcurementRequestApiTest extends TestCase
 
         $response = $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nama_pengaju' => $user->user_name,
             'tgl_pengajuan' => '2035-08-25',
             'nomor_tor_kas_bon_permintaan' => 'TOR/PDF/2035/001',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
@@ -184,7 +203,6 @@ class ProcurementRequestApiTest extends TestCase
             'tanggal_dibutuhkan' => '2035-08-30',
             'tujuan_pengiriman' => 'Ruang Uji Biro 2',
             'alasan' => 'Barang baru',
-            'prioritas' => 'sedang',
             'detail_barang' => [[
                 'nama_barang' => 'Laptop Uji',
                 'jumlah' => 1,
@@ -202,7 +220,6 @@ class ProcurementRequestApiTest extends TestCase
             $role = Role::query()->firstOrCreate(['role_name' => $roleName]);
             $reviewer = User::query()->create([
                 'role_id' => $role->role_id,
-                'user_name' => $roleName.' Viewer',
                 'email' => strtolower(str_replace(' ', '-', $roleName)).'-'.uniqid().'@example.test',
                 'password' => 'password',
             ]);
@@ -219,14 +236,12 @@ class ProcurementRequestApiTest extends TestCase
         $role = Role::query()->create(['role_name' => 'Kepala Biro 2']);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Kepala Biro 2',
             'email' => 'kepala-request@example.test',
             'password' => 'password',
         ]);
 
         $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nama_pengaju' => $user->user_name,
             'tgl_pengajuan' => now()->toDateString(),
             'nomor_tor_kas_bon_permintaan' => 'TOR/INVALID/001',
             'tanggal_tor_kas_bon_permintaan' => now()->subDay()->toDateString(),
@@ -235,7 +250,6 @@ class ProcurementRequestApiTest extends TestCase
             'tanggal_dibutuhkan' => now()->addDay()->toDateString(),
             'tujuan_pengiriman' => 'Unit tidak valid',
             'alasan' => 'Barang baru',
-            'prioritas' => 'rendah',
             'detail_barang' => [[
                 'nama_barang' => 'Barang Tidak Valid',
                 'jumlah' => 1,
@@ -281,7 +295,7 @@ class ProcurementRequestApiTest extends TestCase
 
         $this->seed(KepalaBiro2RoleSeeder::class);
         $this->assertDatabaseHas('users', [
-            'email' => 'kepala.biro2@demo.sip-ukdw.test',
+            'email' => 'kepalabiro2@sip.ukdw.ac.id',
             'unit_pemohon' => null,
         ]);
         $this->assertDatabaseCount('permohonan_pengadaan', 10);
@@ -293,7 +307,6 @@ class ProcurementRequestApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon '.$unit,
             'unit_pemohon' => $unit,
             'email' => strtolower($unit).'-request@example.test',
             'password' => 'password',

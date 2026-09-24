@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,11 +23,11 @@ class PermohonanPengadaanResource extends JsonResource
             'permohonan_id' => $this->permohonan_id,
             'id' => $this->kodePermohonan(),
             'user_id' => $this->user_id,
-            'pengaju' => $this->nama_pengaju ?: $this->user?->user_name,
-            'unit' => $this->unit_pemohon ?: $this->user?->user_name ?: '—',
+            'pengaju' => $this->rolePengaju(),
+            'unit' => $this->unit_pemohon ?: $this->user?->email ?: '—',
             'tanggal' => $this->tgl_pengajuan->locale('id')->translatedFormat('j M Y'),
             'tanggal_iso' => $this->tgl_pengajuan->toDateString(),
-            'nama_pengaju' => $this->nama_pengaju,
+            'nama_pengaju' => $this->rolePengaju(),
             'nomor_tor_kas_bon_permintaan' => $this->nomor_tor_kas_bon_permintaan,
             'tanggal_tor_kas_bon_permintaan' => $this->tanggal_tor_kas_bon_permintaan?->toDateString(),
             'kode_budget_coa' => $this->kode_budget_coa,
@@ -39,6 +40,7 @@ class PermohonanPengadaanResource extends JsonResource
             'catatan' => $this->catatan,
             'anggaran' => 'Rp '.number_format((int) $this->estimasi_anggaran, 0, ',', '.'),
             'estimasi_anggaran' => (int) $this->estimasi_anggaran,
+            'requires_wr2_approval' => $this->requiresWr2Approval(),
             'lampiran_file' => $this->lampiran_file,
             'lampiran_url' => $this->lampiran_file
                 ? '/api/v1/permohonan-pengadaan/'.$this->permohonan_id.'/lampiran'
@@ -79,9 +81,11 @@ class PermohonanPengadaanResource extends JsonResource
                 'level_code' => $approval->levelCode(),
                 'level_label' => $approval->levelLabel(),
                 'status' => $approval->approval_status,
-                'pemberi_keputusan' => $approval->user?->user_name,
+                'pemberi_keputusan' => $approval->user?->email,
                 'catatan' => $approval->catatan,
-                'perlu_approval_wr2' => $approval->perlu_approval_wr2,
+                'perlu_approval_wr2' => (int) $approval->approval_level === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
+                    ? $this->requiresWr2Approval()
+                    : (bool) $approval->perlu_approval_wr2,
                 'diputuskan_pada' => $approval->diputuskan_pada?->toIso8601String(),
             ])->values(),
         ];

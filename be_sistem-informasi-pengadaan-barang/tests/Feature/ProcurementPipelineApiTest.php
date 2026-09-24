@@ -68,7 +68,7 @@ class ProcurementPipelineApiTest extends TestCase
         $newRequest = $this->createRequest($user, '2035-08-25', 'diajukan');
         $this->createRequest($user, '2035-08-20', 'menunggu_verifikasi_biro_2');
         $this->createRequest($user, '2035-08-24', 'menunggu_approval_kepala_biro_2');
-        $this->createRequest($user, '2035-08-24', 'menunggu_approval_wr2');
+        $this->createRequest($user, '2035-08-24', 'menunggu_approval_wr2', 100_000_001);
         $this->createRequest($user, '2035-08-25', 'disetujui');
 
         $requestWithPurchase = $this->createRequest($user, '2035-08-20', 'diproses_pembelian');
@@ -145,20 +145,24 @@ class ProcurementPipelineApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
             'email' => uniqid('pipeline-', true).'@example.test',
             'password' => 'password',
         ]);
     }
 
-    private function createRequest(User $user, string $date, string $status): PermohonanPengadaan
+    private function createRequest(
+        User $user,
+        string $date,
+        string $status,
+        int $budget = 10_000_000
+    ): PermohonanPengadaan
     {
         return PermohonanPengadaan::query()->create([
             'user_id' => $user->user_id,
             'unit_pemohon' => 'Unit Pipeline',
             'tgl_pengajuan' => $date,
             'alasan' => 'Kebutuhan pengujian pipeline '.uniqid(),
-            'estimasi_anggaran' => 10_000_000,
+            'estimasi_anggaran' => $budget,
             'prioritas' => 'sedang',
             'permohonan_status' => $status,
         ]);

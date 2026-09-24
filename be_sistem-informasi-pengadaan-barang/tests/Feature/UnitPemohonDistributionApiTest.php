@@ -48,6 +48,14 @@ class UnitPemohonDistributionApiTest extends TestCase
         $readyPurchase = $this->createPurchase($readyRequest, $supplier, 'diproses');
         $ready = $this->createDistribution($readyPurchase, $user->unit_pemohon, 'siap_distribusi');
 
+        $inProcessRequest = $this->createRequest($user, 'diproses_pembelian', 'Printer Distribusi '.$suffix, 3);
+        $inProcessPurchase = $this->createPurchase($inProcessRequest, $supplier, 'selesai');
+        $inProcess = $this->createDistribution(
+            $inProcessPurchase,
+            $user->unit_pemohon,
+            'sedang_dalam_proses_distribusi'
+        );
+
         $receivedRequest = $this->createRequest($user, 'selesai', 'Kursi Distribusi '.$suffix, 4);
         $receivedPurchase = $this->createPurchase($receivedRequest, $supplier, 'selesai');
         $received = $this->createDistribution($receivedPurchase, $user->unit_pemohon, 'diterima_unit');
@@ -89,19 +97,21 @@ class UnitPemohonDistributionApiTest extends TestCase
             ->assertJsonPath('meta.profile.unit_code', $user->unit_pemohon)
             ->assertJsonPath('meta.total', 2)
             ->assertJsonPath('meta.summary.total', 2)
-            ->assertJsonPath('meta.summary.siap_distribusi', 1)
+            ->assertJsonPath('meta.summary.siap_distribusi', 0)
+            ->assertJsonPath('meta.summary.sedang_dalam_proses_distribusi', 1)
             ->assertJsonPath('meta.summary.diterima_unit', 1);
 
         $items = collect($response->json('data'))->keyBy('distribusi_id');
 
-        $this->assertArrayHasKey($ready->distribusi_id, $items);
         $this->assertArrayHasKey($received->distribusi_id, $items);
-        $this->assertSame('Proyektor Distribusi '.$suffix, $items[$ready->distribusi_id]['barang']);
-        $this->assertSame(2, $items[$ready->distribusi_id]['jumlah']);
-        $this->assertSame('Siap Distribusi', $items[$ready->distribusi_id]['status']);
-        $this->assertTrue($items[$ready->distribusi_id]['active']);
         $this->assertSame('Diterima Unit', $items[$received->distribusi_id]['status']);
         $this->assertFalse($items[$received->distribusi_id]['active']);
+        $this->assertArrayHasKey($inProcess->distribusi_id, $items);
+        $this->assertSame(
+            'Sedang Dalam Proses Distribusi',
+            $items[$inProcess->distribusi_id]['status']
+        );
+        $this->assertArrayNotHasKey($ready->distribusi_id, $items);
         $this->assertNotContains('Jangan Tampil '.$suffix, collect($items)->pluck('barang')->all());
     }
 
@@ -118,7 +128,7 @@ class UnitPemohonDistributionApiTest extends TestCase
         );
         $supplier = $this->createSupplier($suffix);
         $request = $this->createRequest($user, 'diproses_pembelian', 'Laptop Konfirmasi '.$suffix, 1);
-        $purchase = $this->createPurchase($request, $supplier, 'diproses');
+        $purchase = $this->createPurchase($request, $supplier, 'selesai');
         $distribution = $this->createDistribution($purchase, $user->unit_pemohon, 'dikirim');
 
         $response = $this->patchJson(
@@ -164,7 +174,7 @@ class UnitPemohonDistributionApiTest extends TestCase
         );
         $supplier = $this->createSupplier($suffix);
         $request = $this->createRequest($user, 'diproses_pembelian', 'Barang Bertahap '.$suffix, 3);
-        $purchase = $this->createPurchase($request, $supplier, 'diproses');
+        $purchase = $this->createPurchase($request, $supplier, 'selesai');
         $first = $this->createDistribution($purchase, $user->unit_pemohon, 'dikirim');
         $second = $this->createDistribution($purchase, $user->unit_pemohon, 'siap_distribusi');
 
@@ -177,6 +187,11 @@ class UnitPemohonDistributionApiTest extends TestCase
             'permohonan_id' => $request->permohonan_id,
             'permohonan_status' => 'diproses_pembelian',
         ]);
+
+        $this->patchJson(
+            '/api/v1/distribusi-barang/'.$second->distribusi_id.'/status',
+            ['status' => 'sedang_dalam_proses_distribusi']
+        )->assertOk();
 
         $this->patchJson(
             '/api/v1/distribusi-barang/'.$second->distribusi_id.'/terima?user_id='.$user->user_id,
@@ -207,7 +222,7 @@ class UnitPemohonDistributionApiTest extends TestCase
         );
         $supplier = $this->createSupplier($suffix);
         $request = $this->createRequest($owner, 'diproses_pembelian', 'Barang Terproteksi '.$suffix, 1);
-        $purchase = $this->createPurchase($request, $supplier, 'diproses');
+        $purchase = $this->createPurchase($request, $supplier, 'selesai');
         $distribution = $this->createDistribution($purchase, $owner->unit_pemohon, 'dikirim');
 
         $this->patchJson(
@@ -235,7 +250,7 @@ class UnitPemohonDistributionApiTest extends TestCase
         );
         $supplier = $this->createSupplier($suffix);
         $request = $this->createRequest($user, 'diproses_pembelian', 'Barang Menunggu '.$suffix, 1);
-        $purchase = $this->createPurchase($request, $supplier, 'diproses');
+        $purchase = $this->createPurchase($request, $supplier, 'selesai');
         $distribution = $this->createDistribution($purchase, $user->unit_pemohon, 'menunggu_distribusi');
 
         $this->patchJson(
@@ -245,7 +260,7 @@ class UnitPemohonDistributionApiTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath(
                 'message',
-                'Distribusi hanya dapat dikonfirmasi saat berstatus Siap Distribusi atau Dikirim.'
+                'Distribusi hanya dapat dikonfirmasi saat berstatus Dikirim atau Sedang Dalam Proses Distribusi.'
             );
 
         $this->assertDatabaseHas('distribusi_barang', [
@@ -258,7 +273,6 @@ class UnitPemohonDistributionApiTest extends TestCase
     {
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
             'unit_pemohon' => $unit,
             'email' => $email,
             'password' => 'password',

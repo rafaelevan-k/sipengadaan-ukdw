@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\DetailBarangPengadaan;
+use App\Models\ApprovalPengadaan;
+use App\Models\Invoice;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -157,6 +159,166 @@ class PembelianApiTest extends TestCase
             ->assertJsonPath('data.0.permohonan_id', $waitingRequest->permohonan_id);
     }
 
+    public function test_it_requires_logistics_head_and_required_wr2_approvals_before_creating_a_po(): void
+    {
+        $user = $this->createUser();
+        $request = $this->createRequest(
+            $user,
+            '2035-08-24',
+            'disetujui',
+            'Laptop Approval Chain',
+            2,
+            100_000_001
+        );
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier Approval Chain '.uniqid(),
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-000000',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+
+        $payload = [
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-25',
+            'pembelian_status' => 'dipesan',
+        ];
+
+        $this->postJson('/api/v1/pembelian', $payload)
+            ->assertConflict()
+            ->assertJsonPath(
+                'message',
+                'PO belum dapat dibuat karena verifikasi Unit Logistik belum disetujui.'
+            );
+
+        $this->createApproval($request, $user, ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2);
+        $this->createApproval(
+            $request,
+            $user,
+            ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+            true
+        );
+
+        $this->postJson('/api/v1/pembelian', $payload)
+            ->assertConflict()
+            ->assertJsonPath(
+                'message',
+                'PO belum dapat dibuat karena approval Wakil Rektor 2 masih diperlukan.'
+            );
+
+        $this->createApproval($request, $user, ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2);
+
+        $created = $this->postJson('/api/v1/pembelian', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.permohonan_id', $request->permohonan_id)
+            ->assertJsonPath('data.supplier_id', $supplier->supplier_id)
+            ->assertJsonPath('data.statusPembelianCode', 'dipesan');
+
+        $this->assertDatabaseHas('pembelian', [
+            'pembelian_id' => $created->json('data.pembelian_id'),
+            'permohonan_id' => $request->permohonan_id,
+        ]);
+        $this->assertDatabaseHas('permohonan_pengadaan', [
+            'permohonan_id' => $request->permohonan_id,
+            'permohonan_status' => 'diproses_pembelian',
+        ]);
+    }
+
+    public function test_it_supports_updating_and_deleting_a_po_without_downstream_transactions(): void
+    {
+        $user = $this->createUser();
+        $request = $this->createRequest(
+            $user,
+            '2035-08-20',
+            'disetujui',
+            'Monitor Approval Chain',
+            1
+        );
+        $this->createApproval($request, $user, ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2);
+        $this->createApproval($request, $user, ApprovalPengadaan::LEVEL_KEPALA_BIRO_2);
+
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier CRUD Pembelian '.uniqid(),
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-000000',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+        $replacementSupplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier CRUD Pengganti '.uniqid(),
+            'alamat' => 'Sleman',
+            'no_telp' => '0274-111111',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+
+        $created = $this->postJson('/api/v1/pembelian', [
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-21',
+            'pembelian_status' => 'dipesan',
+        ])->assertCreated();
+        $purchaseId = $created->json('data.pembelian_id');
+
+        $this->putJson("/api/v1/pembelian/{$purchaseId}", [
+            'supplier_id' => $replacementSupplier->supplier_id,
+            'tgl_pesan' => '2035-08-22',
+            'pembelian_status' => 'diproses',
+        ])->assertOk()
+            ->assertJsonPath('data.supplier_id', $replacementSupplier->supplier_id)
+            ->assertJsonPath('data.statusPembelianCode', 'diproses');
+
+        $this->deleteJson("/api/v1/pembelian/{$purchaseId}")
+            ->assertOk()
+            ->assertJsonPath('message', sprintf('PO PBL-2035-%04d berhasil dihapus.', $purchaseId));
+
+        $this->assertDatabaseMissing('pembelian', ['pembelian_id' => $purchaseId]);
+        $this->assertDatabaseHas('permohonan_pengadaan', [
+            'permohonan_id' => $request->permohonan_id,
+            'permohonan_status' => 'disetujui',
+        ]);
+    }
+
+    public function test_it_does_not_delete_a_po_with_invoice_or_distribution(): void
+    {
+        $user = $this->createUser();
+        $request = $this->createRequest(
+            $user,
+            '2035-08-18',
+            'disetujui',
+            'Printer Approval Chain',
+            1
+        );
+        $this->createApproval($request, $user, ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2);
+        $this->createApproval($request, $user, ApprovalPengadaan::LEVEL_KEPALA_BIRO_2);
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier Delete Guard '.uniqid(),
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-000000',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+
+        $purchase = Pembelian::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-19',
+            'pembelian_status' => 'dipesan',
+        ]);
+        Invoice::query()->create([
+            'pembelian_id' => $purchase->pembelian_id,
+            'invoice_nomor' => 'INV-PO-GUARD-'.uniqid(),
+            'tgl' => '2035-08-20',
+            'total' => 100000,
+            'invoice_file' => null,
+        ]);
+
+        $this->deleteJson("/api/v1/pembelian/{$purchase->pembelian_id}")
+            ->assertConflict()
+            ->assertJsonPath(
+                'message',
+                'PO tidak dapat dihapus karena sudah memiliki invoice atau distribusi barang.'
+            );
+        $this->assertDatabaseHas('pembelian', ['pembelian_id' => $purchase->pembelian_id]);
+    }
+
     private function createUser(): User
     {
         $role = Role::query()->create([
@@ -165,7 +327,6 @@ class PembelianApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon Pembelian API',
             'email' => uniqid('purchase-api-', true).'@example.test',
             'password' => 'password',
         ]);
@@ -176,14 +337,15 @@ class PembelianApiTest extends TestCase
         string $date,
         string $status,
         string $item,
-        int $quantity
+        int $quantity,
+        int $budget = 10_000_000
     ): PermohonanPengadaan {
         $request = PermohonanPengadaan::query()->create([
             'user_id' => $user->user_id,
             'unit_pemohon' => 'Unit Pembelian API',
             'tgl_pengajuan' => $date,
             'alasan' => 'Kebutuhan pengujian '.$item,
-            'estimasi_anggaran' => 10_000_000,
+            'estimasi_anggaran' => $budget,
             'prioritas' => 'sedang',
             'permohonan_status' => $status,
         ]);
@@ -196,5 +358,21 @@ class PembelianApiTest extends TestCase
         ]);
 
         return $request;
+    }
+
+    private function createApproval(
+        PermohonanPengadaan $request,
+        User $user,
+        int $level,
+        bool $requiresWr2 = false
+    ): ApprovalPengadaan {
+        return ApprovalPengadaan::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'user_id' => $user->user_id,
+            'approval_level' => $level,
+            'approval_status' => 'disetujui',
+            'perlu_approval_wr2' => $requiresWr2,
+            'diputuskan_pada' => now(),
+        ]);
     }
 }

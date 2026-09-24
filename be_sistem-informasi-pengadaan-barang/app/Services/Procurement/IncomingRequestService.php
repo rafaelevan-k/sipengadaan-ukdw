@@ -52,72 +52,43 @@ class IncomingRequestService
         'menunggu_approval_wr2',
     ];
 
+    private const APPROVAL_STATUSES_SUDAH_DIPUTUSKAN = [
+        'disetujui',
+        'approve',
+        'approved',
+        'ditolak',
+        'tolak',
+        'rejected',
+    ];
+
     /**
      * @param  array<string, mixed>  $filters
      * @return Collection<int, PermohonanPengadaan>
      */
     public function daftar(array $filters): Collection
     {
-        $query = $this->queryDenganRelasi();
+        $pagination = $this->paginationFor($filters);
 
-        if (! empty($filters['q'])) {
-            $search = trim((string) $filters['q']);
-            $possibleId = $this->extractId($search);
-
-            $query->where(function (Builder $query) use ($search, $possibleId): void {
-                $query
-                    ->where('alasan', 'like', "%{$search}%")
-                    ->orWhere('unit_pemohon', 'like', "%{$search}%")
-                    ->orWhereHas('user', fn (Builder $user) => $user
-                        ->where('user_name', 'like', "%{$search}%"))
-                    ->orWhereHas('detailBarangPengadaan', fn (Builder $detail) => $detail
-                        ->where('nama_barang', 'like', "%{$search}%"));
-
-                if ($possibleId !== null) {
-                    $query->orWhere('permohonan_id', $possibleId);
-                }
-            });
-        }
-
-        if (! empty($filters['status'])) {
-            $query->whereIn('permohonan_status', $this->statusVariants((string) $filters['status']));
-        }
-
-        if (! empty($filters['unit'])) {
-            $unit = trim((string) $filters['unit']);
-            $query->where(function (Builder $query) use ($unit): void {
-                $query
-                    ->where('unit_pemohon', $unit)
-                    ->orWhere(function (Builder $fallback) use ($unit): void {
-                        $fallback
-                            ->whereNull('unit_pemohon')
-                            ->whereHas('user', fn (Builder $user) => $user->where('user_name', $unit));
-                    });
-            });
-        }
-
-        if (! empty($filters['prioritas'])) {
-            $query->whereRaw('LOWER(prioritas) = ?', [$filters['prioritas']]);
-        }
-
-        return $query
+        return $this->filteredQuery($filters)
             ->orderByDesc('tgl_pengajuan')
             ->orderByDesc('permohonan_id')
-            ->limit((int) ($filters['limit'] ?? 100))
+            ->forPage($pagination['current_page'], $pagination['per_page'])
             ->get();
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function metadata(): array
+    public function metadata(array $filters = []): array
     {
-        $activeSlaRequests = $this->activeSlaRequests();
+        $pagination = $this->paginationFor($filters);
+        $activeSlaRequests = $this->activeSlaRequests($filters['scope'] ?? null);
         $urgentSlaRequests = $activeSlaRequests
             ->filter(fn (PermohonanPengadaan $request): bool => (int) $request->ringkasanSla()['days_remaining'] <= 1
             );
-        $urgent = $this->untouchedVerificationRequests($urgentSlaRequests)
-            ->sort(fn (PermohonanPengadaan $left, PermohonanPengadaan $right): int => $this->compareUrgentRequests($left, $right));
+        $urgent = $this->pendingKepalaBiro2Requests($activeSlaRequests)
+            ->sort(fn (PermohonanPengadaan $left, PermohonanPengadaan $right): int => $this->compareOldestRequests($left, $right));
 
         return [
             'summary' => [
@@ -132,6 +103,9 @@ class IncomingRequestService
                 ->take(3)
                 ->map(fn (PermohonanPengadaan $request): array => $this->urgentItem($request))
                 ->values(),
+            'total' => $pagination['total'],
+            'limit' => $pagination['per_page'],
+            'pagination' => $pagination,
             'filters' => [
                 'units' => PermohonanPengadaan::query()
                     ->whereNotNull('unit_pemohon')
@@ -186,10 +160,19 @@ class IncomingRequestService
                 throw new DomainException('WR2 tidak dapat melakukan self-approval atas permohonan yang dibuat sendiri.');
             }
 
+            if ($approvalLevel === ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2
+                && ! $lockedRequest->requiresWr2Approval()) {
+                throw new DomainException(
+                    'Permohonan ini tidak memenuhi ambang nominal untuk approval Wakil Rektor 2.'
+                );
+            }
+
             $decision = (string) $data['keputusan'];
+            // WR2 routing is a server-side business rule. The client may not
+            // opt a request in or out of the additional approval stage.
             $requiresWr2 = $approvalLevel === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
                 && $decision === 'disetujui'
-                && (bool) ($data['perlu_approval_wr2'] ?? false);
+                && $lockedRequest->requiresWr2Approval();
 
             ApprovalPengadaan::query()->updateOrCreate(
                 [
@@ -245,7 +228,7 @@ class IncomingRequestService
 
             $this->auditLog->record([
                 'user_id' => $actor?->user_id,
-                'actor_name' => $actor?->user_name ?? $this->decisionRoleLabel($decisionRole),
+                'actor_name' => $actor?->email ?? $this->decisionRoleLabel($decisionRole),
                 'actor_role' => $actor?->role?->role_name ?? $this->decisionRoleLabel($decisionRole),
                 'module' => 'approval',
                 'action' => $action,
@@ -355,9 +338,89 @@ class IncomingRequestService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function filteredQuery(array $filters): Builder
+    {
+        $query = $this->queryDenganRelasi();
+
+        if (($filters['scope'] ?? null) === 'approval_wr2') {
+            $query
+                ->whereIn('permohonan_status', $this->statusVariants('menunggu_approval_wr2'))
+                ->where('estimasi_anggaran', '>', PermohonanPengadaan::WR2_APPROVAL_THRESHOLD);
+        }
+
+        if (! empty($filters['q'])) {
+            $search = trim((string) $filters['q']);
+            $possibleId = $this->extractId($search);
+
+            $query->where(function (Builder $query) use ($search, $possibleId): void {
+                $query
+                    ->where('alasan', 'like', "%{$search}%")
+                    ->orWhere('unit_pemohon', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn (Builder $user) => $user
+                        ->where('email', 'like', "%{$search}%"))
+                    ->orWhereHas('detailBarangPengadaan', fn (Builder $detail) => $detail
+                        ->where('nama_barang', 'like', "%{$search}%"));
+
+                if ($possibleId !== null) {
+                    $query->orWhere('permohonan_id', $possibleId);
+                }
+            });
+        }
+
+        if (! empty($filters['status'])) {
+            $query->whereIn('permohonan_status', $this->statusVariants((string) $filters['status']));
+        }
+
+        if (! empty($filters['unit'])) {
+            $unit = trim((string) $filters['unit']);
+            $query->where(function (Builder $query) use ($unit): void {
+                $query
+                    ->where('unit_pemohon', $unit)
+                    ->orWhere(function (Builder $fallback) use ($unit): void {
+                        $fallback
+                            ->whereNull('unit_pemohon')
+                            ->whereHas('user', fn (Builder $user) => $user->where('email', $unit));
+                    });
+            });
+        }
+
+        if (! empty($filters['prioritas'])) {
+            $query->whereRaw('LOWER(prioritas) = ?', [$filters['prioritas']]);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{current_page: int, per_page: int, total: int, last_page: int, from: int|null, to: int|null}
+     */
+    private function paginationFor(array $filters): array
+    {
+        $page = max((int) ($filters['page'] ?? 1), 1);
+        $limit = min(max((int) ($filters['limit'] ?? 10), 1), 100);
+        $total = (clone $this->filteredQuery($filters))->count();
+        $lastPage = max((int) ceil($total / $limit), 1);
+        $currentPage = min($page, $lastPage);
+        $from = $total > 0 ? (($currentPage - 1) * $limit) + 1 : null;
+        $to = $total > 0 ? min($from + $limit - 1, $total) : null;
+
+        return [
+            'current_page' => $currentPage,
+            'per_page' => $limit,
+            'total' => $total,
+            'last_page' => $lastPage,
+            'from' => $from,
+            'to' => $to,
+        ];
+    }
+
+    /**
      * @return Collection<int, PermohonanPengadaan>
      */
-    private function activeSlaRequests(): Collection
+    private function activeSlaRequests(?string $scope = null): Collection
     {
         $statuses = collect(PermohonanPengadaan::STATUS_AKTIF_SLA)
             ->flatMap(fn (string $status): array => $this->statusVariants($status))
@@ -365,49 +428,58 @@ class IncomingRequestService
             ->values()
             ->all();
 
-        return $this->queryDenganRelasi()
-            ->whereIn('permohonan_status', $statuses)
-            ->get();
+        $query = $this->queryDenganRelasi()
+            ->whereIn('permohonan_status', $statuses);
+
+        if ($scope === 'approval_wr2') {
+            $query
+                ->whereIn('permohonan_status', $this->statusVariants('menunggu_approval_wr2'))
+                ->where('estimasi_anggaran', '>', PermohonanPengadaan::WR2_APPROVAL_THRESHOLD);
+        }
+
+        return $query->get();
     }
 
     /**
-     * The urgent panel is reserved for requests that have not entered a
-     * checking or approval activity yet. The initial Biro 2 verification
-     * stages are represented by the request status, while an approval record
-     * is the persisted activity marker for a decision.
+     * Return the oldest requests waiting for a Head of Bureau 2 decision.
+     *
+     * The request status is the primary workflow guard. The approval-level
+     * check also protects the panel from legacy records that still expose a
+     * pending status after a Head of Bureau 2 decision was recorded.
      *
      * @param  Collection<int, PermohonanPengadaan>  $requests
      * @return Collection<int, PermohonanPengadaan>
      */
-    private function untouchedVerificationRequests(Collection $requests): Collection
+    private function pendingKepalaBiro2Requests(Collection $requests): Collection
     {
         return $requests
             ->filter(function (PermohonanPengadaan $request): bool {
-                return in_array($request->statusNormal(), [
-                    'diajukan',
-                    'menunggu_verifikasi_biro_2',
-                ], true) && $request->approvalPengadaan->isEmpty();
+                if ($request->statusNormal() !== 'menunggu_approval_kepala_biro_2') {
+                    return false;
+                }
+
+                return ! $request->approvalPengadaan->contains(
+                    fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
+                        && in_array(
+                            strtolower(trim((string) $approval->approval_status)),
+                            self::APPROVAL_STATUSES_SUDAH_DIPUTUSKAN,
+                            true
+                        )
+                );
             })
             ->values();
     }
 
-    private function compareUrgentRequests(PermohonanPengadaan $left, PermohonanPengadaan $right): int
+    private function compareOldestRequests(PermohonanPengadaan $left, PermohonanPengadaan $right): int
     {
-        $leftRemaining = (int) $left->ringkasanSla()['days_remaining'];
-        $rightRemaining = (int) $right->ringkasanSla()['days_remaining'];
-
-        if ($leftRemaining !== $rightRemaining) {
-            return $leftRemaining <=> $rightRemaining;
-        }
-
         $leftDate = $left->tgl_pengajuan?->getTimestamp() ?? 0;
         $rightDate = $right->tgl_pengajuan?->getTimestamp() ?? 0;
 
         if ($leftDate !== $rightDate) {
-            return $rightDate <=> $leftDate;
+            return $leftDate <=> $rightDate;
         }
 
-        return $right->permohonan_id <=> $left->permohonan_id;
+        return $left->permohonan_id <=> $right->permohonan_id;
     }
 
     private function countByStatus(string $status, bool $includeSubmitted = false): int
@@ -461,7 +533,7 @@ class IncomingRequestService
         return [
             'id' => $request->kodePermohonan(),
             'barang' => $mainItem?->nama_barang ?? '—',
-            'unit' => $request->unit_pemohon ?: $request->user?->user_name ?: '—',
+            'unit' => $request->unit_pemohon ?: $request->user?->email ?: '—',
             'sla' => match (true) {
                 $remaining < 0 => 'Terlambat '.abs($remaining).' Hari',
                 $remaining === 0 => 'Jatuh Tempo Hari Ini',
@@ -470,7 +542,7 @@ class IncomingRequestService
             'slaOverdue' => (bool) $sla['overdue'],
             'stage' => match ($request->statusNormal()) {
                 'diajukan', 'menunggu_verifikasi_biro_2' => 'Verif. Biro 2',
-                'menunggu_approval_kepala_biro_2' => 'App. Kepala Biro',
+                'menunggu_approval_kepala_biro_2' => 'Pending Kepala Biro 2',
                 'menunggu_approval_wr2' => 'App. WR2',
                 default => '—',
             },

@@ -2,6 +2,7 @@
 
 namespace App\Services\Procurement;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -81,7 +82,7 @@ class UnitPemohonStatusService
             'meta' => [
                 'profile' => [
                     'user_id' => $user->user_id,
-                    'name' => $user->user_name,
+                    'name' => $user->email,
                     'unit' => $this->unitLabel($user->unit_pemohon ?: 'Wakil Rektor 2'),
                     'unit_code' => $user->unit_pemohon,
                 ],
@@ -102,6 +103,7 @@ class UnitPemohonStatusService
                     'diproses_pembelian' => 'Diproses Pembelian',
                     'siap_distribusi' => 'Siap Distribusi',
                     'dikirim' => 'Dikirim',
+                    'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
                     'selesai' => 'Selesai',
                     'ditolak' => 'Ditolak',
                     'dibatalkan' => 'Dibatalkan',
@@ -170,7 +172,7 @@ class UnitPemohonStatusService
                 ->where('alasan', 'like', "%{$search}%")
                 ->orWhere('unit_pemohon', 'like', "%{$search}%")
                 ->orWhereHas('user', fn (Builder $user): Builder => $user
-                    ->where('user_name', 'like', "%{$search}%"))
+                    ->where('email', 'like', "%{$search}%"))
                 ->orWhereHas('detailBarangPengadaan', fn (Builder $detail): Builder => $detail
                     ->where('nama_barang', 'like', "%{$search}%"));
 
@@ -217,8 +219,8 @@ class UnitPemohonStatusService
             'user_id' => $request->user_id,
             'unit' => $this->unitLabel($unitCode),
             'unit_code' => $unitCode,
-            'pengaju' => $request->nama_pengaju ?: $request->user?->user_name,
-            'nama_pengaju' => $request->nama_pengaju,
+            'pengaju' => $request->rolePengaju(),
+            'nama_pengaju' => $request->rolePengaju(),
             'nomor_tor_kas_bon_permintaan' => $request->nomor_tor_kas_bon_permintaan,
             'tanggal_tor_kas_bon_permintaan' => $request->tanggal_tor_kas_bon_permintaan?->toDateString(),
             'kode_budget_coa' => $request->kode_budget_coa,
@@ -238,6 +240,7 @@ class UnitPemohonStatusService
             'catatan' => $request->catatan,
             'anggaran' => 'Rp '.number_format((int) $request->estimasi_anggaran, 0, ',', '.'),
             'estimasi_anggaran' => (int) $request->estimasi_anggaran,
+            'requires_wr2_approval' => $request->requiresWr2Approval(),
             'prioritas' => ucfirst($request->prioritasNormal()),
             'prioritas_code' => $request->prioritasNormal(),
             'status' => $this->displayStatus($statusCode, $distributionStatus),
@@ -282,9 +285,11 @@ class UnitPemohonStatusService
                 'level_code' => $item->levelCode(),
                 'level_label' => $item->levelLabel(),
                 'status' => $item->approval_status,
-                'pemberi_keputusan' => $item->user?->user_name,
+                'pemberi_keputusan' => $item->user?->email,
                 'catatan' => $item->catatan,
-                'perlu_approval_wr2' => (bool) $item->perlu_approval_wr2,
+                'perlu_approval_wr2' => (int) $item->approval_level === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
+                    ? $request->requiresWr2Approval()
+                    : (bool) $item->perlu_approval_wr2,
                 'diputuskan_pada' => $item->diputuskan_pada?->toIso8601String(),
             ])->values()->all(),
             'pembelian' => $activePurchases
@@ -354,6 +359,7 @@ class UnitPemohonStatusService
         return match ($distributionStatus) {
             'siap_distribusi' => 'Siap Distribusi',
             'dikirim' => 'Dikirim',
+            'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
             'diterima_unit' => 'Selesai',
             default => match ($requestStatus) {
                 'diajukan', 'menunggu_verifikasi_biro_2' => 'Menunggu Verifikasi',
@@ -379,7 +385,7 @@ class UnitPemohonStatusService
     ): string {
         return match (true) {
             $distributionStatus === 'siap_distribusi' => 'Gudang / Biro 2',
-            $distributionStatus === 'dikirim' => 'Unit Pemohon',
+            in_array($distributionStatus, ['dikirim', 'sedang_dalam_proses_distribusi'], true) => 'Unit Pemohon',
             $distributionStatus === 'diterima_unit' => '—',
             in_array($requestStatus, ['diajukan', 'menunggu_verifikasi_biro_2'], true) => 'Biro 2',
             $requestStatus === 'menunggu_approval_kepala_biro_2' => 'Kepala Biro 2',
@@ -406,7 +412,10 @@ class UnitPemohonStatusService
 
     private function normaliseDistributionStatus(?string $status): string
     {
-        return strtolower(str_replace(' ', '_', trim((string) $status)));
+        return match (strtolower(trim((string) $status))) {
+            'sedang dalam proses distribusi', 'sedang_dalam_proses_distribusi' => 'sedang_dalam_proses_distribusi',
+            default => strtolower(str_replace(' ', '_', trim((string) $status))),
+        };
     }
 
     private function normaliseStatusFilter(mixed $status): string

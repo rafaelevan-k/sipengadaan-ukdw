@@ -19,9 +19,6 @@ export interface AnggaranUnitPayload {
   nama_unit: string
   tahun_anggaran: number
   total_anggaran: number
-  total_permohonan: number
-  total_disetujui: number
-  realisasi_pembelian: number
 }
 
 interface CollectionResponse {

@@ -23,6 +23,7 @@ class IndexDistributionRequest extends FormRequest
             'status' => ['nullable', 'string', 'max:100'],
             'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,user_id'],
             'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
+            'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }

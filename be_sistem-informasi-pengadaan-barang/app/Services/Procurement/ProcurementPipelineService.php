@@ -79,6 +79,8 @@ class ProcurementPipelineService
         'Siap Distribusi',
         'dikirim',
         'Dikirim',
+        'sedang_dalam_proses_distribusi',
+        'Sedang Dalam Proses Distribusi',
         'tertunda',
         'Tertunda',
     ];
@@ -161,6 +163,10 @@ class ProcurementPipelineService
             $status = $request->statusNormal();
 
             if (! array_key_exists($status, $counts)) {
+                continue;
+            }
+
+            if ($status === 'menunggu_approval_wr2' && ! $request->requiresWr2Approval()) {
                 continue;
             }
 

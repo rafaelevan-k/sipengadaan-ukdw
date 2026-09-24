@@ -261,7 +261,6 @@ class UnitPemohonStatusApiTest extends TestCase
     {
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
             'unit_pemohon' => $unit,
             'email' => $email,
             'password' => 'password',

@@ -100,10 +100,10 @@ class AuditLogService
 
         $attributes = [
             'user_id' => $user?->user_id,
-            'actor_name' => trim((string) ($authenticatedUser?->user_name
+            'actor_name' => trim((string) ($authenticatedUser?->email
                 ?? $data['actor_name']
                 ?? $data['actor']
-                ?? $user?->user_name
+                ?? $user?->email
                 ?? 'Sistem')),
             'actor_role' => $authenticatedUser?->role?->role_name
                 ?? $data['actor_role']
@@ -236,7 +236,7 @@ class AuditLogService
                 ->orWhere('reference', 'like', "%{$search}%")
                 ->orWhere('description', 'like', "%{$search}%")
                 ->orWhereHas('user', fn (Builder $user): Builder => $user
-                    ->where('user_name', 'like', "%{$search}%"));
+                    ->where('email', 'like', "%{$search}%"));
         });
     }
 

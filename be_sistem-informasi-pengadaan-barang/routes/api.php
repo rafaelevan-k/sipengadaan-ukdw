@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\UnitKerjaController;
 use App\Http\Controllers\Api\V1\UnitPemohonDashboardController;
 use App\Http\Controllers\Api\V1\VerifikasiKerusakanController;
+use App\Http\Controllers\Api\V1\Wr2DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -51,6 +52,15 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/dashboard/kasir', KasirDashboardController::class)
             ->middleware('role:kepala_biro_2,unit_kasir')
             ->name('api.v1.dashboard.kasir');
+        Route::get('/dashboard/wr2', Wr2DashboardController::class)
+            ->middleware('role:wakil_rektor_2')
+            ->name('api.v1.dashboard.wr2');
+        Route::get('/krt/laporan-masuk', [LaporanKerusakanController::class, 'incomingForKrt'])
+            ->middleware('role:unit_krt')
+            ->name('api.v1.krt.laporan-masuk.index');
+        Route::get('/krt/laporan-masuk/{laporanKerusakan}', [LaporanKerusakanController::class, 'incomingDetailForKrt'])
+            ->middleware('role:unit_krt')
+            ->name('api.v1.krt.laporan-masuk.show');
         Route::get('/audit-log', [AuditLogController::class, 'index'])
             ->middleware('role:kepala_biro_2')
             ->name('api.v1.audit-log.index');
@@ -111,9 +121,21 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/pembelian', [PembelianController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_kasir')
             ->name('api.v1.pembelian.index');
+        Route::post('/pembelian', [PembelianController::class, 'store'])
+            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->name('api.v1.pembelian.store');
+        Route::put('/pembelian/{pembelian}', [PembelianController::class, 'update'])
+            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->name('api.v1.pembelian.update');
+        Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])
+            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->name('api.v1.pembelian.destroy');
         Route::get('/distribusi-barang', [DistribusiBarangController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_pemohon')
             ->name('api.v1.distribusi-barang.index');
+        Route::patch('/distribusi-barang/{distribusiBarang}/status', [DistribusiBarangController::class, 'updateStatus'])
+            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->name('api.v1.distribusi-barang.update-status');
         Route::patch('/distribusi-barang/{distribusiBarang}/terima', [DistribusiBarangController::class, 'confirmReceipt'])
             ->middleware('role:unit_pemohon')
             ->name('api.v1.distribusi-barang.confirm-receipt');

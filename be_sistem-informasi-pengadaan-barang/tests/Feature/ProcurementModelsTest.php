@@ -26,7 +26,6 @@ class ProcurementModelsTest extends TestCase
         $role = Role::query()->create(['role_name' => 'Unit Pemohon']);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon FTI',
             'email' => 'pemohon@example.test',
             'password' => 'password',
         ]);

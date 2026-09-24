@@ -185,8 +185,6 @@ class KasirPaymentHistoryApiTest extends TestCase
         ]);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon '.$label,
-            'nik' => '91'.random_int(10000000, 99999999),
             'unit_pemohon' => 'Unit '.$label,
             'email' => uniqid('payment-history-', true).'@example.test',
             'password' => 'password',
@@ -229,8 +227,6 @@ class KasirPaymentHistoryApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
-            'nik' => '92'.random_int(10000000, 99999999),
             'email' => uniqid('payment-history-account-', true).'@example.test',
             'password' => 'password',
         ]);

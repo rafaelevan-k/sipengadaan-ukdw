@@ -3,6 +3,7 @@
 namespace App\Services\Procurement;
 
 use App\Models\DistribusiBarang;
+use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\User;
@@ -22,6 +23,11 @@ class DistributionMonitoringService
         'menunggu_distribusi' => ['menunggu_distribusi', 'Menunggu Distribusi', 'menunggu distribusi'],
         'siap_distribusi' => ['siap_distribusi', 'Siap Distribusi', 'siap distribusi'],
         'dikirim' => ['dikirim', 'Dikirim'],
+        'sedang_dalam_proses_distribusi' => [
+            'sedang_dalam_proses_distribusi',
+            'Sedang Dalam Proses Distribusi',
+            'sedang dalam proses distribusi',
+        ],
         'diterima_unit' => ['diterima_unit', 'Diterima Unit', 'diterima unit'],
         'tertunda' => ['tertunda', 'Tertunda'],
     ];
@@ -33,6 +39,7 @@ class DistributionMonitoringService
         'menunggu_distribusi' => 'Menunggu Distribusi',
         'siap_distribusi' => 'Siap Distribusi',
         'dikirim' => 'Dikirim',
+        'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
         'diterima_unit' => 'Diterima Unit',
         'tertunda' => 'Tertunda',
     ];
@@ -41,10 +48,22 @@ class DistributionMonitoringService
         'menunggu_distribusi',
         'siap_distribusi',
         'dikirim',
+        'sedang_dalam_proses_distribusi',
         'tertunda',
     ];
 
-    private const STATUS_PEMBELIAN_DIBATALKAN = ['dibatalkan', 'Dibatalkan'];
+    private const STATUS_TERLIHAT_UNIT_PEMOHON = [
+        'dikirim',
+        'sedang_dalam_proses_distribusi',
+        'diterima_unit',
+    ];
+
+    private const STATUS_PEMBELIAN_SELESAI = [
+        'selesai',
+        'Selesai',
+        'po_selesai',
+        'PO Selesai',
+    ];
 
     public function __construct(
         private readonly UnitPemohonIdentityService $identity,
@@ -57,30 +76,37 @@ class DistributionMonitoringService
      */
     public function daftar(array $filters = []): array
     {
+        $this->syncCompletedPurchaseDistributions();
+
         $authenticatedUser = auth()->user();
         $isUnitPemohon = $authenticatedUser instanceof User
             && $authenticatedUser->role?->code() === Role::UNIT_PEMOHON;
         $user = $isUnitPemohon || ($filters['scope'] ?? null) === 'saya'
             ? $this->identity->requireUnitPemohon($filters)
             : null;
-        $rows = $this->distributionQuery($filters, $user)
+        $query = $this->distributionQuery($filters, $user);
+        $total = (clone $query)->count();
+        $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
+        $pagination = $this->paginationFor($total, $filters, $limit);
+        $rows = $query
+            ->forPage($pagination['current_page'], $limit)
             ->get()
             ->map(fn (DistribusiBarang $distribution): array => $this->distributionRow($distribution));
-        $limit = (int) ($filters['limit'] ?? 100);
 
         return [
-            'items' => $rows->slice(0, $limit)->values()->all(),
+            'items' => $rows->values()->all(),
             'meta' => [
                 'profile' => $user ? [
                     'user_id' => $user->user_id,
-                    'name' => $user->user_name,
+                    'name' => $user->email,
                     'unit' => $user->unit_pemohon,
                     'unit_code' => $user->unit_pemohon,
                     'role' => $user->role?->role_name,
                 ] : null,
                 'summary' => $this->summary($user),
-                'total' => $rows->count(),
+                'total' => $total,
                 'limit' => $limit,
+                'pagination' => $pagination,
                 'scope' => $user ? 'saya' : 'semua',
                 'statuses' => self::STATUS_LABELS,
                 'generated_at' => now()->toIso8601String(),
@@ -118,10 +144,16 @@ class DistributionMonitoringService
                 throw new DomainException('Distribusi dari pembelian yang dibatalkan tidak dapat dikonfirmasi.');
             }
 
+            if ($this->normalisePurchaseStatus($purchase->pembelian_status) !== 'selesai') {
+                throw new DomainException('Distribusi hanya dapat dikonfirmasi setelah PO berstatus selesai.');
+            }
+
             $status = $this->normaliseStatus((string) $distribution->distribusi_status);
 
-            if (! in_array($status, ['siap_distribusi', 'dikirim'], true)) {
-                throw new DomainException('Distribusi hanya dapat dikonfirmasi saat berstatus Siap Distribusi atau Dikirim.');
+            if (! in_array($status, ['dikirim', 'sedang_dalam_proses_distribusi'], true)) {
+                throw new DomainException(
+                    'Distribusi hanya dapat dikonfirmasi saat berstatus Dikirim atau Sedang Dalam Proses Distribusi.'
+                );
             }
 
             $distribution->update([
@@ -137,7 +169,7 @@ class DistributionMonitoringService
             );
             $this->auditLog->record([
                 'user_id' => $user->user_id,
-                'actor_name' => $user->user_name,
+                'actor_name' => $user->email,
                 'actor_role' => $user->role?->role_name ?? 'Unit Pemohon',
                 'module' => 'distribusi',
                 'action' => 'receive',
@@ -162,11 +194,15 @@ class DistributionMonitoringService
     {
         $query = DistribusiBarang::query()
             ->whereHas('pembelian', fn (Builder $purchase): Builder => $purchase
-                ->whereNotIn('pembelian_status', self::STATUS_PEMBELIAN_DIBATALKAN));
+                ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI));
 
         if ($user !== null) {
             $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $request
                 ->where('user_id', $user->user_id));
+            $query->whereIn(
+                'distribusi_status',
+                $this->statusVariants(self::STATUS_TERLIHAT_UNIT_PEMOHON)
+            );
         }
 
         $counts = $query->pluck('distribusi_status')
@@ -199,13 +235,17 @@ class DistributionMonitoringService
                 'pembelian.permohonanPengadaan.detailBarangPengadaan',
             ])
             ->whereHas('pembelian', fn (Builder $purchase): Builder => $purchase
-                ->whereNotIn('pembelian_status', self::STATUS_PEMBELIAN_DIBATALKAN))
+                ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI))
             ->orderByDesc('distribusi_tgl')
             ->orderByDesc('distribusi_id');
 
         if ($user !== null) {
             $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $request
                 ->where('user_id', $user->user_id));
+            $query->whereIn(
+                'distribusi_status',
+                $this->statusVariants(self::STATUS_TERLIHAT_UNIT_PEMOHON)
+            );
         }
 
         if (! empty($filters['status'])) {
@@ -257,6 +297,8 @@ class DistributionMonitoringService
                 ?? ucfirst(str_replace('_', ' ', $status)),
             'statusCode' => $status,
             'active' => in_array($status, self::STATUS_AKTIF, true),
+            'can_update_status' => $status === 'siap_distribusi'
+                && $this->normalisePurchaseStatus($purchase?->pembelian_status) === 'selesai',
             'supplier_id' => $purchase?->supplier_id,
             'supplier_code' => $purchase?->supplier?->kodeSupplier(),
             'supplier' => $purchase?->supplier?->supplier_name ?? '—',
@@ -339,6 +381,7 @@ class DistributionMonitoringService
             'menunggu distribusi', 'menunggu_distribusi' => 'menunggu_distribusi',
             'siap distribusi', 'siap_distribusi' => 'siap_distribusi',
             'dikirim' => 'dikirim',
+            'sedang dalam proses distribusi', 'sedang_dalam_proses_distribusi' => 'sedang_dalam_proses_distribusi',
             'diterima unit', 'diterima_unit' => 'diterima_unit',
             'tertunda' => 'tertunda',
             'aktif' => 'aktif',
@@ -353,10 +396,158 @@ class DistributionMonitoringService
             'dipesan' => 'dipesan',
             'diproses' => 'diproses',
             'barang diterima', 'barang_diterima' => 'barang_diterima',
-            'selesai' => 'selesai',
+            'selesai', 'po selesai', 'po_selesai' => 'selesai',
             'dibatalkan' => 'dibatalkan',
             default => strtolower(str_replace(' ', '_', trim((string) $status))),
         };
+    }
+
+    /**
+     * Create the first distribution record when a purchase is completed.
+     * The purchase row is locked so repeated updates or page loads cannot
+     * create duplicate automatic distribution records for the same purchase.
+     */
+    public function ensureCompletedPurchaseDistribution(
+        Pembelian $purchase,
+        bool $recordAudit = false,
+    ): ?DistribusiBarang {
+        return DB::transaction(function () use ($purchase, $recordAudit): ?DistribusiBarang {
+            $lockedPurchase = Pembelian::query()
+                ->with('permohonanPengadaan')
+                ->lockForUpdate()
+                ->findOrFail($purchase->pembelian_id);
+
+            if ($this->normalisePurchaseStatus($lockedPurchase->pembelian_status) !== 'selesai') {
+                return null;
+            }
+
+            $request = $lockedPurchase->permohonanPengadaan;
+            $recipient = trim((string) $request?->unit_pemohon);
+
+            if ($request === null || $recipient === '') {
+                return null;
+            }
+
+            $distribution = $lockedPurchase->distribusiBarang()
+                ->orderBy('distribusi_id')
+                ->first();
+
+            if ($distribution !== null) {
+                if ($this->normaliseStatus((string) $distribution->distribusi_status) === 'menunggu_distribusi') {
+                    $distribution->update(['distribusi_status' => 'siap_distribusi']);
+                }
+
+                return $distribution;
+            }
+
+            $distribution = $lockedPurchase->distribusiBarang()->create([
+                'distribusi_tgl' => now()->toDateString(),
+                'penerima' => $recipient,
+                'distribusi_status' => 'siap_distribusi',
+            ]);
+
+            if ($recordAudit) {
+                $reference = $this->distributionCode(
+                    $distribution->distribusi_tgl,
+                    $distribution->distribusi_id
+                );
+                $this->auditLog->record([
+                    'module' => 'distribusi',
+                    'action' => 'create',
+                    'action_label' => 'membuat distribusi otomatis',
+                    'reference' => $reference,
+                    'description' => $reference.' -> PO selesai dan siap didistribusikan.',
+                    'event_key' => 'distribusi.auto.selesai.'.$distribution->distribusi_id,
+                ]);
+            }
+
+            return $distribution;
+        });
+    }
+
+    /**
+     * Backfill completed purchases that were created before the automatic
+     * distribution hook was enabled.
+     */
+    private function syncCompletedPurchaseDistributions(): void
+    {
+        Pembelian::query()
+            ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI)
+            ->whereDoesntHave('distribusiBarang')
+            ->get(['pembelian_id'])
+            ->each(fn (Pembelian $purchase): ?DistribusiBarang =>
+                $this->ensureCompletedPurchaseDistribution($purchase));
+    }
+
+    /**
+     * Move a completed purchase from the warehouse queue to distribution.
+     * Unit Pemohon visibility is intentionally tied to this transition.
+     *
+     * @return array<string, mixed>
+     */
+    public function updateStatus(DistribusiBarang $distribution, string $status): array
+    {
+        $targetStatus = $this->normaliseStatus($status);
+
+        if ($targetStatus !== 'sedang_dalam_proses_distribusi') {
+            throw new DomainException('Status berikutnya harus Sedang Dalam Proses Distribusi.');
+        }
+
+        $updated = DB::transaction(function () use ($distribution, $targetStatus): DistribusiBarang {
+            $lockedDistribution = DistribusiBarang::query()
+                ->with([
+                    'pembelian.supplier',
+                    'pembelian.permohonanPengadaan.detailBarangPengadaan',
+                ])
+                ->lockForUpdate()
+                ->findOrFail($distribution->distribusi_id);
+            $purchase = $lockedDistribution->pembelian;
+
+            if ($purchase === null
+                || $this->normalisePurchaseStatus($purchase->pembelian_status) !== 'selesai') {
+                throw new DomainException('Distribusi hanya dapat diproses setelah PO berstatus selesai.');
+            }
+
+            $currentStatus = $this->normaliseStatus((string) $lockedDistribution->distribusi_status);
+
+            if ($currentStatus === $targetStatus) {
+                return $lockedDistribution;
+            }
+
+            if ($currentStatus !== 'siap_distribusi') {
+                throw new DomainException(
+                    'Status hanya dapat diubah dari Siap Distribusi menjadi Sedang Dalam Proses Distribusi.'
+                );
+            }
+
+            $lockedDistribution->update([
+                'distribusi_status' => $targetStatus,
+            ]);
+
+            $actor = auth()->user();
+            $reference = $this->distributionCode(
+                $lockedDistribution->distribusi_tgl,
+                $lockedDistribution->distribusi_id
+            );
+            $this->auditLog->record([
+                'user_id' => $actor?->user_id,
+                'actor_name' => $actor?->email ?? 'Biro 2',
+                'actor_role' => $actor?->role?->role_name ?? 'Biro 2',
+                'module' => 'distribusi',
+                'action' => 'process',
+                'action_label' => 'memulai proses distribusi',
+                'reference' => $reference,
+                'description' => $reference.' -> status diubah menjadi Sedang Dalam Proses Distribusi.',
+                'event_key' => 'distribusi.proses.'.$lockedDistribution->distribusi_id,
+            ]);
+
+            return $lockedDistribution->refresh()->load([
+                'pembelian.supplier',
+                'pembelian.permohonanPengadaan.detailBarangPengadaan',
+            ]);
+        });
+
+        return $this->distributionRow($updated);
     }
 
     private function completePurchaseAndRequest(PermohonanPengadaan $request): void
@@ -421,5 +612,27 @@ class DistributionMonitoringService
         }
 
         return preg_match('/^\d+$/', $search) === 1 ? (int) $search : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{current_page: int, per_page: int, total: int, last_page: int, from: int|null, to: int|null}
+     */
+    private function paginationFor(int $total, array $filters, int $limit): array
+    {
+        $page = max((int) ($filters['page'] ?? 1), 1);
+        $lastPage = max((int) ceil($total / $limit), 1);
+        $currentPage = min($page, $lastPage);
+        $from = $total > 0 ? (($currentPage - 1) * $limit) + 1 : null;
+        $to = $total > 0 ? min($currentPage * $limit, $total) : null;
+
+        return [
+            'current_page' => $currentPage,
+            'per_page' => $limit,
+            'total' => $total,
+            'last_page' => $lastPage,
+            'from' => $from,
+            'to' => $to,
+        ];
     }
 }

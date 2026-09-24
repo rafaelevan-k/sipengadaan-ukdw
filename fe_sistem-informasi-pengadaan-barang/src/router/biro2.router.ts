@@ -32,7 +32,6 @@ export default [
   { path: '/biro2/kepala/dashboard', name: 'KepalaDashboard', component: DashboardPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/pengajuan-masuk', name: 'KepalaPengajuanMasuk', component: PengajuanMasukPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/monitoring-anggaran', name: 'KepalaMonitoringAnggaran', component: MonitoringAnggaranPage, meta: { allowedRoles: [ROLE_KEPALA] } },
-  { path: '/biro2/kepala/proses-pengadaan', name: 'KepalaProsesPengadaan', component: ProsePengadaanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/pembelian-supplier', name: 'KepalaPembelianSupplier', component: PembelianSupplierPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/data-supplier', name: 'KepalaDataSupplier', component: DataSupplierPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/invoice-pembayaran', name: 'KepalaInvoicePembayaran', component: InvoicePembayaranPage, meta: { allowedRoles: [ROLE_KEPALA] } },

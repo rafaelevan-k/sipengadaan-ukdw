@@ -2,23 +2,39 @@
   <div class="space-y-6">
     <!-- Header -->
     <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm">
-      <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight mb-2">Form Permohonan Pengadaan Barang</h1>
-      <p class="text-sm text-gray-500">Isi formulir di bawah ini untuk mengajukan permohonan pengadaan barang. Pastikan data yang dimasukkan akurat dan lengkap.</p>
+      <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight mb-2">
+        Form Permohonan Pengadaan Barang
+      </h1>
+      <p class="text-sm text-gray-500">
+        Isi formulir di bawah ini untuk mengajukan permohonan pengadaan barang. Pastikan data yang
+        dimasukkan akurat dan lengkap.
+      </p>
     </div>
 
     <!-- Form Wizard Steps (Mobile friendly) -->
     <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
       <!-- Steps Indicator -->
       <div class="bg-gray-50 border-b border-gray-100 p-4 md:p-6">
-        <div class="flex items-center justify-between relative">
-          <div class="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-gray-200 rounded-full z-0"></div>
-          <div class="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-[#2F6B3F] rounded-full z-0 transition-all duration-300" :style="{ width: `${(currentStep / totalSteps) * 100}%` }"></div>
-          
-          <div v-for="step in totalSteps" :key="step" 
-               class="relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors"
-               :class="step <= currentStep ? 'bg-[#2F6B3F] text-white border-2 border-[#2F6B3F]' : 'bg-white text-gray-400 border-2 border-gray-200'">
-            {{ step }}
-          </div>
+        <div class="flex items-center">
+          <template v-for="step in totalSteps" :key="step">
+            <div
+              class="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors"
+              :class="
+                step <= currentStep
+                  ? 'bg-[#2F6B3F] text-white border-2 border-[#2F6B3F]'
+                  : 'bg-white text-gray-400 border-2 border-gray-200'
+              "
+            >
+              {{ step }}
+            </div>
+
+            <div
+              v-if="step < totalSteps"
+              class="mx-1 h-1 min-w-0 flex-1 rounded-full transition-colors duration-300 md:mx-2"
+              :class="step < currentStep ? 'bg-[#2F6B3F]' : 'bg-gray-200'"
+              aria-hidden="true"
+            ></div>
+          </template>
         </div>
         <div class="text-center mt-3 text-xs font-bold text-gray-700 uppercase tracking-widest">
           {{ stepTitles[currentStep - 1] }}
@@ -27,54 +43,91 @@
 
       <div class="p-6 md:p-8">
         <form @submit.prevent="submitForm">
-          
           <!-- Step 1: Informasi Pengajuan -->
           <div v-show="currentStep === 1" class="space-y-6 animate-fade-in">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Unit Pemohon <span class="text-rose-500">*</span></label>
-                <input type="text" v-model="form.unit" disabled class="w-full px-4 py-2.5 bg-gray-100 border border-gray-300 rounded-sm text-gray-600 focus:outline-none" />
+                <label class="block text-sm font-bold text-gray-700"
+                  >Unit Pemohon <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="text"
+                  v-model="form.unit"
+                  disabled
+                  class="w-full px-4 py-2.5 bg-gray-100 border border-gray-300 rounded-sm text-gray-600 focus:outline-none"
+                />
               </div>
               <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Nama Pengaju <span class="text-rose-500">*</span></label>
-                <input type="text" v-model="form.namaPengaju" placeholder="Masukkan nama lengkap Anda" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                <label class="block text-sm font-bold text-gray-700"
+                  >No. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="text"
+                  v-model="form.nomorTorKasBonPermintaan"
+                  placeholder="Contoh: TOR/FTI/2026/001"
+                  class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  required
+                />
               </div>
               <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Tanggal Pengajuan <span class="text-rose-500">*</span></label>
-                <input type="date" v-model="form.tanggal" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                <label class="block text-sm font-bold text-gray-700"
+                  >Tgl. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="date"
+                  v-model="form.tanggalTorKasBonPermintaan"
+                  :max="today"
+                  class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  required
+                />
               </div>
               <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Prioritas Kebutuhan <span class="text-rose-500">*</span></label>
-                <select v-model="form.prioritas" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required>
-                  <option value="" disabled>Pilih prioritas</option>
-                  <option value="Rendah">Rendah</option>
-                  <option value="Normal">Normal</option>
-                  <option value="Mendesak">Mendesak</option>
-                </select>
+                <label class="block text-sm font-bold text-gray-700"
+                  >Kode Budget/COA <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="text"
+                  v-model="form.kodeBudgetCoa"
+                  placeholder="Contoh: 5211101"
+                  class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  required
+                />
               </div>
               <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">No. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span></label>
-                <input type="text" v-model="form.nomorTorKasBonPermintaan" placeholder="Contoh: TOR/FTI/2026/001" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                <label class="block text-sm font-bold text-gray-700"
+                  >Nama Kegiatan <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="text"
+                  v-model="form.namaKegiatan"
+                  placeholder="Contoh: Pengadaan perangkat laboratorium"
+                  class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  required
+                />
               </div>
               <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Tgl. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span></label>
-                <input type="date" v-model="form.tanggalTorKasBonPermintaan" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
-              </div>
-              <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Kode Budget/COA <span class="text-rose-500">*</span></label>
-                <input type="text" v-model="form.kodeBudgetCoa" placeholder="Contoh: 5211101" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
-              </div>
-              <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Nama Kegiatan <span class="text-rose-500">*</span></label>
-                <input type="text" v-model="form.namaKegiatan" placeholder="Contoh: Pengadaan perangkat laboratorium" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
-              </div>
-              <div class="space-y-2">
-                <label class="block text-sm font-bold text-gray-700">Tgl. Dibutuhkan <span class="text-rose-500">*</span></label>
-                <input type="date" v-model="form.tanggalDibutuhkan" :min="form.tanggal" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                <label class="block text-sm font-bold text-gray-700"
+                  >Tgl. Dibutuhkan <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="date"
+                  v-model="form.tanggalDibutuhkan"
+                  :min="form.tanggalTorKasBonPermintaan"
+                  class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  required
+                />
               </div>
               <div class="space-y-2 md:col-span-2">
-                <label class="block text-sm font-bold text-gray-700">Tujuan Pengiriman <span class="text-rose-500">*</span></label>
-                <input type="text" v-model="form.tujuanPengiriman" placeholder="Contoh: Gedung Agape Lantai 3, Ruang FTI" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                <label class="block text-sm font-bold text-gray-700"
+                  >Tujuan Pengiriman <span class="text-rose-500">*</span></label
+                >
+                <input
+                  type="text"
+                  v-model="form.tujuanPengiriman"
+                  placeholder="Contoh: Gedung Agape Lantai 3, Ruang FTI"
+                  class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  required
+                />
               </div>
             </div>
           </div>
@@ -82,8 +135,14 @@
           <!-- Step 2: Alasan Pengadaan & Bukti Kerusakan -->
           <div v-show="currentStep === 2" class="space-y-6 animate-fade-in">
             <div class="space-y-2">
-              <label class="block text-sm font-bold text-gray-700">Alasan Pengadaan <span class="text-rose-500">*</span></label>
-              <select v-model="form.alasan" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required>
+              <label class="block text-sm font-bold text-gray-700"
+                >Alasan Pengadaan <span class="text-rose-500">*</span></label
+              >
+              <select
+                v-model="form.alasan"
+                class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                required
+              >
                 <option value="" disabled>Pilih alasan</option>
                 <option value="Barang baru">Barang baru</option>
                 <option value="Penambahan kebutuhan">Penambahan kebutuhan</option>
@@ -94,42 +153,122 @@
             </div>
 
             <!-- Conditional Fields for Barang Rusak -->
-            <div v-if="form.alasan === 'Penggantian barang rusak'" class="bg-rose-50/50 p-5 rounded-sm border border-rose-100 space-y-5">
-              <h3 class="text-xs font-bold text-rose-800 uppercase tracking-widest border-b border-rose-200 pb-2">Detail Kerusakan Barang</h3>
+            <div
+              v-if="form.alasan === 'Penggantian barang rusak'"
+              class="bg-rose-50/50 p-5 rounded-sm border border-rose-100 space-y-5"
+            >
+              <h3
+                class="text-xs font-bold text-rose-800 uppercase tracking-widest border-b border-rose-200 pb-2"
+              >
+                Detail Kerusakan Barang
+              </h3>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div class="space-y-2">
-                  <label class="block text-sm font-bold text-gray-700">Nama Barang Rusak <span class="text-rose-500">*</span></label>
-                  <input type="text" v-model="form.barangRusak.nama" placeholder="Contoh: Monitor Dell 24 inc" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all" :required="form.alasan === 'Penggantian barang rusak'" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Nama Barang Rusak <span class="text-rose-500">*</span></label
+                  >
+                  <input
+                    type="text"
+                    v-model="form.barangRusak.nama"
+                    placeholder="Contoh: Monitor Dell 24 inc"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all"
+                    :required="form.alasan === 'Penggantian barang rusak'"
+                  />
                 </div>
                 <div class="space-y-2">
-                  <label class="block text-sm font-bold text-gray-700">Tanggal Ditemukan Kerusakan <span class="text-rose-500">*</span></label>
-                  <input type="date" v-model="form.barangRusak.tanggal" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all" :required="form.alasan === 'Penggantian barang rusak'" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Tanggal Ditemukan Kerusakan <span class="text-rose-500">*</span></label
+                  >
+                  <input
+                    type="date"
+                    v-model="form.barangRusak.tanggal"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all"
+                    :required="form.alasan === 'Penggantian barang rusak'"
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-2">
-                  <label class="block text-sm font-bold text-gray-700">Lokasi Barang Rusak <span class="text-rose-500">*</span></label>
-                  <input type="text" v-model="form.barangRusak.lokasi" placeholder="Contoh: Gedung Agape Lantai 3, Unit Fakultas Teknologi Informasi" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all" :required="form.alasan === 'Penggantian barang rusak'" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Lokasi Barang Rusak <span class="text-rose-500">*</span></label
+                  >
+                  <input
+                    type="text"
+                    v-model="form.barangRusak.lokasi"
+                    placeholder="Contoh: Gedung Agape Lantai 3, Unit Fakultas Teknologi Informasi"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all"
+                    :required="form.alasan === 'Penggantian barang rusak'"
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-2">
-                  <label class="block text-sm font-bold text-gray-700">Deskripsi Kerusakan <span class="text-rose-500">*</span></label>
-                  <textarea v-model="form.barangRusak.deskripsi" rows="3" placeholder="Jelaskan kondisi kerusakan secara singkat..." class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all resize-none" :required="form.alasan === 'Penggantian barang rusak'"></textarea>
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Deskripsi Kerusakan <span class="text-rose-500">*</span></label
+                  >
+                  <textarea
+                    v-model="form.barangRusak.deskripsi"
+                    rows="3"
+                    placeholder="Jelaskan kondisi kerusakan secara singkat..."
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all resize-none"
+                    :required="form.alasan === 'Penggantian barang rusak'"
+                  ></textarea>
                 </div>
                 <div class="space-y-2 md:col-span-2">
-                  <label class="block text-sm font-bold text-gray-700">Upload Foto Barang Rusak <span class="text-rose-500">*</span></label>
-                  <div class="border-2 border-dashed border-gray-300 rounded-sm p-6 text-center bg-white hover:bg-gray-50 transition-colors cursor-pointer" @click="$refs.fileInput.click()">
-                    <input type="file" ref="fileInput" class="hidden" accept="image/jpeg, image/png, image/jpg" @change="handleFileUpload" :required="form.alasan === 'Penggantian barang rusak' && !photoPreview" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Upload Foto Barang Rusak <span class="text-rose-500">*</span></label
+                  >
+                  <div
+                    class="border-2 border-dashed border-gray-300 rounded-sm p-6 text-center bg-white hover:bg-gray-50 transition-colors cursor-pointer"
+                    @click="$refs.fileInput.click()"
+                  >
+                    <input
+                      type="file"
+                      ref="fileInput"
+                      class="hidden"
+                      accept="image/jpeg, image/png, image/jpg"
+                      @change="handleFileUpload"
+                      :required="form.alasan === 'Penggantian barang rusak' && !photoPreview"
+                    />
                     <div v-if="!photoPreview" class="flex flex-col items-center">
-                      <svg class="w-10 h-10 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                      <svg
+                        class="w-10 h-10 text-gray-400 mb-2"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="1.5"
+                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                        />
+                      </svg>
                       <p class="text-sm text-gray-600 font-bold">Klik untuk upload foto</p>
                       <p class="text-xs text-gray-400 mt-1">JPG, JPEG, PNG (Maks. 5MB)</p>
                     </div>
                     <div v-else class="relative inline-block">
-                      <img :src="photoPreview" alt="Preview" class="max-h-40 rounded-sm shadow-sm border border-gray-200" />
-                      <button @click.stop="removePhoto" type="button" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                      <img
+                        :src="photoPreview"
+                        alt="Preview"
+                        class="max-h-40 rounded-sm shadow-sm border border-gray-200"
+                      />
+                      <button
+                        @click.stop="removePhoto"
+                        type="button"
+                        class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12"
+                          />
+                        </svg>
                       </button>
                     </div>
                   </div>
-                  <p class="text-[11px] text-gray-500 italic mt-1">Lampirkan foto barang yang mengalami kerusakan sebagai bukti pendukung pengajuan.</p>
+                  <p class="text-[11px] text-gray-500 italic mt-1">
+                    Lampirkan foto barang yang mengalami kerusakan sebagai bukti pendukung
+                    pengajuan.
+                  </p>
                 </div>
               </div>
             </div>
@@ -137,25 +276,66 @@
 
           <!-- Step 3: Detail Barang -->
           <div v-show="currentStep === 3" class="space-y-6 animate-fade-in">
-            <div v-for="(item, index) in form.items" :key="index" class="bg-gray-50 p-5 rounded-sm border border-gray-200 relative">
-              <h3 class="text-xs font-bold text-gray-800 uppercase tracking-widest border-b border-gray-200 pb-2 mb-4">Barang #{{ index + 1 }}</h3>
-              
-              <button v-if="form.items.length > 1" @click="removeItem(index)" type="button" class="absolute top-4 right-4 text-rose-500 hover:text-rose-700 bg-rose-50 p-1.5 rounded">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <div
+              v-for="(item, index) in form.items"
+              :key="index"
+              class="bg-gray-50 p-5 rounded-sm border border-gray-200 relative"
+            >
+              <h3
+                class="text-xs font-bold text-gray-800 uppercase tracking-widest border-b border-gray-200 pb-2 mb-4"
+              >
+                Barang #{{ index + 1 }}
+              </h3>
+
+              <button
+                v-if="form.items.length > 1"
+                @click="removeItem(index)"
+                type="button"
+                class="absolute top-4 right-4 text-rose-500 hover:text-rose-700 bg-rose-50 p-1.5 rounded"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                  />
+                </svg>
               </button>
 
               <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div class="space-y-2 md:col-span-6">
-                  <label class="block text-sm font-bold text-gray-700">Nama Barang <span class="text-rose-500">*</span></label>
-                  <input type="text" v-model="item.nama" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Nama Barang <span class="text-rose-500">*</span></label
+                  >
+                  <input
+                    type="text"
+                    v-model="item.nama"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    required
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-3">
-                  <label class="block text-sm font-bold text-gray-700">Jumlah <span class="text-rose-500">*</span></label>
-                  <input type="number" min="1" v-model="item.jumlah" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Jumlah <span class="text-rose-500">*</span></label
+                  >
+                  <input
+                    type="number"
+                    min="1"
+                    v-model="item.jumlah"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    required
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-3">
-                  <label class="block text-sm font-bold text-gray-700">Satuan <span class="text-rose-500">*</span></label>
-                  <select v-model="item.satuan" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required>
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Satuan <span class="text-rose-500">*</span></label
+                  >
+                  <select
+                    v-model="item.satuan"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    required
+                  >
                     <option value="Unit">Unit</option>
                     <option value="Buah">Buah</option>
                     <option value="Set">Set</option>
@@ -165,41 +345,96 @@
                   </select>
                 </div>
                 <div class="space-y-2 md:col-span-12">
-                  <label class="block text-sm font-bold text-gray-700">Spesifikasi Detail <span class="text-rose-500">*</span></label>
-                  <textarea v-model="item.spesifikasi" rows="2" placeholder="Merk, Tipe, Ukuran, Warna, dll..." class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all resize-none" required></textarea>
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Spesifikasi Detail <span class="text-rose-500">*</span></label
+                  >
+                  <textarea
+                    v-model="item.spesifikasi"
+                    rows="2"
+                    placeholder="Merk, Tipe, Ukuran, Warna, dll..."
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all resize-none"
+                    required
+                  ></textarea>
                 </div>
                 <div class="space-y-2 md:col-span-6">
-                  <label class="block text-sm font-bold text-gray-700">Unit Desc. / Merek <span class="text-rose-500">*</span></label>
-                  <input type="text" v-model="item.unitDesc" placeholder="Contoh: Acer, Panasonic, Epson" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" required />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Unit Desc. / Merek <span class="text-rose-500">*</span></label
+                  >
+                  <input
+                    type="text"
+                    v-model="item.unitDesc"
+                    placeholder="Contoh: Acer, Panasonic, Epson"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    required
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-6">
-                  <label class="block text-sm font-bold text-gray-700">Vendor Rekomendasi User</label>
-                  <input type="text" v-model="item.vendorRekomendasiUser" placeholder="Opsional" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Vendor Rekomendasi User</label
+                  >
+                  <input
+                    type="text"
+                    v-model="item.vendorRekomendasiUser"
+                    placeholder="Opsional"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-6">
-                  <label class="block text-sm font-bold text-gray-700">Estimasi Harga Satuan (Rp)</label>
-                  <input type="number" min="0" v-model="item.harga" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Estimasi Harga Satuan (Rp)</label
+                  >
+                  <input
+                    type="number"
+                    min="0"
+                    v-model="item.harga"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  />
                 </div>
                 <div class="space-y-2 md:col-span-6">
-                  <label class="block text-sm font-bold text-gray-700">Catatan Barang (Opsional)</label>
-                  <input type="text" v-model="item.catatan" class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Catatan Barang (Opsional)</label
+                  >
+                  <input
+                    type="text"
+                    v-model="item.catatan"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                  />
                 </div>
               </div>
             </div>
 
-            <button type="button" @click="addItem" class="w-full border-2 border-dashed border-[#2F6B3F]/30 text-[#2F6B3F] font-semibold py-3 rounded-sm hover:bg-[#2F6B3F]/5 transition-colors flex items-center justify-center gap-2">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <button
+              type="button"
+              @click="addItem"
+              class="w-full border-2 border-dashed border-[#2F6B3F]/30 text-[#2F6B3F] font-semibold py-3 rounded-sm hover:bg-[#2F6B3F]/5 transition-colors flex items-center justify-center gap-2"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
               Tambah Barang Lain
             </button>
-            
-            <div class="bg-indigo-50 p-4 rounded-sm border border-indigo-100 flex justify-between items-center">
+
+            <div
+              class="bg-indigo-50 p-4 rounded-sm border border-indigo-100 flex justify-between items-center"
+            >
               <div>
-                <p class="text-xs text-indigo-600 font-semibold uppercase tracking-wider">Total Item</p>
+                <p class="text-xs text-indigo-600 font-semibold uppercase tracking-wider">
+                  Total Item
+                </p>
                 <p class="text-xl font-bold text-indigo-900">{{ form.items.length }} Macam</p>
               </div>
               <div class="text-right">
-                <p class="text-xs text-indigo-600 font-semibold uppercase tracking-wider">Estimasi Total Harga</p>
-                <p class="text-xl font-bold text-indigo-900">Rp {{ calculateTotal().toLocaleString('id-ID') }}</p>
+                <p class="text-xs text-indigo-600 font-semibold uppercase tracking-wider">
+                  Estimasi Total Harga
+                </p>
+                <p class="text-xl font-bold text-indigo-900">
+                  Rp {{ calculateTotal().toLocaleString('id-ID') }}
+                </p>
               </div>
             </div>
           </div>
@@ -207,68 +442,132 @@
           <!-- Step 4: Lampiran & Catatan -->
           <div v-show="currentStep === 4" class="space-y-6 animate-fade-in">
             <div class="space-y-2">
-              <label class="block text-sm font-bold text-gray-700">Lampiran Tambahan (Opsional)</label>
-              <div class="border border-gray-300 rounded-sm px-4 py-3 bg-white flex items-center gap-3">
-                <input ref="attachmentInput" type="file" accept=".pdf,.doc,.docx,.zip" @change="handleAttachmentUpload" class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-sm file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200" />
+              <label class="block text-sm font-bold text-gray-700"
+                >Lampiran Tambahan (Opsional)</label
+              >
+              <div
+                class="border border-gray-300 rounded-sm px-4 py-3 bg-white flex items-center gap-3"
+              >
+                <input
+                  ref="attachmentInput"
+                  type="file"
+                  accept=".pdf,.doc,.docx,.zip"
+                  @change="handleAttachmentUpload"
+                  class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-sm file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200"
+                />
               </div>
-              <p class="text-[11px] text-gray-500">Proposal pendukung, surat kebutuhan, atau dokumen lain (.pdf, .doc, .zip)</p>
+              <p class="text-[11px] text-gray-500">
+                Proposal pendukung, surat kebutuhan, atau dokumen lain (.pdf, .doc, .zip)
+              </p>
             </div>
-            
+
             <div class="space-y-2">
-              <label class="block text-sm font-bold text-gray-700">Catatan Tambahan Pengajuan</label>
-              <textarea v-model="form.catatanUmum" rows="4" placeholder="Tuliskan catatan tambahan jika diperlukan..." class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all resize-none"></textarea>
+              <label class="block text-sm font-bold text-gray-700"
+                >Catatan Tambahan Pengajuan</label
+              >
+              <textarea
+                v-model="form.catatanUmum"
+                rows="4"
+                placeholder="Tuliskan catatan tambahan jika diperlukan..."
+                class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all resize-none"
+              ></textarea>
             </div>
           </div>
 
           <!-- Step 5: Review -->
           <div v-show="currentStep === 5" class="space-y-6 animate-fade-in">
             <div class="bg-gray-50 p-5 md:p-6 rounded-sm border border-gray-200">
-              <h3 class="font-bold text-gray-800 uppercase tracking-widest text-sm border-b border-gray-200 pb-3 mb-4">Ringkasan Pengajuan</h3>
-              
+              <h3
+                class="font-bold text-gray-800 uppercase tracking-widest text-sm border-b border-gray-200 pb-3 mb-4"
+              >
+                Ringkasan Pengajuan
+              </h3>
+
               <div class="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-6">
                 <div>
-                  <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Unit Pemohon</p>
+                  <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">
+                    Unit Pemohon
+                  </p>
                   <p class="font-semibold text-gray-800 text-sm">{{ form.unit }}</p>
                 </div>
                 <div>
-                  <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Nama Pengaju</p>
-                  <p class="font-semibold text-gray-800 text-sm">{{ form.namaPengaju || '-' }}</p>
-                </div>
-                <div>
-                  <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Prioritas</p>
-                  <span class="inline-flex mt-1 px-2.5 py-1 rounded-sm border text-xs font-bold uppercase tracking-wide" 
-                        :class="form.prioritas === 'Mendesak' ? 'bg-rose-50 text-rose-700 border-rose-200' : form.prioritas === 'Rendah' ? 'bg-gray-50 text-gray-700 border-gray-200' : 'bg-blue-50 text-blue-700 border-blue-200'">
-                    {{ form.prioritas || '-' }}
-                  </span>
-                </div>
-                <div>
-                  <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Alasan Pengadaan</p>
+                  <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest">
+                    Alasan Pengadaan
+                  </p>
                   <p class="font-semibold text-gray-800 text-sm">{{ form.alasan || '-' }}</p>
                 </div>
               </div>
 
               <div class="mt-4 pt-4 border-t border-gray-200">
-                <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-3">Data Surat Permintaan Pembelian</p>
+                <p class="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-3">
+                  Data Surat Permintaan Pembelian
+                </p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-y-3 gap-x-6 text-sm">
-                  <div><span class="text-gray-500">No. TOR/Kas Bon/Permintaan:</span> <span class="font-medium text-gray-800">{{ form.nomorTorKasBonPermintaan || '-' }}</span></div>
-                  <div><span class="text-gray-500">Tgl. TOR/Kas Bon/Permintaan:</span> <span class="font-medium text-gray-800">{{ form.tanggalTorKasBonPermintaan || '-' }}</span></div>
-                  <div><span class="text-gray-500">Kode Budget/COA:</span> <span class="font-medium text-gray-800">{{ form.kodeBudgetCoa || '-' }}</span></div>
-                  <div><span class="text-gray-500">Nama Kegiatan:</span> <span class="font-medium text-gray-800">{{ form.namaKegiatan || '-' }}</span></div>
-                  <div><span class="text-gray-500">Tgl. Dibutuhkan:</span> <span class="font-medium text-gray-800">{{ form.tanggalDibutuhkan || '-' }}</span></div>
-                  <div class="md:col-span-2"><span class="text-gray-500">Tujuan Pengiriman:</span> <span class="font-medium text-gray-800">{{ form.tujuanPengiriman || '-' }}</span></div>
+                  <div>
+                    <span class="text-gray-500">No. TOR/Kas Bon/Permintaan:</span>
+                    <span class="font-medium text-gray-800">{{
+                      form.nomorTorKasBonPermintaan || '-'
+                    }}</span>
+                  </div>
+                  <div>
+                    <span class="text-gray-500">Tgl. TOR/Kas Bon/Permintaan:</span>
+                    <span class="font-medium text-gray-800">{{
+                      form.tanggalTorKasBonPermintaan || '-'
+                    }}</span>
+                  </div>
+                  <div>
+                    <span class="text-gray-500">Kode Budget/COA:</span>
+                    <span class="font-medium text-gray-800">{{ form.kodeBudgetCoa || '-' }}</span>
+                  </div>
+                  <div>
+                    <span class="text-gray-500">Nama Kegiatan:</span>
+                    <span class="font-medium text-gray-800">{{ form.namaKegiatan || '-' }}</span>
+                  </div>
+                  <div>
+                    <span class="text-gray-500">Tgl. Dibutuhkan:</span>
+                    <span class="font-medium text-gray-800">{{
+                      form.tanggalDibutuhkan || '-'
+                    }}</span>
+                  </div>
+                  <div class="md:col-span-2">
+                    <span class="text-gray-500">Tujuan Pengiriman:</span>
+                    <span class="font-medium text-gray-800">{{
+                      form.tujuanPengiriman || '-'
+                    }}</span>
+                  </div>
                 </div>
               </div>
 
               <!-- Bukti Kerusakan Summary -->
-              <div v-if="form.alasan === 'Penggantian barang rusak'" class="mt-4 pt-4 border-t border-gray-200">
-                <p class="text-[10px] text-rose-600 font-bold mb-2 uppercase tracking-widest">Detail Barang Rusak</p>
+              <div
+                v-if="form.alasan === 'Penggantian barang rusak'"
+                class="mt-4 pt-4 border-t border-gray-200"
+              >
+                <p class="text-[10px] text-rose-600 font-bold mb-2 uppercase tracking-widest">
+                  Detail Barang Rusak
+                </p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-y-3 gap-x-6 text-sm">
-                  <div><span class="text-gray-500">Barang:</span> <span class="font-medium text-gray-800">{{ form.barangRusak.nama }}</span></div>
-                  <div><span class="text-gray-500">Tgl Rusak:</span> <span class="font-medium text-gray-800">{{ form.barangRusak.tanggal }}</span></div>
-                  <div class="md:col-span-2"><span class="text-gray-500">Lokasi:</span> <span class="font-medium text-gray-800">{{ form.barangRusak.lokasi }}</span></div>
-                  <div class="md:col-span-2 text-gray-600 italic">"{{ form.barangRusak.deskripsi }}"</div>
+                  <div>
+                    <span class="text-gray-500">Barang:</span>
+                    <span class="font-medium text-gray-800">{{ form.barangRusak.nama }}</span>
+                  </div>
+                  <div>
+                    <span class="text-gray-500">Tgl Rusak:</span>
+                    <span class="font-medium text-gray-800">{{ form.barangRusak.tanggal }}</span>
+                  </div>
+                  <div class="md:col-span-2">
+                    <span class="text-gray-500">Lokasi:</span>
+                    <span class="font-medium text-gray-800">{{ form.barangRusak.lokasi }}</span>
+                  </div>
+                  <div class="md:col-span-2 text-gray-600 italic">
+                    "{{ form.barangRusak.deskripsi }}"
+                  </div>
                   <div class="md:col-span-2 mt-2">
-                    <img v-if="photoPreview" :src="photoPreview" class="h-20 rounded-sm border border-gray-200" />
+                    <img
+                      v-if="photoPreview"
+                      :src="photoPreview"
+                      class="h-20 rounded-sm border border-gray-200"
+                    />
                   </div>
                 </div>
               </div>
@@ -276,52 +575,103 @@
               <!-- Item Summary -->
               <div class="mt-6 pt-4 border-t border-gray-200">
                 <div class="flex justify-between items-end mb-3">
-                  <p class="text-sm font-bold text-gray-800 uppercase tracking-widest">Daftar Barang ({{ form.items.length }})</p>
-                  <p class="text-sm font-bold text-[#2F6B3F]">Total: Rp {{ calculateTotal().toLocaleString('id-ID') }}</p>
+                  <p class="text-sm font-bold text-gray-800 uppercase tracking-widest">
+                    Daftar Barang ({{ form.items.length }})
+                  </p>
+                  <p class="text-sm font-bold text-[#2F6B3F]">
+                    Total: Rp {{ calculateTotal().toLocaleString('id-ID') }}
+                  </p>
                 </div>
                 <div class="space-y-3">
-                  <div v-for="(item, idx) in form.items" :key="idx" class="flex justify-between items-start bg-white p-3 rounded-sm border border-gray-200">
+                  <div
+                    v-for="(item, idx) in form.items"
+                    :key="idx"
+                    class="flex justify-between items-start bg-white p-3 rounded-sm border border-gray-200"
+                  >
                     <div>
                       <p class="font-semibold text-gray-800 text-sm">{{ item.nama || '-' }}</p>
                       <p class="text-xs text-gray-500 mt-0.5">{{ item.spesifikasi || '-' }}</p>
-                      <p class="text-xs text-gray-500 mt-0.5">Unit Desc: {{ item.unitDesc || '-' }} · Vendor: {{ item.vendorRekomendasiUser || '-' }}</p>
+                      <p class="text-xs text-gray-500 mt-0.5">
+                        Unit Desc: {{ item.unitDesc || '-' }} · Vendor:
+                        {{ item.vendorRekomendasiUser || '-' }}
+                      </p>
                     </div>
                     <div class="text-right">
-                      <p class="font-bold text-gray-800 text-sm">{{ item.jumlah || 0 }} {{ item.satuan }}</p>
-                      <p class="text-[10px] text-gray-500 mt-0.5">@ Rp {{ (item.harga || 0).toLocaleString('id-ID') }}</p>
+                      <p class="font-bold text-gray-800 text-sm">
+                        {{ item.jumlah || 0 }} {{ item.satuan }}
+                      </p>
+                      <p class="text-[10px] text-gray-500 mt-0.5">
+                        @ Rp {{ (item.harga || 0).toLocaleString('id-ID') }}
+                      </p>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-            
-            <div class="bg-amber-50 border border-amber-200 rounded-sm p-4 flex gap-3 text-amber-800">
-              <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-              <p class="text-sm">Pastikan semua data di atas sudah benar. Pengajuan yang telah dikirim tidak dapat diubah kembali kecuali diminta revisi oleh Biro 2.</p>
+
+            <div
+              class="bg-amber-50 border border-amber-200 rounded-sm p-4 flex gap-3 text-amber-800"
+            >
+              <svg
+                class="w-5 h-5 shrink-0 mt-0.5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+              <p class="text-sm">
+                Pastikan semua data di atas sudah benar. Pengajuan yang telah dikirim tidak dapat
+                diubah kembali kecuali diminta revisi oleh Biro 2.
+              </p>
             </div>
           </div>
 
           <!-- Bottom Action Buttons -->
-          <div class="mt-8 pt-6 border-t border-gray-100 flex flex-col-reverse md:flex-row justify-between gap-4 sticky bottom-0 bg-white pb-4 pt-4 z-10 -mx-6 px-6 md:static md:mx-0 md:px-0 md:bg-transparent">
-            <button v-if="currentStep > 1" type="button" @click="currentStep--" class="w-full md:w-auto px-6 py-2.5 text-gray-600 font-bold border border-gray-300 bg-white hover:bg-gray-50 rounded-sm transition-colors text-sm">
+          <div
+            class="mt-8 pt-6 border-t border-gray-100 flex flex-col-reverse md:flex-row justify-between gap-4 sticky bottom-0 bg-white pb-4 pt-4 z-10 -mx-6 px-6 md:static md:mx-0 md:px-0 md:bg-transparent"
+          >
+            <button
+              v-if="currentStep > 1"
+              type="button"
+              @click="currentStep--"
+              class="w-full md:w-auto px-6 py-2.5 text-gray-600 font-bold border border-gray-300 bg-white hover:bg-gray-50 rounded-sm transition-colors text-sm"
+            >
               Kembali
             </button>
             <div v-else class="hidden md:block"></div>
-            
+
             <div class="flex flex-col md:flex-row gap-3 w-full md:w-auto">
-              <button type="button" class="w-full md:w-auto px-6 py-2.5 text-[#2F6B3F] font-bold border border-[#2F6B3F] bg-white hover:bg-[#2F6B3F]/5 rounded-sm transition-colors text-sm">
-                Simpan Draft
-              </button>
-              <button v-if="currentStep < totalSteps" type="button" @click="nextStep" class="w-full md:w-auto px-6 py-2.5 text-white font-bold bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] rounded-sm transition-colors shadow-sm text-sm">
+              <button
+                v-if="currentStep < totalSteps"
+                type="button"
+                @click="nextStep"
+                class="w-full md:w-auto px-6 py-2.5 text-white font-bold bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] rounded-sm transition-colors shadow-sm text-sm"
+              >
                 Selanjutnya
               </button>
-              <button v-if="currentStep === totalSteps" type="submit" class="w-full md:w-auto px-6 py-2.5 font-bold bg-[#F7C85C] border border-[#eab308] hover:bg-[#eab308] text-gray-900 rounded-sm transition-colors shadow-sm flex justify-center items-center gap-2 text-sm">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+              <button
+                v-if="currentStep === totalSteps"
+                type="submit"
+                class="w-full md:w-auto px-6 py-2.5 font-bold bg-[#F7C85C] border border-[#eab308] hover:bg-[#eab308] text-gray-900 rounded-sm transition-colors shadow-sm flex justify-center items-center gap-2 text-sm"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
+                  />
+                </svg>
                 Kirim Pengajuan
               </button>
             </div>
           </div>
-
         </form>
       </div>
     </div>
@@ -329,42 +679,47 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
-import { storeToRefs } from 'pinia';
-import { useRoute, useRouter } from 'vue-router';
-import { useAlert } from '../../composables/useAlert';
-import { useKrtStore } from '../../stores/krt.store';
-import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
+import { ref, reactive, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+import { useAlert } from '../../composables/useAlert'
+import { useKrtStore } from '../../stores/krt.store'
+import { useUnitPemohonStore } from '../../stores/unitPemohon.store'
 
-const router = useRouter();
-const route = useRoute();
-const { showWarning, showSuccess, showError } = useAlert();
-const krtStore = useKrtStore();
-const unitPemohonStore = useUnitPemohonStore();
-const { profile } = storeToRefs(unitPemohonStore);
+const router = useRouter()
+const route = useRoute()
+const { showWarning, showSuccess, showError } = useAlert()
+const krtStore = useKrtStore()
+const unitPemohonStore = useUnitPemohonStore()
+const { profile } = storeToRefs(unitPemohonStore)
 
-const currentStep = ref(1);
-const totalSteps = 5;
+const currentStep = ref(1)
+const totalSteps = 5
 const stepTitles = [
   'Informasi Dasar',
   'Alasan Pengadaan',
   'Detail Barang',
   'Lampiran Tambahan',
-  'Review & Kirim'
-];
+  'Review & Kirim',
+]
 
-const photoPreview = ref(null);
-const fileInput = ref(null);
-const attachmentInput = ref(null);
-const additionalAttachment = ref(null);
+const photoPreview = ref(null)
+const fileInput = ref(null)
+const attachmentInput = ref(null)
+const additionalAttachment = ref(null)
+const formatDateForInput = (date = new Date()) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+const today = formatDateForInput()
 
 const form = reactive({
   unit: 'Fakultas Teknologi Informasi',
-  namaPengaju: '',
-  tanggal: new Date().toISOString().split('T')[0],
-  prioritas: '',
   nomorTorKasBonPermintaan: '',
-  tanggalTorKasBonPermintaan: '',
+  tanggalTorKasBonPermintaan: today,
   kodeBudgetCoa: '',
   namaKegiatan: '',
   tanggalDibutuhkan: '',
@@ -375,141 +730,194 @@ const form = reactive({
     tanggal: '',
     lokasi: '',
     deskripsi: '',
-    foto: null
+    foto: null,
   },
   items: [
-    { nama: '', jumlah: 1, satuan: 'Unit', unitDesc: '', vendorRekomendasiUser: '', spesifikasi: '', harga: 0, catatan: '' }
+    {
+      nama: '',
+      jumlah: 1,
+      satuan: 'Unit',
+      unitDesc: '',
+      vendorRekomendasiUser: '',
+      spesifikasi: '',
+      harga: 0,
+      catatan: '',
+    },
   ],
-  catatanUmum: ''
-});
+  catatanUmum: '',
+})
 
 const routeIdentity = () => {
-  const userId = String(route.query.user_id ?? '');
-  const email = String(route.query.email ?? '');
+  const userId = String(route.query.user_id ?? '')
+  const email = String(route.query.email ?? '')
 
   if (/^\d+$/.test(userId)) {
-    return { user_id: Number(userId) };
+    return { user_id: Number(userId) }
   }
 
-  return email ? { email } : undefined;
-};
+  return email ? { email } : undefined
+}
 
 onMounted(async () => {
-  await unitPemohonStore.fetchDashboard(routeIdentity());
+  await unitPemohonStore.fetchDashboard(routeIdentity())
 
   if (profile.value) {
-    form.unit = profile.value.unit;
-    form.namaPengaju = profile.value.name;
+    form.unit = profile.value.unit
   }
-});
+})
 
 const handleFileUpload = (event) => {
-  const file = event.target.files[0];
+  const file = event.target.files[0]
   if (file) {
     if (file.size > 5 * 1024 * 1024) {
-      showWarning('File Terlalu Besar', 'Ukuran file maksimal 5MB');
-      return;
+      showWarning('File Terlalu Besar', 'Ukuran file maksimal 5MB')
+      return
     }
-    form.barangRusak.foto = file;
-    const reader = new FileReader();
+    form.barangRusak.foto = file
+    const reader = new FileReader()
     reader.onload = (e) => {
-      photoPreview.value = e.target.result;
-    };
-    reader.readAsDataURL(file);
+      photoPreview.value = e.target.result
+    }
+    reader.readAsDataURL(file)
   }
-};
+}
 
 const removePhoto = () => {
-  photoPreview.value = null;
-  form.barangRusak.foto = null;
-  if (fileInput.value) fileInput.value.value = '';
-};
+  photoPreview.value = null
+  form.barangRusak.foto = null
+  if (fileInput.value) fileInput.value.value = ''
+}
 
 const handleAttachmentUpload = async (event) => {
-  const file = event.target.files?.[0];
+  const file = event.target.files?.[0]
 
   if (!file) {
-    return;
+    return
   }
 
-  const allowedExtensions = ['pdf', 'doc', 'docx', 'zip'];
-  const extension = file.name.split('.').pop()?.toLowerCase();
+  const allowedExtensions = ['pdf', 'doc', 'docx', 'zip']
+  const extension = file.name.split('.').pop()?.toLowerCase()
 
   if (!extension || !allowedExtensions.includes(extension)) {
-    await showWarning('Format Lampiran Tidak Sesuai', 'Lampiran hanya boleh berupa PDF, DOC, DOCX, atau ZIP.');
-    event.target.value = '';
-    return;
+    await showWarning(
+      'Format Lampiran Tidak Sesuai',
+      'Lampiran hanya boleh berupa PDF, DOC, DOCX, atau ZIP.',
+    )
+    event.target.value = ''
+    return
   }
 
   if (file.size > 10 * 1024 * 1024) {
-    await showWarning('File Terlalu Besar', 'Ukuran lampiran maksimal 10MB.');
-    event.target.value = '';
-    return;
+    await showWarning('File Terlalu Besar', 'Ukuran lampiran maksimal 10MB.')
+    event.target.value = ''
+    return
   }
 
-  additionalAttachment.value = file;
-};
+  additionalAttachment.value = file
+}
 
 const addItem = () => {
-  form.items.push({ nama: '', jumlah: 1, satuan: 'Unit', unitDesc: '', vendorRekomendasiUser: '', spesifikasi: '', harga: 0, catatan: '' });
-};
+  form.items.push({
+    nama: '',
+    jumlah: 1,
+    satuan: 'Unit',
+    unitDesc: '',
+    vendorRekomendasiUser: '',
+    spesifikasi: '',
+    harga: 0,
+    catatan: '',
+  })
+}
 
 const removeItem = (index) => {
   if (form.items.length > 1) {
-    form.items.splice(index, 1);
+    form.items.splice(index, 1)
   }
-};
+}
 
 const calculateTotal = () => {
-  return form.items.reduce((total, item) => total + (item.jumlah * (item.harga || 0)), 0);
-};
+  return form.items.reduce((total, item) => total + item.jumlah * (item.harga || 0), 0)
+}
 
 const validateStep = async () => {
   // Basic validation before moving next
   if (currentStep.value === 1) {
-    if (!form.namaPengaju || !form.tanggal || !form.prioritas || !form.nomorTorKasBonPermintaan || !form.tanggalTorKasBonPermintaan || !form.kodeBudgetCoa || !form.namaKegiatan || !form.tanggalDibutuhkan || !form.tujuanPengiriman) {
-      await showWarning('Data Tidak Lengkap', 'Harap lengkapi semua bidang yang wajib diisi pada langkah ini.');
-      return false;
+    if (
+      !form.nomorTorKasBonPermintaan ||
+      !form.tanggalTorKasBonPermintaan ||
+      !form.kodeBudgetCoa ||
+      !form.namaKegiatan ||
+      !form.tanggalDibutuhkan ||
+      !form.tujuanPengiriman
+    ) {
+      await showWarning(
+        'Data Tidak Lengkap',
+        'Harap lengkapi semua bidang yang wajib diisi pada langkah ini.',
+      )
+      return false
     }
-    if (form.tanggalDibutuhkan < form.tanggal) {
-      await showWarning('Tanggal Tidak Sesuai', 'Tanggal dibutuhkan tidak boleh sebelum tanggal pengajuan.');
-      return false;
+    if (form.tanggalTorKasBonPermintaan > today) {
+      await showWarning(
+        'Tanggal Tidak Sesuai',
+        'Tanggal TOR/Kas Bon/Permintaan tidak boleh melebihi hari ini.',
+      )
+      return false
+    }
+    if (form.tanggalDibutuhkan < form.tanggalTorKasBonPermintaan) {
+      await showWarning(
+        'Tanggal Tidak Sesuai',
+        'Tanggal dibutuhkan tidak boleh sebelum tanggal surat/TOR.',
+      )
+      return false
     }
   } else if (currentStep.value === 2) {
     if (!form.alasan) {
-      await showWarning('Data Tidak Lengkap', 'Harap pilih alasan pengadaan.');
-      return false;
+      await showWarning('Data Tidak Lengkap', 'Harap pilih alasan pengadaan.')
+      return false
     }
     if (form.alasan === 'Penggantian barang rusak') {
-      if (!form.barangRusak.nama || !form.barangRusak.tanggal || !form.barangRusak.lokasi || !form.barangRusak.deskripsi || !photoPreview.value) {
-        await showWarning('Data Tidak Lengkap', 'Harap lengkapi semua detail kerusakan barang beserta fotonya.');
-        return false;
+      if (
+        !form.barangRusak.nama ||
+        !form.barangRusak.tanggal ||
+        !form.barangRusak.lokasi ||
+        !form.barangRusak.deskripsi ||
+        !photoPreview.value
+      ) {
+        await showWarning(
+          'Data Tidak Lengkap',
+          'Harap lengkapi semua detail kerusakan barang beserta fotonya.',
+        )
+        return false
       }
     }
   } else if (currentStep.value === 3) {
     for (let i = 0; i < form.items.length; i++) {
-      if (!form.items[i].nama || !form.items[i].jumlah || !form.items[i].satuan || !form.items[i].unitDesc || !form.items[i].spesifikasi) {
-        await showWarning('Data Tidak Lengkap', `Harap lengkapi informasi Barang #${i+1}`);
-        return false;
+      if (
+        !form.items[i].nama ||
+        !form.items[i].jumlah ||
+        !form.items[i].satuan ||
+        !form.items[i].unitDesc ||
+        !form.items[i].spesifikasi
+      ) {
+        await showWarning('Data Tidak Lengkap', `Harap lengkapi informasi Barang #${i + 1}`)
+        return false
       }
     }
   }
-  return true;
-};
+  return true
+}
 
 const nextStep = async () => {
   if ((await validateStep()) && currentStep.value < totalSteps) {
-    currentStep.value++;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    currentStep.value++
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-};
+}
 
 const submitForm = async () => {
   if (await validateStep()) {
     const request = await unitPemohonStore.createRequest({
       user_id: profile.value?.user_id ?? undefined,
-      nama_pengaju: form.namaPengaju,
-      tgl_pengajuan: form.tanggal,
       nomor_tor_kas_bon_permintaan: form.nomorTorKasBonPermintaan,
       tanggal_tor_kas_bon_permintaan: form.tanggalTorKasBonPermintaan,
       kode_budget_coa: form.kodeBudgetCoa,
@@ -517,7 +925,6 @@ const submitForm = async () => {
       tanggal_dibutuhkan: form.tanggalDibutuhkan,
       tujuan_pengiriman: form.tujuanPengiriman,
       alasan: form.alasan,
-      prioritas: form.prioritas,
       catatan: form.catatanUmum,
       lampiran_file: additionalAttachment.value,
       detail_barang: form.items.map((item) => ({
@@ -530,11 +937,14 @@ const submitForm = async () => {
         harga_satuan: Number(item.harga || 0),
         catatan: item.catatan,
       })),
-    });
+    })
 
     if (!request) {
-      await showError('Permohonan Gagal Dikirim', unitPemohonStore.error || 'Permohonan pengadaan belum dapat disimpan.');
-      return;
+      await showError(
+        'Permohonan Gagal Dikirim',
+        unitPemohonStore.error || 'Permohonan pengadaan belum dapat disimpan.',
+      )
+      return
     }
 
     if (form.alasan === 'Penggantian barang rusak') {
@@ -546,23 +956,31 @@ const submitForm = async () => {
         lokasi: form.barangRusak.lokasi,
         deskripsi: form.barangRusak.deskripsi,
         tgl_lapor: form.barangRusak.tanggal,
-        urgensi: form.prioritas === 'Mendesak' ? 'mendesak' : form.prioritas === 'Rendah' ? 'rendah' : 'normal',
         foto_file: form.barangRusak.foto,
-      });
+      })
 
       if (!report) {
-        await showError('Laporan Belum Diteruskan', `Permohonan ${request.id} sudah tersimpan, tetapi laporan kerusakan belum dapat diteruskan ke KRT. ${krtStore.error || ''}`.trim());
-        return;
+        await showError(
+          'Laporan Belum Diteruskan',
+          `Permohonan ${request.id} sudah tersimpan, tetapi laporan kerusakan belum dapat diteruskan ke KRT. ${krtStore.error || ''}`.trim(),
+        )
+        return
       }
 
-      await showSuccess('Laporan Diteruskan ke KRT', 'Laporan kerusakan berhasil disimpan dan masuk ke antrean verifikasi Unit KRT.');
+      await showSuccess(
+        'Laporan Diteruskan ke KRT',
+        'Laporan kerusakan berhasil disimpan dan masuk ke antrean verifikasi Unit KRT.',
+      )
     } else {
-      await showSuccess('Permohonan Berhasil Dikirim', `Permohonan ${request.id} berhasil dikirim ke antrean verifikasi Biro 2.`);
+      await showSuccess(
+        'Permohonan Berhasil Dikirim',
+        `Permohonan ${request.id} berhasil dikirim ke antrean verifikasi Biro 2.`,
+      )
     }
 
-    router.push('/unit-pemohon/status-pengajuan');
+    router.push('/unit-pemohon/status-pengajuan')
   }
-};
+}
 </script>
 
 <style scoped>
@@ -570,7 +988,13 @@ const submitForm = async () => {
   animation: fadeIn 0.3s ease-in-out;
 }
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 </style>

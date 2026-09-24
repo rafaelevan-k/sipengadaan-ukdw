@@ -154,7 +154,7 @@ class PurchaseRequestPdfService
         $metadata = [
             [
                 ['Unit Pemohon', $request->unit_pemohon ?: $request->user?->unit_pemohon],
-                ['Nama Pengaju', $request->nama_pengaju ?: $request->user?->user_name],
+                ['Role Unit Pemohon', $request->rolePengaju()],
             ],
             [
                 ['No. TOR/Kas Bon/Permintaan', $request->nomor_tor_kas_bon_permintaan],

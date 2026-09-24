@@ -57,7 +57,6 @@ class SupplierApiTest extends TestCase
         $role = Role::query()->create(['role_name' => 'Unit Pemohon Supplier Test']);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon Supplier Test',
             'email' => 'supplier-test@example.test',
             'password' => 'password',
         ]);

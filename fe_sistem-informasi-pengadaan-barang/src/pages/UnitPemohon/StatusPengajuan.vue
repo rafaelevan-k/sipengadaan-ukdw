@@ -156,7 +156,7 @@
                   <span class="col-span-2 font-medium text-gray-800">{{ selectedItem.unit }}</span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                  <span class="text-gray-500">Nama Pengaju</span>
+                  <span class="text-gray-500">Role Unit Pemohon</span>
                   <span class="col-span-2 font-medium text-gray-800">{{ selectedItem.pengaju }}</span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
@@ -276,7 +276,7 @@ const getStatusClass = (status) => {
   if (status === 'Disetujui' || status === 'Selesai') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
   if (status === 'Revisi Diminta' || status === 'Ditolak') return 'bg-rose-50 text-rose-800 border-rose-200';
   if (status === 'Diproses Pembelian' || status === 'Menunggu Pembayaran') return 'bg-blue-50 text-blue-800 border-blue-200';
-  if (status === 'Siap Distribusi' || status === 'Dikirim') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+  if (status === 'Siap Distribusi' || status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
   return 'bg-gray-50 text-gray-800 border-gray-200';
 };
 
@@ -289,7 +289,7 @@ const getStatusDotClass = (status) => {
   if (status === 'Disetujui' || status === 'Selesai') return 'bg-emerald-500';
   if (status === 'Revisi Diminta' || status === 'Ditolak') return 'bg-rose-500';
   if (status === 'Diproses Pembelian' || status === 'Menunggu Pembayaran') return 'bg-blue-500';
-  if (status === 'Siap Distribusi' || status === 'Dikirim') return 'bg-indigo-500';
+  if (status === 'Siap Distribusi' || status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-500';
   return 'bg-slate-500';
 };
 
@@ -298,7 +298,7 @@ const getBannerClass = (status) => {
   if (status === 'Disetujui' || status === 'Selesai') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
   if (status === 'Revisi Diminta' || status === 'Ditolak') return 'bg-rose-50 text-rose-800 border-rose-200';
   if (status === 'Diproses Pembelian' || status === 'Menunggu Pembayaran') return 'bg-blue-50 text-blue-800 border-blue-200';
-  if (status === 'Siap Distribusi' || status === 'Dikirim') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+  if (status === 'Siap Distribusi' || status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
   return 'bg-gray-50 text-gray-800 border-gray-200';
 };
 </script>

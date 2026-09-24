@@ -9,6 +9,7 @@ use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Procurement\PurchaseMonitoringService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
@@ -82,12 +83,23 @@ class DistribusiBarangApiTest extends TestCase
             'permohonan_id' => $request->permohonan_id,
             'supplier_id' => $supplier->supplier_id,
             'tgl_pesan' => '2035-08-21',
-            'pembelian_status' => 'dipesan',
+            'pembelian_status' => 'selesai',
         ]);
 
         $ready = $this->createDistribution($purchase, 'Unit Search Distribusi', 'siap_distribusi');
         $sent = $this->createDistribution($purchase, 'Unit Pengiriman Distribusi', 'dikirim');
         $delayed = $this->createDistribution($purchase, 'Unit Tertunda Distribusi', 'tertunda');
+        $legacyPurchase = Pembelian::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-20',
+            'pembelian_status' => 'dipesan',
+        ]);
+        $legacyDistribution = $this->createDistribution(
+            $legacyPurchase,
+            'Data Lama Tidak Ditampilkan',
+            'siap_distribusi'
+        );
 
         $response = $this->getJson('/api/v1/distribusi-barang')
             ->assertOk()
@@ -126,6 +138,59 @@ class DistribusiBarangApiTest extends TestCase
 
         $this->assertSame('Dikirim', $items[$sent->distribusi_id]['status']);
         $this->assertSame('Tertunda', $items[$delayed->distribusi_id]['status']);
+        $this->assertArrayNotHasKey($legacyDistribution->distribusi_id, $items);
+    }
+
+    public function test_completed_purchase_creates_ready_distribution_and_can_start_distribution(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $user = $this->createUser();
+        $request = $this->createRequest($user);
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier PO Selesai '.uniqid(),
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-000000',
+        ]);
+        $purchase = Pembelian::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-21',
+            'pembelian_status' => 'diproses',
+        ]);
+
+        app(PurchaseMonitoringService::class)->update($purchase, [
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-21',
+            'pembelian_status' => 'selesai',
+        ]);
+
+        $this->assertDatabaseHas('distribusi_barang', [
+            'pembelian_id' => $purchase->pembelian_id,
+            'penerima' => $request->unit_pemohon,
+            'distribusi_status' => 'siap_distribusi',
+        ]);
+        $this->assertSame(
+            1,
+            DistribusiBarang::query()->where('pembelian_id', $purchase->pembelian_id)->count()
+        );
+
+        $distribution = DistribusiBarang::query()
+            ->where('pembelian_id', $purchase->pembelian_id)
+            ->firstOrFail();
+
+        $this->patchJson(
+            '/api/v1/distribusi-barang/'.$distribution->distribusi_id.'/status',
+            ['status' => 'sedang_dalam_proses_distribusi']
+        )
+            ->assertOk()
+            ->assertJsonPath('data.status', 'Sedang Dalam Proses Distribusi')
+            ->assertJsonPath('data.statusCode', 'sedang_dalam_proses_distribusi')
+            ->assertJsonPath('data.can_update_status', false);
+
+        $this->assertDatabaseHas('distribusi_barang', [
+            'distribusi_id' => $distribution->distribusi_id,
+            'distribusi_status' => 'sedang_dalam_proses_distribusi',
+        ]);
     }
 
     private function createUser(): User
@@ -136,7 +201,6 @@ class DistribusiBarangApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon Distribusi API',
             'email' => uniqid('distribution-api-', true).'@example.test',
             'password' => 'password',
         ]);

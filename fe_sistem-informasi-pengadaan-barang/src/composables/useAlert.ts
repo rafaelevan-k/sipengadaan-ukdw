@@ -12,6 +12,7 @@ export interface AlertOptions {
   confirmButtonClass?: string;
   actionText?: string;
   actionUrl?: string;
+  autoClose?: number;
 }
 
 interface AlertState extends AlertOptions {
@@ -34,12 +35,34 @@ const state = reactive<AlertState>({
   confirmButtonClass: '',
   actionText: '',
   actionUrl: '',
+  autoClose: undefined,
   inputLabel: '',
   inputPlaceholder: '',
   inputRequired: false,
   inputValue: '',
   resolvePromise: null
 });
+
+let autoCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearAutoCloseTimer = () => {
+  if (autoCloseTimer !== null) {
+    clearTimeout(autoCloseTimer);
+    autoCloseTimer = null;
+  }
+};
+
+const scheduleAutoClose = (onClose: () => void) => {
+  clearAutoCloseTimer();
+
+  if (state.autoClose && state.autoClose > 0) {
+    autoCloseTimer = setTimeout(() => {
+      if (state.show) {
+        onClose();
+      }
+    }, state.autoClose);
+  }
+};
 
 export function useAlert() {
   type ConfirmOptions = Omit<AlertOptions, 'type'> & { type?: AlertType };
@@ -53,6 +76,7 @@ export function useAlert() {
 
   const showConfirm = (options: ConfirmOptions): Promise<boolean> => {
     return new Promise((resolve) => {
+      clearAutoCloseTimer();
       state.title = options.title;
       state.message = options.message;
       state.type = options.type || 'confirm';
@@ -62,6 +86,7 @@ export function useAlert() {
       state.confirmButtonClass = options.confirmButtonClass || '';
       state.actionText = '';
       state.actionUrl = '';
+      state.autoClose = undefined;
       state.inputLabel = '';
       state.inputPlaceholder = '';
       state.inputRequired = false;
@@ -73,6 +98,7 @@ export function useAlert() {
 
   const showConfirmInput = (options: ConfirmInputOptions): Promise<ConfirmInputResult> => {
     return new Promise((resolve) => {
+      clearAutoCloseTimer();
       state.title = options.title;
       state.message = options.message;
       state.type = options.type || 'confirm';
@@ -82,6 +108,7 @@ export function useAlert() {
       state.confirmButtonClass = options.confirmButtonClass || '';
       state.actionText = '';
       state.actionUrl = '';
+      state.autoClose = undefined;
       state.inputLabel = options.inputLabel;
       state.inputPlaceholder = options.inputPlaceholder || '';
       state.inputRequired = options.inputRequired ?? true;
@@ -98,9 +125,10 @@ export function useAlert() {
     title: string,
     message: string,
     type: AlertType,
-    options: Pick<AlertOptions, 'actionText' | 'actionUrl'> = {},
+    options: Pick<AlertOptions, 'actionText' | 'actionUrl' | 'autoClose'> = {},
   ) => {
     return new Promise<boolean>((resolve) => {
+      clearAutoCloseTimer();
       state.title = title;
       state.message = message;
       state.type = type;
@@ -109,22 +137,29 @@ export function useAlert() {
       state.confirmButtonClass = '';
       state.actionText = options.actionText || '';
       state.actionUrl = options.actionUrl || '';
+      state.autoClose = options.autoClose;
       state.inputLabel = '';
       state.inputPlaceholder = '';
       state.inputRequired = false;
       state.inputValue = '';
       state.resolvePromise = resolve;
       state.show = true;
+      scheduleAutoClose(cancel);
     });
   };
 
-  const showSuccess = (title: string, message: string) => showAlert(title, message, 'success');
-  const showError = (title: string, message: string) => showAlert(title, message, 'error');
-  const showWarning = (title: string, message: string) => showAlert(title, message, 'warning');
+  type AlertDisplayOptions = Pick<AlertOptions, 'actionText' | 'actionUrl' | 'autoClose'>;
+
+  const showSuccess = (title: string, message: string, options: AlertDisplayOptions = {}) =>
+    showAlert(title, message, 'success', options);
+  const showError = (title: string, message: string, options: AlertDisplayOptions = {}) =>
+    showAlert(title, message, 'error', options);
+  const showWarning = (title: string, message: string, options: AlertDisplayOptions = {}) =>
+    showAlert(title, message, 'warning', options);
   const showInfo = (
     title: string,
     message: string,
-    options: Pick<AlertOptions, 'actionText' | 'actionUrl'> = {},
+    options: AlertDisplayOptions = {},
   ) => showAlert(title, message, 'info', options);
 
   const setInputValue = (value: string) => {
@@ -146,6 +181,7 @@ export function useAlert() {
   };
 
   const close = () => {
+    clearAutoCloseTimer();
     state.show = false;
     setTimeout(() => {
       state.resolvePromise = null;

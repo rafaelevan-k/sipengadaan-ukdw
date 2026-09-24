@@ -6,11 +6,13 @@ export interface IncomingRequestDetail {
   detail_id: number
   nama_barang: string
   jumlah: number
+  satuan: string | null
   spesifikasi: string
   unit_desc: string | null
   vendor_rekomendasi_user: string | null
   harga_satuan: number
   subtotal: number
+  catatan: string | null
 }
 
 export interface IncomingRequestApproval {
@@ -44,8 +46,12 @@ export interface IncomingRequest {
   barang: string
   qty: string
   alasan: string
+  catatan: string | null
   anggaran: string
   estimasi_anggaran: number
+  requires_wr2_approval?: boolean
+  lampiran_file: string | null
+  lampiran_url: string | null
   prioritas: string
   prioritas_code: string
   status: string
@@ -81,6 +87,16 @@ interface IncomingRequestMeta {
     sla_mendekati_deadline: number
   }
   urgent_items: UrgentIncomingRequest[]
+  total: number
+  limit: number
+  pagination?: {
+    current_page: number
+    per_page: number
+    total: number
+    last_page: number
+    from: number | null
+    to: number | null
+  }
   filters: {
     units: string[]
     priorities: string[]
@@ -90,10 +106,13 @@ interface IncomingRequestMeta {
 }
 
 export interface IncomingRequestFilters {
+  scope?: 'saya' | 'approval_wr2'
   q?: string
   status?: string
   unit?: string
   prioritas?: string
+  page?: number
+  limit?: number
 }
 
 interface CollectionResponse {
@@ -123,7 +142,7 @@ export const useIncomingRequestStore = defineStore('incoming-request', () => {
 
     const query = new URLSearchParams()
     Object.entries(filters).forEach(([key, value]) => {
-      if (value) query.set(key, value)
+      if (value) query.set(key, String(value))
     })
 
     try {

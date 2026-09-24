@@ -596,7 +596,6 @@ class InvoicePaymentApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon Invoice API',
             'email' => uniqid('invoice-api-', true).'@example.test',
             'password' => 'password',
         ]);

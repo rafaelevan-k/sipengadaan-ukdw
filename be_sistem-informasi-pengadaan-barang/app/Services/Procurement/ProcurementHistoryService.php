@@ -205,7 +205,7 @@ class ProcurementHistoryService
                 ->where('unit_pemohon', 'like', "%{$search}%")
                 ->orWhere('alasan', 'like', "%{$search}%")
                 ->orWhereHas('user', fn (Builder $user): Builder => $user
-                    ->where('user_name', 'like', "%{$search}%"))
+                    ->where('email', 'like', "%{$search}%"))
                 ->orWhereHas('detailBarangPengadaan', fn (Builder $detail): Builder => $detail
                     ->where('nama_barang', 'like', "%{$search}%"))
                 ->orWhereHas('pembelian.supplier', fn (Builder $supplier): Builder => $supplier
@@ -274,7 +274,7 @@ class ProcurementHistoryService
         $row = [
             'permohonan_id' => $request->permohonan_id,
             'id' => $request->kodePermohonan(),
-            'unit' => $request->unit_pemohon ?: $request->user?->user_name ?: '—',
+            'unit' => $request->unit_pemohon ?: $request->user?->email ?: '—',
             'barang' => $details->first()?->nama_barang ?? 'Detail barang belum tersedia',
             'qty' => $this->quantityLabel((int) $details->sum('detail_jumlah')),
             'qty_value' => (int) $details->sum('detail_jumlah'),
@@ -352,9 +352,7 @@ class ProcurementHistoryService
         $verificationDone = $approvalVerification !== null
             ? in_array($verificationStatus, ['disetujui', 'ditolak', 'revisi'], true)
             : $headDone;
-        $needsWr2 = $approvalWr2 !== null
-            || (bool) ($approvalHead?->perlu_approval_wr2)
-            || $statusCode === 'menunggu_approval_wr2';
+        $needsWr2 = $request->requiresWr2Approval() || $approvalWr2 !== null;
         $wr2Done = ! $needsWr2 || in_array($wr2Status, ['disetujui', 'ditolak'], true);
         $received = $distributions->contains(
             fn (mixed $distribution): bool => $this->normaliseDistributionStatus($distribution->distribusi_status) === 'diterima_unit'
@@ -395,7 +393,7 @@ class ProcurementHistoryService
                         ?: 'Pemeriksaan dan keputusan Biro 2 telah dicatat.')
                     : 'Menunggu pemeriksaan dan keputusan Biro 2.',
                 $approvalVerification?->diputuskan_pada ?? $approvalHead?->diputuskan_pada,
-                $approvalVerification?->user?->user_name ?? $approvalHead?->user?->user_name ?? 'Biro 2',
+                $approvalVerification?->user?->email ?? $approvalHead?->user?->email ?? 'Biro 2',
                 $verificationDone
             ),
             $this->timelineStep(
@@ -583,6 +581,7 @@ class ProcurementHistoryService
             'menunggu_distribusi' => 'Menunggu Distribusi',
             'siap_distribusi' => 'Siap Distribusi',
             'dikirim' => 'Dikirim',
+            'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
             'tertunda' => 'Tertunda',
             default => $status ? ucfirst(str_replace('_', ' ', $status)) : null,
         };

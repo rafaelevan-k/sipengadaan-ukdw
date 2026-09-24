@@ -20,7 +20,6 @@ class DecideIncomingRequest extends FormRequest
         return [
             'keputusan' => ['required', Rule::in(['disetujui', 'ditolak', 'revisi'])],
             'user_id' => ['nullable', 'integer', 'exists:users,user_id'],
-            'perlu_approval_wr2' => ['sometimes', 'boolean'],
             'catatan' => ['required_if:keputusan,ditolak', 'nullable', 'string', 'max:2000'],
         ];
     }

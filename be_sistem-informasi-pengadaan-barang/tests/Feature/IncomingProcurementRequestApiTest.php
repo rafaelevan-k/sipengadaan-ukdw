@@ -70,10 +70,21 @@ class IncomingProcurementRequestApiTest extends TestCase
         $this->assertSame(7, $lowData['sla_hari']);
 
         $response->assertJsonFragment([
-            'id' => $high->kodePermohonan(),
-            'stage' => 'Verif. Biro 2',
-            'sla' => 'Jatuh Tempo Hari Ini',
+            'id' => $low->kodePermohonan(),
+            'stage' => 'Pending Kepala Biro 2',
+            'sla' => 'Sisa 2 Hari',
         ]);
+
+        $this->getJson('/api/v1/permohonan-pengadaan?unit='.urlencode($unit).'&page=2&limit=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.permohonan_id', $low->permohonan_id)
+            ->assertJsonPath('meta.pagination.current_page', 2)
+            ->assertJsonPath('meta.pagination.per_page', 1)
+            ->assertJsonPath('meta.pagination.total', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2)
+            ->assertJsonPath('meta.pagination.from', 2)
+            ->assertJsonPath('meta.pagination.to', 2);
     }
 
     public function test_it_supports_search_priority_filter_and_request_detail(): void
@@ -131,55 +142,74 @@ class IncomingProcurementRequestApiTest extends TestCase
             ->assertJsonPath('data.0.sla', 'Melewati SLA 1 hari');
     }
 
-    public function test_urgent_items_are_limited_to_three_and_prioritise_sla_then_latest_submission(): void
+    public function test_urgent_items_are_limited_to_three_oldest_pending_head_of_bureau_requests(): void
     {
         Carbon::setTestNow('2026-08-25 10:00:00');
         $user = $this->createUser('Pemohon Urgent Panel');
 
-        $mostOverdue = $this->createRequest($user, [
+        $oldest = $this->createRequest($user, [
             'unit_pemohon' => 'Unit Urgent A',
-            'tgl_pengajuan' => '2026-08-20',
-            'alasan' => 'Permohonan urgent A',
+            'tgl_pengajuan' => '2026-08-18',
+            'alasan' => 'Permohonan pending tertua',
             'estimasi_anggaran' => 10000000,
             'prioritas' => 'tinggi',
-            'permohonan_status' => 'menunggu_verifikasi_biro_2',
-        ], 'Barang Urgent A', 1);
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Pending Tertua', 1);
 
-        $secondMostOverdue = $this->createRequest($user, [
+        $secondOldest = $this->createRequest($user, [
             'unit_pemohon' => 'Unit Urgent B',
-            'tgl_pengajuan' => '2026-08-21',
-            'alasan' => 'Permohonan urgent B',
+            'tgl_pengajuan' => '2026-08-20',
+            'alasan' => 'Permohonan pending kedua',
             'estimasi_anggaran' => 11000000,
             'prioritas' => 'tinggi',
-            'permohonan_status' => 'menunggu_verifikasi_biro_2',
-        ], 'Barang Urgent B', 1);
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Pending Kedua', 1);
 
-        $sameDeadlineOlder = $this->createRequest($user, [
+        $thirdOldest = $this->createRequest($user, [
             'unit_pemohon' => 'Unit Urgent C',
-            'tgl_pengajuan' => '2026-08-20',
-            'alasan' => 'Permohonan urgent C',
+            'tgl_pengajuan' => '2026-08-21',
+            'alasan' => 'Permohonan pending ketiga',
             'estimasi_anggaran' => 12000000,
             'prioritas' => 'sedang',
-            'permohonan_status' => 'menunggu_verifikasi_biro_2',
-        ], 'Barang Urgent C', 1);
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Pending Ketiga', 1);
 
-        $sameDeadlineLatest = $this->createRequest($user, [
+        $newer = $this->createRequest($user, [
             'unit_pemohon' => 'Unit Urgent D',
-            'tgl_pengajuan' => '2026-08-23',
+            'tgl_pengajuan' => '2026-08-24',
             'alasan' => 'Permohonan urgent D',
             'estimasi_anggaran' => 13000000,
             'prioritas' => 'tinggi',
-            'permohonan_status' => 'menunggu_verifikasi_biro_2',
-        ], 'Barang Urgent D', 1);
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Pending Lebih Baru', 1);
 
-        $latestLessUrgent = $this->createRequest($user, [
+        $verificationQueue = $this->createRequest($user, [
             'unit_pemohon' => 'Unit Urgent E',
-            'tgl_pengajuan' => '2026-08-24',
+            'tgl_pengajuan' => '2026-08-10',
             'alasan' => 'Permohonan urgent E',
             'estimasi_anggaran' => 14000000,
             'prioritas' => 'tinggi',
             'permohonan_status' => 'menunggu_verifikasi_biro_2',
-        ], 'Barang Urgent E', 1);
+        ], 'Barang Masih Verifikasi', 1);
+
+        $alreadyDecided = $this->createRequest($user, [
+            'unit_pemohon' => 'Unit Urgent F',
+            'tgl_pengajuan' => '2026-08-12',
+            'alasan' => 'Permohonan sudah diputuskan Kepala Biro 2',
+            'estimasi_anggaran' => 15000000,
+            'prioritas' => 'tinggi',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Sudah Diputuskan', 1);
+
+        ApprovalPengadaan::query()->create([
+            'permohonan_id' => $alreadyDecided->permohonan_id,
+            'user_id' => null,
+            'approval_level' => ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+            'approval_status' => 'disetujui',
+            'catatan' => 'Sudah diputuskan.',
+            'perlu_approval_wr2' => false,
+            'diputuskan_pada' => now(),
+        ]);
 
         $urgentItems = $this->getJson('/api/v1/permohonan-pengadaan')
             ->assertOk()
@@ -187,12 +217,13 @@ class IncomingProcurementRequestApiTest extends TestCase
 
         $this->assertCount(3, $urgentItems);
         $this->assertSame([
-            $mostOverdue->kodePermohonan(),
-            $secondMostOverdue->kodePermohonan(),
-            $sameDeadlineLatest->kodePermohonan(),
+            $oldest->kodePermohonan(),
+            $secondOldest->kodePermohonan(),
+            $thirdOldest->kodePermohonan(),
         ], collect($urgentItems)->pluck('id')->all());
-        $this->assertNotContains($sameDeadlineOlder->kodePermohonan(), collect($urgentItems)->pluck('id')->all());
-        $this->assertNotContains($latestLessUrgent->kodePermohonan(), collect($urgentItems)->pluck('id')->all());
+        $this->assertNotContains($newer->kodePermohonan(), collect($urgentItems)->pluck('id')->all());
+        $this->assertNotContains($verificationQueue->kodePermohonan(), collect($urgentItems)->pluck('id')->all());
+        $this->assertNotContains($alreadyDecided->kodePermohonan(), collect($urgentItems)->pluck('id')->all());
     }
 
     public function test_urgent_panel_excludes_requests_with_activity_and_refreshes_after_approval(): void
@@ -206,7 +237,7 @@ class IncomingProcurementRequestApiTest extends TestCase
             'alasan' => 'Permohonan sudah memiliki aktivitas approval',
             'estimasi_anggaran' => 15000000,
             'prioritas' => 'tinggi',
-            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
         ], 'Barang Sudah Diproses', 1);
 
         ApprovalPengadaan::query()->create([
@@ -225,7 +256,7 @@ class IncomingProcurementRequestApiTest extends TestCase
             'alasan' => 'Permohonan sudah berada di tahap approval',
             'estimasi_anggaran' => 16000000,
             'prioritas' => 'tinggi',
-            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+            'permohonan_status' => 'menunggu_verifikasi_biro_2',
         ], 'Barang Sudah Dicek', 1);
 
         $untouched = $this->createRequest($user, [
@@ -234,7 +265,7 @@ class IncomingProcurementRequestApiTest extends TestCase
             'alasan' => 'Permohonan belum memiliki aktivitas',
             'estimasi_anggaran' => 17000000,
             'prioritas' => 'tinggi',
-            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
         ], 'Barang Belum Diproses', 1);
 
         $beforeApproval = $this->getJson('/api/v1/permohonan-pengadaan')
@@ -272,11 +303,11 @@ class IncomingProcurementRequestApiTest extends TestCase
 
         $this->postJson("/api/v1/permohonan-pengadaan/{$approved->permohonan_id}/approval", [
             'keputusan' => 'approve',
-            'perlu_approval_wr2' => true,
             'catatan' => 'Nilai pengadaan memerlukan keputusan WR2.',
         ])->assertOk()
             ->assertJsonPath('data.status_code', 'menunggu_approval_wr2')
             ->assertJsonPath('data.status', 'Pending WR2')
+            ->assertJsonPath('data.requires_wr2_approval', true)
             ->assertJsonPath('data.approval.0.status', 'disetujui')
             ->assertJsonPath('data.approval.0.perlu_approval_wr2', true);
 
@@ -337,6 +368,60 @@ class IncomingProcurementRequestApiTest extends TestCase
             ->assertJsonPath('data.sla', 'Menunggu revisi');
     }
 
+    public function test_wr2_requirement_is_derived_from_budget_and_ignores_client_flag(): void
+    {
+        Carbon::setTestNow('2026-08-25 10:00:00');
+        $requester = $this->createUser('Pemohon Aturan Approval');
+
+        $high = $this->createRequest($requester, [
+            'unit_pemohon' => 'Unit Anggaran Tinggi',
+            'tgl_pengajuan' => '2026-08-25',
+            'alasan' => 'Permohonan di atas ambang approval WR2',
+            'estimasi_anggaran' => 100000001,
+            'prioritas' => 'tinggi',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Di Atas Ambang', 1);
+
+        $this->postJson("/api/v1/permohonan-pengadaan/{$high->permohonan_id}/approval", [
+            'keputusan' => 'approve',
+            'perlu_approval_wr2' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.status_code', 'menunggu_approval_wr2')
+            ->assertJsonPath('data.requires_wr2_approval', true);
+
+        $low = $this->createRequest($requester, [
+            'unit_pemohon' => 'Unit Anggaran Rendah',
+            'tgl_pengajuan' => '2026-08-25',
+            'alasan' => 'Permohonan di bawah ambang approval WR2',
+            'estimasi_anggaran' => 99999999,
+            'prioritas' => 'sedang',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Di Bawah Ambang', 1);
+
+        $this->postJson("/api/v1/permohonan-pengadaan/{$low->permohonan_id}/approval", [
+            'keputusan' => 'approve',
+            'perlu_approval_wr2' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.status_code', 'disetujui')
+            ->assertJsonPath('data.requires_wr2_approval', false)
+            ->assertJsonPath('data.approval.0.perlu_approval_wr2', false);
+
+        $boundary = $this->createRequest($requester, [
+            'unit_pemohon' => 'Unit Anggaran Batas',
+            'tgl_pengajuan' => '2026-08-25',
+            'alasan' => 'Permohonan tepat pada ambang approval WR2',
+            'estimasi_anggaran' => 100000000,
+            'prioritas' => 'sedang',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], 'Barang Tepat Ambang', 1);
+
+        $this->postJson("/api/v1/permohonan-pengadaan/{$boundary->permohonan_id}/approval", [
+            'keputusan' => 'approve',
+        ])->assertOk()
+            ->assertJsonPath('data.status_code', 'disetujui')
+            ->assertJsonPath('data.requires_wr2_approval', false);
+    }
+
     private function createUser(string $name): User
     {
         $role = Role::query()->create([
@@ -345,7 +430,6 @@ class IncomingProcurementRequestApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
             'email' => uniqid('incoming-request-', true).'@example.test',
             'password' => 'password',
         ]);

@@ -37,9 +37,18 @@ class PermohonanPengadaanController extends Controller
         $filters = $request->validated();
         $roleCode = $request->user()?->role?->code();
 
+        if (($filters['scope'] ?? null) === 'approval_wr2'
+            && $roleCode !== Role::WAKIL_REKTOR_2) {
+            return response()->json([
+                'message' => 'Antrean approval WR2 hanya dapat diakses oleh Wakil Rektor 2.',
+            ], 403);
+        }
+
         // A requester must never be able to broaden the collection by
-        // omitting scope=saya. WR2 uses the same own-submission view.
-        if (in_array($roleCode, [Role::UNIT_PEMOHON, Role::WAKIL_REKTOR_2], true)) {
+        // omitting scope=saya. WR2 keeps the own-submission view by default;
+        // its approval queue is an explicit, separately scoped collection.
+        if ($roleCode === Role::UNIT_PEMOHON
+            || ($roleCode === Role::WAKIL_REKTOR_2 && ($filters['scope'] ?? null) !== 'approval_wr2')) {
             $filters['scope'] = 'saya';
         }
 
@@ -60,7 +69,7 @@ class PermohonanPengadaanController extends Controller
         return PermohonanPengadaanResource::collection(
             $this->service->daftar($filters)
         )->additional([
-            'meta' => $this->service->metadata(),
+            'meta' => $this->service->metadata($filters),
         ]);
     }
 
@@ -186,6 +195,12 @@ class PermohonanPengadaanController extends Controller
             Role::KEPALA_BIRO_2,
             Role::UNIT_LOGISTIK_INVENTARIS,
         ], true)) {
+            return;
+        }
+
+        if ($roleCode === Role::WAKIL_REKTOR_2
+            && $permohonanPengadaan->requiresWr2Approval()
+            && $permohonanPengadaan->statusNormal() === 'menunggu_approval_wr2') {
             return;
         }
 

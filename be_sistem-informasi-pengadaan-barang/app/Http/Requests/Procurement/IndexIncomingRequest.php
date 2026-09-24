@@ -19,7 +19,7 @@ class IndexIncomingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'scope' => ['sometimes', Rule::in(['saya'])],
+            'scope' => ['sometimes', Rule::in(['saya', 'approval_wr2'])],
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:100'],
             'unit' => ['nullable', 'string', 'max:150'],
@@ -29,6 +29,7 @@ class IndexIncomingRequest extends FormRequest
                 'nullable',
                 Rule::in(array_keys(PermohonanPengadaan::SLA_HARI)),
             ],
+            'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }

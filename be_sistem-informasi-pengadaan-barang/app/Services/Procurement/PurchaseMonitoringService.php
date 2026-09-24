@@ -2,11 +2,15 @@
 
 namespace App\Services\Procurement;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
+use App\Services\Audit\AuditLogService;
 use Carbon\CarbonInterface;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class PurchaseMonitoringService
 {
@@ -39,6 +43,24 @@ class PurchaseMonitoringService
         'Diproses Pembelian',
     ];
 
+    private const REQUEST_STATUS_READY = [
+        'disetujui',
+        'diproses_pembelian',
+    ];
+
+    private const PURCHASE_STATUS_MUTABLE = [
+        'dipesan',
+        'diproses',
+        'barang_diterima',
+        'selesai',
+        'dibatalkan',
+    ];
+
+    public function __construct(
+        private readonly AuditLogService $auditLog,
+        private readonly DistributionMonitoringService $distribution,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $filters
      * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
@@ -47,15 +69,28 @@ class PurchaseMonitoringService
     {
         $forInvoice = filter_var($filters['for_invoice'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $rows = $forInvoice ? $this->invoiceRows($filters) : $this->rows($filters);
-        $limit = (int) ($filters['limit'] ?? 100);
+        $availableRequests = $forInvoice
+            ? []
+            : collect($rows)
+                ->filter(fn (array $row): bool => $row['source'] === 'permohonan'
+                    && ($row['can_create_po'] ?? false))
+                ->values()
+                ->all();
+        $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
+        $pagination = $this->paginationFor(count($rows), $filters, $limit);
+        $items = array_key_exists('page', $filters)
+            ? array_slice($rows, ($pagination['current_page'] - 1) * $limit, $limit)
+            : array_slice($rows, 0, $limit);
 
         return [
-            'items' => array_slice($rows, 0, $limit),
+            'items' => $items,
             'meta' => [
                 'summary' => $this->summary(),
                 'total' => count($rows),
                 'limit' => $limit,
+                'pagination' => $pagination,
                 'mode' => $forInvoice ? 'invoice_options' : 'monitoring',
+                'available_requests' => $availableRequests,
                 'statuses' => [
                     'menunggu_supplier' => 'Supplier Belum Dipilih',
                     'dipesan' => 'Berjalan',
@@ -67,6 +102,217 @@ class PurchaseMonitoringService
                 'generated_at' => now()->toIso8601String(),
             ],
         ];
+    }
+
+    /**
+     * Create a PO only after Logistics and Head of Bureau 2 have approved the
+     * request. WR2 approval is additionally required when the stored budget
+     * exceeds the server-side threshold.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function create(array $data): Pembelian
+    {
+        return DB::transaction(function () use ($data): Pembelian {
+            $request = PermohonanPengadaan::query()
+                ->with(['approvalPengadaan', 'pembelian'])
+                ->lockForUpdate()
+                ->findOrFail((int) $data['permohonan_id']);
+
+            $this->assertRequestReadyForPurchase($request);
+
+            if ($request->pembelian()
+                ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN)
+                ->exists()) {
+                throw new DomainException('Permohonan pengadaan ini sudah memiliki PO yang aktif.');
+            }
+
+            $purchase = Pembelian::query()->create([
+                'permohonan_id' => $request->permohonan_id,
+                'supplier_id' => (int) $data['supplier_id'],
+                'tgl_pesan' => $data['tgl_pesan'],
+                'pembelian_status' => $this->purchaseStatus($data['pembelian_status'] ?? 'dipesan'),
+            ]);
+
+            if ($request->statusNormal() === 'disetujui') {
+                $request->update(['permohonan_status' => 'diproses_pembelian']);
+            }
+
+            $this->recordPurchaseAudit(
+                $purchase,
+                'create',
+                'membuat PO untuk permohonan pengadaan'
+            );
+            $this->distribution->ensureCompletedPurchaseDistribution($purchase, true);
+
+            return $purchase->load([
+                'supplier',
+                'permohonanPengadaan.user',
+                'permohonanPengadaan.detailBarangPengadaan',
+                'permohonanPengadaan.approvalPengadaan.user',
+            ]);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function update(Pembelian $purchase, array $data): Pembelian
+    {
+        return DB::transaction(function () use ($purchase, $data): Pembelian {
+            $lockedPurchase = Pembelian::query()
+                ->lockForUpdate()
+                ->findOrFail($purchase->pembelian_id);
+
+            $lockedPurchase->update([
+                'supplier_id' => (int) $data['supplier_id'],
+                'tgl_pesan' => $data['tgl_pesan'],
+                'pembelian_status' => $this->purchaseStatus(
+                    $data['pembelian_status'] ?? $lockedPurchase->pembelian_status
+                ),
+            ]);
+
+            $this->recordPurchaseAudit(
+                $lockedPurchase,
+                'update',
+                'memperbarui data PO'
+            );
+            $this->distribution->ensureCompletedPurchaseDistribution($lockedPurchase, true);
+
+            return $lockedPurchase->load([
+                'supplier',
+                'permohonanPengadaan.user',
+                'permohonanPengadaan.detailBarangPengadaan',
+                'permohonanPengadaan.approvalPengadaan.user',
+            ]);
+        });
+    }
+
+    public function delete(Pembelian $purchase): void
+    {
+        DB::transaction(function () use ($purchase): void {
+            $lockedPurchase = Pembelian::query()
+                ->lockForUpdate()
+                ->findOrFail($purchase->pembelian_id);
+
+            if ($lockedPurchase->invoice()->exists() || $lockedPurchase->distribusiBarang()->exists()) {
+                throw new DomainException(
+                    'PO tidak dapat dihapus karena sudah memiliki invoice atau distribusi barang.'
+                );
+            }
+
+            $request = $lockedPurchase->permohonanPengadaan()
+                ->lockForUpdate()
+                ->first();
+            $reference = $this->purchaseCode($lockedPurchase->tgl_pesan, $lockedPurchase->pembelian_id);
+
+            $lockedPurchase->delete();
+
+            if ($request?->statusNormal() === 'diproses_pembelian'
+                && ! $request->pembelian()
+                    ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN)
+                    ->exists()) {
+                $request->update(['permohonan_status' => 'disetujui']);
+            }
+
+            $this->auditLog->record([
+                'module' => 'pembelian',
+                'action' => 'delete',
+                'action_label' => 'menghapus PO',
+                'reference' => $reference,
+                'description' => $reference.' → PO dihapus',
+            ]);
+        });
+    }
+
+    /**
+     * Return one purchase with the same shape used by the monitoring endpoint.
+     *
+     * @return array<string, mixed>
+     */
+    public function purchaseData(Pembelian $purchase): array
+    {
+        $row = $this->purchaseRow($purchase->load([
+            'supplier',
+            'permohonanPengadaan.user',
+            'permohonanPengadaan.detailBarangPengadaan',
+            'permohonanPengadaan.approvalPengadaan.user',
+        ]));
+
+        return array_diff_key($row, ['_sort_date' => true, '_sort_id' => true]);
+    }
+
+    private function assertRequestReadyForPurchase(PermohonanPengadaan $request): void
+    {
+        if (! in_array($request->statusNormal(), self::REQUEST_STATUS_READY, true)) {
+            throw new DomainException(
+                'PO hanya dapat dibuat setelah permohonan mendapatkan seluruh approval yang diperlukan.'
+            );
+        }
+
+        $approvals = $request->approvalPengadaan;
+        $logisticsApproval = $approvals->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level
+                === ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2
+        );
+        $headApproval = $approvals->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level
+                === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
+        );
+        $wr2Approval = $approvals->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level
+                === ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2
+        );
+
+        if (! $this->approvalIsApproved($logisticsApproval)) {
+            throw new DomainException('PO belum dapat dibuat karena verifikasi Unit Logistik belum disetujui.');
+        }
+
+        if (! $this->approvalIsApproved($headApproval)) {
+            throw new DomainException('PO belum dapat dibuat karena approval Kepala Biro 2 belum disetujui.');
+        }
+
+        if ($request->requiresWr2Approval() && ! $this->approvalIsApproved($wr2Approval)) {
+            throw new DomainException('PO belum dapat dibuat karena approval Wakil Rektor 2 masih diperlukan.');
+        }
+    }
+
+    private function approvalIsApproved(?ApprovalPengadaan $approval): bool
+    {
+        if ($approval === null) {
+            return false;
+        }
+
+        return in_array(
+            strtolower(trim(str_replace(' ', '_', (string) $approval->approval_status))),
+            ['disetujui', 'approved'],
+            true
+        );
+    }
+
+    private function purchaseStatus(mixed $status): string
+    {
+        $normalised = $this->normaliseStatus((string) $status);
+
+        if (! in_array($normalised, self::PURCHASE_STATUS_MUTABLE, true)) {
+            throw new DomainException('Status PO tidak valid.');
+        }
+
+        return $normalised;
+    }
+
+    private function recordPurchaseAudit(Pembelian $purchase, string $action, string $actionLabel): void
+    {
+        $purchase->loadMissing('supplier');
+        $reference = $this->purchaseCode($purchase->tgl_pesan, $purchase->pembelian_id);
+
+        $this->auditLog->record([
+            'module' => 'pembelian',
+            'action' => $action,
+            'action_label' => $actionLabel,
+            'reference' => $reference,
+            'description' => $reference.' → '.$purchase->supplier?->supplier_name,
+        ]);
     }
 
     /**
@@ -94,7 +340,11 @@ class PurchaseMonitoringService
     {
         $waitingSupplierRequests = PermohonanPengadaan::query()
             ->whereIn('permohonan_status', self::REQUEST_STATUS_APPROVED)
-            ->whereDoesntHave('pembelian')
+            ->whereDoesntHave(
+                'pembelian',
+                fn (Builder $purchase): Builder => $purchase
+                    ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN)
+            )
             ->count();
         $waitingSupplierPurchases = Pembelian::query()
             ->whereIn('pembelian_status', $this->statusVariants(['menunggu_supplier']))
@@ -158,9 +408,13 @@ class PurchaseMonitoringService
         }
 
         $query = PermohonanPengadaan::query()
-            ->with(['user', 'detailBarangPengadaan'])
+            ->with(['user', 'detailBarangPengadaan', 'approvalPengadaan.user'])
             ->whereIn('permohonan_status', self::REQUEST_STATUS_APPROVED)
-            ->whereDoesntHave('pembelian');
+            ->whereDoesntHave(
+                'pembelian',
+                fn (Builder $purchase): Builder => $purchase
+                    ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN)
+            );
 
         $this->applySearchToRequestQuery($query, $filters['q'] ?? null);
 
@@ -192,7 +446,12 @@ class PurchaseMonitoringService
     private function purchaseQuery(array $filters, bool $approvedRequestOnly = false): Builder
     {
         $query = Pembelian::query()
-            ->with(['supplier', 'permohonanPengadaan.detailBarangPengadaan'])
+            ->with([
+                'supplier',
+                'permohonanPengadaan.user',
+                'permohonanPengadaan.detailBarangPengadaan',
+                'permohonanPengadaan.approvalPengadaan.user',
+            ])
             ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN);
 
         if ($approvedRequestOnly) {
@@ -249,6 +508,7 @@ class PurchaseMonitoringService
             'statusPO' => $this->poStatusLabel($status),
             'statusPOCode' => $this->poStatusCode($status),
             'source' => 'pembelian',
+            ...$this->requestMetadata($request),
             '_sort_date' => $date?->toDateString() ?? '',
             '_sort_id' => $purchase->pembelian_id,
         ];
@@ -277,9 +537,77 @@ class PurchaseMonitoringService
             'statusPO' => 'Belum Dibuat',
             'statusPOCode' => 'belum_dibuat',
             'source' => 'permohonan',
+            ...$this->requestMetadata($request),
             '_sort_date' => $date?->toDateString() ?? '',
             '_sort_id' => $request->permohonan_id,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function requestMetadata(?PermohonanPengadaan $request): array
+    {
+        if ($request === null) {
+            return [
+                'permohonan_code' => null,
+                'unit_pemohon' => null,
+                'nama_pengaju' => null,
+                'alasan' => null,
+                'estimasi_anggaran' => null,
+                'tanggal_dibutuhkan_iso' => null,
+                'approval' => [],
+            ];
+        }
+
+        return [
+            'permohonan_code' => $request->kodePermohonan(),
+            'unit_pemohon' => $request->unit_pemohon ?: $request->user?->email,
+            'nama_pengaju' => $request->rolePengaju(),
+            'alasan' => $request->alasan,
+            'estimasi_anggaran' => (int) $request->estimasi_anggaran,
+            'tanggal_dibutuhkan_iso' => $request->tanggal_dibutuhkan?->toDateString(),
+            'can_create_po' => $this->requestCanCreatePurchase($request),
+            'approval' => $request->approvalPengadaan
+                ->map(fn (ApprovalPengadaan $approval): array => [
+                    'approval_id' => $approval->approval_id,
+                    'level_label' => $approval->levelLabel(),
+                    'status' => $approval->approval_status,
+                    'pemberi_keputusan' => $approval->user?->email,
+                    'catatan' => $approval->catatan,
+                    'perlu_approval_wr2' => (int) $approval->approval_level === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
+                        ? $request->requiresWr2Approval()
+                        : (bool) $approval->perlu_approval_wr2,
+                    'diputuskan_pada' => $approval->diputuskan_pada?->toIso8601String(),
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    private function requestCanCreatePurchase(PermohonanPengadaan $request): bool
+    {
+        if (! in_array($request->statusNormal(), self::REQUEST_STATUS_READY, true)) {
+            return false;
+        }
+
+        $approvals = $request->approvalPengadaan;
+        $logisticsApproval = $approvals->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level
+                === ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2
+        );
+        $headApproval = $approvals->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level
+                === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
+        );
+        $wr2Approval = $approvals->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level
+                === ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2
+        );
+
+        return $this->approvalIsApproved($logisticsApproval)
+            && $this->approvalIsApproved($headApproval)
+            && (! $request->requiresWr2Approval() || $this->approvalIsApproved($wr2Approval));
     }
 
     /**
@@ -328,7 +656,7 @@ class PurchaseMonitoringService
                 ->where('unit_pemohon', 'like', "%{$search}%")
                 ->orWhere('alasan', 'like', "%{$search}%")
                 ->orWhereHas('user', fn (Builder $user) => $user
-                    ->where('user_name', 'like', "%{$search}%"))
+                    ->where('email', 'like', "%{$search}%"))
                 ->orWhereHas('detailBarangPengadaan', fn (Builder $detail) => $detail
                     ->where('nama_barang', 'like', "%{$search}%"));
 
@@ -412,5 +740,27 @@ class PurchaseMonitoringService
         }
 
         return (int) $matches[1];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{current_page: int, per_page: int, total: int, last_page: int, from: int|null, to: int|null}
+     */
+    private function paginationFor(int $total, array $filters, int $limit): array
+    {
+        $page = max((int) ($filters['page'] ?? 1), 1);
+        $lastPage = max((int) ceil($total / $limit), 1);
+        $currentPage = min($page, $lastPage);
+        $from = $total > 0 ? (($currentPage - 1) * $limit) + 1 : null;
+        $to = $total > 0 ? min($currentPage * $limit, $total) : null;
+
+        return [
+            'current_page' => $currentPage,
+            'per_page' => $limit,
+            'total' => $total,
+            'last_page' => $lastPage,
+            'from' => $from,
+            'to' => $to,
+        ];
     }
 }

@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { getJson, patchJson } from '@/services/api'
+import { ApiError, getJson, patchJson } from '@/services/api'
 
 export type DistributionStatusCode =
   | 'menunggu_distribusi'
   | 'siap_distribusi'
   | 'dikirim'
+  | 'sedang_dalam_proses_distribusi'
   | 'diterima_unit'
   | 'tertunda'
 
@@ -27,6 +28,7 @@ export interface DistributionMonitoringItem {
   status: string
   statusCode: DistributionStatusCode | string
   active: boolean
+  can_update_status?: boolean
   supplier_id: number
   supplier_code: string | null
   supplier: string
@@ -38,10 +40,20 @@ export interface DistributionSummary {
   menunggu_distribusi: number
   siap_distribusi: number
   dikirim: number
+  sedang_dalam_proses_distribusi: number
   diterima_unit: number
   tertunda: number
   aktif: number
   total: number
+}
+
+export interface DistributionPaginationMeta {
+  current_page: number
+  per_page: number
+  total: number
+  last_page: number
+  from: number | null
+  to: number | null
 }
 
 interface DistributionMonitoringMeta {
@@ -55,6 +67,7 @@ interface DistributionMonitoringMeta {
   summary: DistributionSummary
   total: number
   limit: number
+  pagination?: DistributionPaginationMeta
   scope?: string
   statuses: Record<string, string>
   generated_at: string
@@ -74,9 +87,33 @@ export interface DistributionIdentity {
   email?: string
 }
 
+export interface DistributionFilters {
+  q?: string
+  status?: string
+  scope?: string
+  user_id?: number
+  email?: string
+  page?: number
+  limit?: number
+}
+
+const toQueryString = (filters: DistributionFilters): string => {
+  const params = new URLSearchParams()
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
+    }
+  })
+
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
 export const useDistribusiStore = defineStore('distribusi', () => {
   const items = ref<DistributionMonitoringItem[]>([])
   const summary = ref<DistributionSummary | null>(null)
+  const meta = ref<DistributionMonitoringMeta | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
   const unitItems = ref<DistributionMonitoringItem[]>([])
@@ -84,6 +121,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
   const unitLoading = ref(false)
   const unitError = ref<string | null>(null)
   const confirmingId = ref<number | null>(null)
+  const updatingId = ref<number | null>(null)
 
   const identityQuery = (
     identity?: DistributionIdentity,
@@ -107,14 +145,17 @@ export const useDistribusiStore = defineStore('distribusi', () => {
     return params.toString()
   }
 
-  const fetchAll = async (): Promise<boolean> => {
+  const fetchAll = async (filters: DistributionFilters = {}): Promise<boolean> => {
     loading.value = true
     error.value = null
 
     try {
-      const response = await getJson<CollectionResponse>('/api/v1/distribusi-barang')
+      const response = await getJson<CollectionResponse>(
+        `/api/v1/distribusi-barang${toQueryString(filters)}`,
+      )
       items.value = response.data
       summary.value = response.meta.summary
+      meta.value = response.meta
       return true
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Data distribusi gagal dimuat.'
@@ -179,9 +220,43 @@ export const useDistribusiStore = defineStore('distribusi', () => {
     }
   }
 
+  const updateStatus = async (
+    distributionId: number,
+  ): Promise<DistributionMonitoringItem | false> => {
+    updatingId.value = distributionId
+    error.value = null
+
+    try {
+      const response = await patchJson<ItemResponse>(
+        `/api/v1/distribusi-barang/${distributionId}/status`,
+        { status: 'sedang_dalam_proses_distribusi' },
+      )
+      const index = items.value.findIndex((item) => item.distribusi_id === distributionId)
+
+      if (index >= 0) {
+        items.value[index] = response.data
+      }
+
+      return response.data
+    } catch (cause) {
+      if (cause instanceof ApiError) {
+        error.value = cause.message
+      } else {
+        error.value = cause instanceof Error
+          ? cause.message
+          : 'Status distribusi gagal diperbarui.'
+      }
+
+      return false
+    } finally {
+      updatingId.value = null
+    }
+  }
+
   return {
     items,
     summary,
+    meta,
     loading,
     error,
     fetchAll,
@@ -190,7 +265,9 @@ export const useDistribusiStore = defineStore('distribusi', () => {
     unitLoading,
     unitError,
     confirmingId,
+    updatingId,
     fetchForUnit,
     confirmReceipt,
+    updateStatus,
   }
 })

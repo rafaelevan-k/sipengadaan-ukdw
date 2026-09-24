@@ -23,6 +23,13 @@ class PermohonanPengadaan extends Model
         self::PRIORITAS_TINGGI => 2,
     ];
 
+    /**
+     * A request above this amount needs the additional WR2 approval stage.
+     * The comparison is intentionally strict: exactly Rp100.000.000 does
+     * not require WR2 approval.
+     */
+    public const WR2_APPROVAL_THRESHOLD = 100_000_000;
+
     public const STATUS_AKTIF_SLA = [
         'diajukan',
         'menunggu_verifikasi_biro_2',
@@ -80,6 +87,34 @@ class PermohonanPengadaan extends Model
         return sprintf('PP/%s/%04d', $year, $this->permohonan_id);
     }
 
+    public function rolePengaju(): string
+    {
+        return Role::labelForUnit($this->unit_pemohon ?: $this->user?->unit_pemohon)
+            ?? $this->user?->role?->role_name
+            ?? 'Unit Pemohon';
+    }
+
+    public static function prioritasDariTanggalKebutuhan(
+        CarbonInterface|string|null $tanggalDibutuhkan,
+        ?CarbonInterface $today = null
+    ): string {
+        if (blank($tanggalDibutuhkan)) {
+            return self::PRIORITAS_RENDAH;
+        }
+
+        $neededDate = $tanggalDibutuhkan instanceof CarbonInterface
+            ? CarbonImmutable::instance($tanggalDibutuhkan)
+            : CarbonImmutable::parse($tanggalDibutuhkan);
+        $referenceDate = CarbonImmutable::instance($today ?? now('Asia/Jakarta'))->startOfDay();
+        $daysUntilNeeded = (int) $referenceDate->diffInDays($neededDate->startOfDay(), false);
+
+        return match (true) {
+            $daysUntilNeeded <= self::SLA_HARI[self::PRIORITAS_TINGGI] => self::PRIORITAS_TINGGI,
+            $daysUntilNeeded <= self::SLA_HARI[self::PRIORITAS_SEDANG] => self::PRIORITAS_SEDANG,
+            default => self::PRIORITAS_RENDAH,
+        };
+    }
+
     public function prioritasNormal(): string
     {
         $priority = strtolower(trim((string) $this->prioritas));
@@ -92,6 +127,11 @@ class PermohonanPengadaan extends Model
     public function slaHari(): int
     {
         return self::SLA_HARI[$this->prioritasNormal()];
+    }
+
+    public function requiresWr2Approval(): bool
+    {
+        return (int) $this->estimasi_anggaran > self::WR2_APPROVAL_THRESHOLD;
     }
 
     public function slaDeadline(): CarbonImmutable

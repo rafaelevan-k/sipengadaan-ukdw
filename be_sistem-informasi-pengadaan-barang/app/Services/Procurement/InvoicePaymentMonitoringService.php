@@ -681,7 +681,7 @@ class InvoicePaymentMonitoringService
 
         return [
             'user_id' => $user?->user_id,
-            'actor_name' => $user?->user_name ?? 'Unit Logistik & Inventaris',
+            'actor_name' => $user?->email ?? 'Unit Logistik & Inventaris',
             'actor_role' => $user?->role?->role_name ?? 'Unit Logistik & Inventaris',
         ];
     }

@@ -182,8 +182,6 @@ class KasirDashboardApiTest extends TestCase
         $role = Role::query()->firstOrCreate(['role_name' => 'Unit Pemohon']);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Pemohon Dashboard Kasir '.uniqid(),
-            'nik' => '93'.random_int(10000000, 99999999),
             'unit_pemohon' => 'Unit Dashboard Kasir '.uniqid(),
             'email' => uniqid('kasir-dashboard-', true).'@example.test',
             'password' => 'password',
@@ -226,8 +224,6 @@ class KasirDashboardApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
-            'nik' => '94'.random_int(10000000, 99999999),
             'email' => uniqid('kasir-role-', true).'@example.test',
             'password' => 'password',
         ]);

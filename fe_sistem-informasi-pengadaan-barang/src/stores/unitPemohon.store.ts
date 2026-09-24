@@ -147,8 +147,6 @@ export interface CreateProcurementItem {
 export interface CreateProcurementPayload {
   user_id?: number
   email?: string
-  nama_pengaju: string
-  tgl_pengajuan: string
   nomor_tor_kas_bon_permintaan: string
   tanggal_tor_kas_bon_permintaan: string
   kode_budget_coa: string
@@ -156,7 +154,6 @@ export interface CreateProcurementPayload {
   tanggal_dibutuhkan: string
   tujuan_pengiriman: string
   alasan: string
-  prioritas: string
   catatan?: string
   lampiran_file?: File | null
   detail_barang: CreateProcurementItem[]
@@ -377,8 +374,6 @@ export const useUnitPemohonStore = defineStore('unitPemohon', () => {
 
     try {
       const formData = new FormData()
-      formData.append('nama_pengaju', payload.nama_pengaju)
-      formData.append('tgl_pengajuan', payload.tgl_pengajuan)
       formData.append('nomor_tor_kas_bon_permintaan', payload.nomor_tor_kas_bon_permintaan)
       formData.append('tanggal_tor_kas_bon_permintaan', payload.tanggal_tor_kas_bon_permintaan)
       formData.append('kode_budget_coa', payload.kode_budget_coa)
@@ -386,7 +381,6 @@ export const useUnitPemohonStore = defineStore('unitPemohon', () => {
       formData.append('tanggal_dibutuhkan', payload.tanggal_dibutuhkan)
       formData.append('tujuan_pengiriman', payload.tujuan_pengiriman)
       formData.append('alasan', payload.alasan)
-      formData.append('prioritas', payload.prioritas)
       formData.append('detail_barang', JSON.stringify(payload.detail_barang))
 
       if (payload.user_id !== undefined) {

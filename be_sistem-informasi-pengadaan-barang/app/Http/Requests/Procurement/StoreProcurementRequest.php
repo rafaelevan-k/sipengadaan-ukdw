@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Procurement;
 
-use App\Models\PermohonanPengadaan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,16 +17,17 @@ class StoreProcurementRequest extends FormRequest
      */
     public function rules(): array
     {
+        $today = now('Asia/Jakarta')->toDateString();
+
         return [
             'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,user_id'],
             'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
-            'nama_pengaju' => ['required', 'string', 'max:255'],
-            'tgl_pengajuan' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'tgl_pengajuan' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
             'nomor_tor_kas_bon_permintaan' => ['required', 'string', 'max:150'],
-            'tanggal_tor_kas_bon_permintaan' => ['required', 'date_format:Y-m-d'],
+            'tanggal_tor_kas_bon_permintaan' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
             'kode_budget_coa' => ['required', 'string', 'max:100'],
             'nama_kegiatan' => ['required', 'string', 'max:255'],
-            'tanggal_dibutuhkan' => ['required', 'date_format:Y-m-d', 'after_or_equal:tgl_pengajuan'],
+            'tanggal_dibutuhkan' => ['required', 'date_format:Y-m-d', 'after_or_equal:tanggal_tor_kas_bon_permintaan'],
             'tujuan_pengiriman' => ['required', 'string', 'max:255'],
             'alasan' => [
                 'required',
@@ -39,10 +39,6 @@ class StoreProcurementRequest extends FormRequest
                     'Kebutuhan kegiatan',
                     'Lainnya',
                 ]),
-            ],
-            'prioritas' => [
-                'required',
-                Rule::in(array_keys(PermohonanPengadaan::SLA_HARI)),
             ],
             'catatan' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'lampiran_file' => [
@@ -82,22 +78,16 @@ class StoreProcurementRequest extends FormRequest
         $payload = [];
         $details = $this->input('detail_barang');
 
+        if ($this->filled('tanggal_tor_kas_bon_permintaan')) {
+            $payload['tgl_pengajuan'] = $this->input('tanggal_tor_kas_bon_permintaan');
+        }
+
         if (is_string($details)) {
             $decoded = json_decode($details, true);
 
             if (is_array($decoded)) {
                 $payload['detail_barang'] = $decoded;
             }
-        }
-
-        if ($this->filled('prioritas')) {
-            $priority = strtolower(trim((string) $this->input('prioritas')));
-            $payload['prioritas'] = match ($priority) {
-                'normal', 'medium', 'sedang' => 'sedang',
-                'mendesak', 'urgent', 'high', 'tinggi' => 'tinggi',
-                'rendah', 'low' => 'rendah',
-                default => $priority,
-            };
         }
 
         if (! $this->filled('catatan') && $this->filled('catatan_umum')) {
@@ -115,17 +105,16 @@ class StoreProcurementRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nama_pengaju.required' => 'Nama pengaju wajib diisi.',
-            'tgl_pengajuan.before_or_equal' => 'Tanggal pengajuan tidak boleh melebihi hari ini.',
+            'tgl_pengajuan.before_or_equal' => 'Tanggal surat/TOR tidak boleh melebihi hari ini.',
             'nomor_tor_kas_bon_permintaan.required' => 'Nomor TOR/Kas Bon/Permintaan wajib diisi.',
             'tanggal_tor_kas_bon_permintaan.required' => 'Tanggal TOR/Kas Bon/Permintaan wajib diisi.',
+            'tanggal_tor_kas_bon_permintaan.before_or_equal' => 'Tanggal TOR/Kas Bon/Permintaan tidak boleh melebihi hari ini.',
             'kode_budget_coa.required' => 'Kode Budget/COA wajib diisi.',
             'nama_kegiatan.required' => 'Nama kegiatan wajib diisi.',
             'tanggal_dibutuhkan.required' => 'Tanggal dibutuhkan wajib diisi.',
-            'tanggal_dibutuhkan.after_or_equal' => 'Tanggal dibutuhkan tidak boleh sebelum tanggal pengajuan.',
+            'tanggal_dibutuhkan.after_or_equal' => 'Tanggal dibutuhkan tidak boleh sebelum tanggal surat/TOR.',
             'tujuan_pengiriman.required' => 'Tujuan pengiriman wajib diisi.',
             'alasan.in' => 'Alasan pengadaan tidak dikenali.',
-            'prioritas.in' => 'Prioritas harus rendah, sedang, atau tinggi.',
             'lampiran_file.mimes' => 'Lampiran hanya boleh berupa PDF, DOC, DOCX, atau ZIP.',
             'lampiran_file.max' => 'Ukuran lampiran maksimal 10 MB.',
             'detail_barang.required' => 'Minimal satu detail barang wajib diisi.',

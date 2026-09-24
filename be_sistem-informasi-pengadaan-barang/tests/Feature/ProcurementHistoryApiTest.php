@@ -193,7 +193,6 @@ class ProcurementHistoryApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'History API User '.ucfirst($suffix),
             'email' => $suffix.'-'.uniqid().'@example.test',
             'password' => 'password',
         ]);

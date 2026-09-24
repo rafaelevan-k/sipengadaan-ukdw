@@ -38,9 +38,11 @@ class ProcurementRequestService
 
                 $request = PermohonanPengadaan::query()->create([
                     'user_id' => $user->user_id,
-                    'nama_pengaju' => $data['nama_pengaju'],
+                    'nama_pengaju' => Role::labelForUnit($requesterUnit)
+                        ?? $user->role?->role_name
+                        ?? 'Unit Pemohon',
                     'unit_pemohon' => $requesterUnit,
-                    'tgl_pengajuan' => $data['tgl_pengajuan'],
+                    'tgl_pengajuan' => $data['tanggal_tor_kas_bon_permintaan'],
                     'alasan' => $data['alasan'],
                     'nomor_tor_kas_bon_permintaan' => $data['nomor_tor_kas_bon_permintaan'],
                     'tanggal_tor_kas_bon_permintaan' => $data['tanggal_tor_kas_bon_permintaan'],
@@ -50,7 +52,9 @@ class ProcurementRequestService
                     'tujuan_pengiriman' => $data['tujuan_pengiriman'],
                     'catatan' => $data['catatan'] ?? null,
                     'estimasi_anggaran' => $estimatedBudget,
-                    'prioritas' => $data['prioritas'],
+                    'prioritas' => PermohonanPengadaan::prioritasDariTanggalKebutuhan(
+                        $data['tanggal_dibutuhkan']
+                    ),
                     'permohonan_status' => 'diajukan',
                     'lampiran_file' => $attachmentPath,
                 ]);
@@ -77,7 +81,7 @@ class ProcurementRequestService
 
                 $this->auditLog->record([
                     'user_id' => $user->user_id,
-                    'actor_name' => $user->user_name,
+                    'actor_name' => $user->email,
                     'actor_role' => $user->role?->role_name ?? 'Unit Pemohon',
                     'module' => 'permohonan',
                     'action' => 'submit',
