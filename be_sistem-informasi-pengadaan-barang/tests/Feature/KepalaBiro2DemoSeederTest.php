@@ -38,7 +38,7 @@ class KepalaBiro2DemoSeederTest extends TestCase
             ->where('alasan', 'Pembaruan lisensi tahunan untuk mendukung operasional akademik.')
             ->firstOrFail();
         $logistics = User::query()
-            ->where('email', 'logistik@demo.sip-ukdw.test')
+            ->where('email', 'logistik@sip.ukdw.ac.id')
             ->firstOrFail();
         $this->assertDatabaseHas('approval_pengadaan', [
             'permohonan_id' => $verifiedRequest->permohonan_id,
@@ -47,10 +47,11 @@ class KepalaBiro2DemoSeederTest extends TestCase
             'approval_status' => 'disetujui',
         ]);
         $this->assertDatabaseHas('pembelian', [
-            'pembelian_status' => 'dipesan',
-        ]);
-        $this->assertDatabaseHas('pembelian', [
             'pembelian_status' => 'selesai',
+        ]);
+        $this->assertDatabaseHas('distribusi_barang', [
+            'penerima' => 'BAA',
+            'distribusi_status' => 'siap_distribusi',
         ]);
         $this->assertDatabaseHas('invoice', [
             'invoice_nomor' => 'INV-DEMO-KB2-001',
@@ -95,7 +96,16 @@ class KepalaBiro2DemoSeederTest extends TestCase
             ->assertJsonPath('meta.summary.jadi_permohonan', 1);
         $this->getJson('/api/v1/verifikasi-kerusakan')
             ->assertOk()
-            ->assertJsonCount(5, 'data');
+            ->assertJsonCount(4, 'data');
+        $this->getJson('/api/v1/verifikasi-kerusakan?limit=2&page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.pagination.current_page', 2)
+            ->assertJsonPath('meta.pagination.per_page', 2)
+            ->assertJsonPath('meta.pagination.total', 4)
+            ->assertJsonPath('meta.pagination.last_page', 2)
+            ->assertJsonPath('meta.pagination.from', 3)
+            ->assertJsonPath('meta.pagination.to', 4);
         $this->getJson('/api/v1/dashboard/krt')
             ->assertOk()
             ->assertJsonPath('data.summary.laporan_masuk', 3)
@@ -148,6 +158,16 @@ class KepalaBiro2DemoSeederTest extends TestCase
         $this->postJson("/api/v1/permohonan-pengadaan/{$actionTarget->permohonan_id}/approval", [
             'keputusan' => 'approve',
         ])->assertOk()
+            ->assertJsonPath('data.status_code', 'menunggu_approval_wr2');
+
+        $wr2 = User::query()
+            ->where('email', 'wr2@sip.ukdw.ac.id')
+            ->firstOrFail();
+
+        $this->actingAs($wr2)
+            ->postJson("/api/v1/permohonan-pengadaan/{$actionTarget->permohonan_id}/approval", [
+                'keputusan' => 'approve',
+            ])->assertOk()
             ->assertJsonPath('data.status_code', 'disetujui');
 
         $this->seed(KepalaBiro2DemoSeeder::class);

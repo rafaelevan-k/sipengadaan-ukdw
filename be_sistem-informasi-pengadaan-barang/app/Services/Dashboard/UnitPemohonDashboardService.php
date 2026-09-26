@@ -26,6 +26,7 @@ class UnitPemohonDashboardService
     private const READY_DISTRIBUTION_STATUSES = [
         'siap_distribusi',
         'dikirim',
+        'sedang_dalam_proses_distribusi',
     ];
 
     public function __construct(
@@ -98,7 +99,7 @@ class UnitPemohonDashboardService
 
         return [
             'user_id' => $user?->user_id,
-            'name' => $user?->user_name ?? 'Unit Pemohon',
+            'name' => $user?->email ?? 'Unit Pemohon',
             'unit' => $this->unitLabel($unitCode),
             'unit_code' => $unitCode,
             'role' => 'Unit Pemohon',
@@ -218,6 +219,7 @@ class UnitPemohonDashboardService
         return match ($distributionStatus) {
             'siap_distribusi' => 'Siap Distribusi',
             'dikirim' => 'Dikirim',
+            'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
             'diterima_unit' => 'Selesai',
             default => match ($requestStatus) {
                 'diajukan', 'menunggu_verifikasi_biro_2' => 'Menunggu Verifikasi',
@@ -241,7 +243,7 @@ class UnitPemohonDashboardService
     ): string {
         return match (true) {
             $distributionStatus === 'siap_distribusi' => 'Gudang / Biro 2',
-            $distributionStatus === 'dikirim' => 'Unit Pemohon',
+            in_array($distributionStatus, ['dikirim', 'sedang_dalam_proses_distribusi'], true) => 'Unit Pemohon',
             $distributionStatus === 'diterima_unit' => '—',
             in_array($requestStatus, ['diajukan', 'menunggu_verifikasi_biro_2'], true) => 'Biro 2',
             $requestStatus === 'menunggu_approval_kepala_biro_2' => 'Kepala Biro 2',

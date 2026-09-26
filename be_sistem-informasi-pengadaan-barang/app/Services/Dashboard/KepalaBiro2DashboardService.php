@@ -40,6 +40,13 @@ class KepalaBiro2DashboardService
 
     private const STATUS_SELESAI = ['selesai', 'Selesai'];
 
+    private const STATUS_PEMBELIAN_SELESAI = [
+        'selesai',
+        'Selesai',
+        'po_selesai',
+        'PO Selesai',
+    ];
+
     private const STATUS_TIDAK_AKTIF = [
         'selesai',
         'Selesai',
@@ -74,8 +81,16 @@ class KepalaBiro2DashboardService
         'Siap Distribusi',
         'dikirim',
         'Dikirim',
+        'sedang_dalam_proses_distribusi',
+        'Sedang Dalam Proses Distribusi',
         'tertunda',
         'Tertunda',
+    ];
+
+    private const CATEGORY_LABELS = [
+        'peralatan' => 'Peralatan',
+        'perabotan' => 'Perabotan',
+        'alat_tulis_kantor' => 'Alat Tulis Kantor',
     ];
 
     private const BATAS_MENDESAK_HARI = 3;
@@ -90,9 +105,13 @@ class KepalaBiro2DashboardService
 
         $waitingVerification = $this->permohonanByStatuses(self::STATUS_VERIFIKASI);
         $waitingHeadApproval = $this->permohonanByStatuses(self::STATUS_APPROVAL_KEPALA);
-        $waitingWr2Approval = $this->permohonanByStatuses(self::STATUS_APPROVAL_WR2);
+        $waitingWr2Approval = $this->permohonanByStatuses(self::STATUS_APPROVAL_WR2)
+            ->where('estimasi_anggaran', '>', PermohonanPengadaan::WR2_APPROVAL_THRESHOLD);
         $activePurchases = Pembelian::query()->whereIn('pembelian_status', self::STATUS_PEMBELIAN_AKTIF);
-        $activeDistributions = DistribusiBarang::query()->whereIn('distribusi_status', self::STATUS_DISTRIBUSI_AKTIF);
+        $activeDistributions = DistribusiBarang::query()
+            ->whereIn('distribusi_status', self::STATUS_DISTRIBUSI_AKTIF)
+            ->whereHas('pembelian', fn (Builder $purchase): Builder => $purchase
+                ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI));
 
         $unpaidInvoiceCount = $this->unpaidInvoices()->count();
         $pendingPaymentCount = Pembayaran::query()
@@ -104,13 +123,12 @@ class KepalaBiro2DashboardService
         $urgentVerificationCount = (clone $waitingVerification)
             ->whereDate('tgl_pengajuan', '<=', $urgentDate)
             ->count();
-        $urgentApprovalCount = PermohonanPengadaan::query()
-            ->whereIn('permohonan_status', [
-                ...self::STATUS_APPROVAL_KEPALA,
-                ...self::STATUS_APPROVAL_WR2,
-            ])
+        $urgentApprovalCount = (clone $waitingHeadApproval)
             ->whereDate('tgl_pengajuan', '<=', $urgentDate)
-            ->count();
+            ->count()
+            + (clone $waitingWr2Approval)
+                ->whereDate('tgl_pengajuan', '<=', $urgentDate)
+                ->count();
 
         $summary = [
             'waiting_verification' => (clone $waitingVerification)->count(),
@@ -136,6 +154,7 @@ class KepalaBiro2DashboardService
             'summary' => $summary,
             'pipeline' => $this->pipeline($summary),
             'approval_requests' => $this->latestApprovalRequests($today),
+            'category_expenses' => $this->paidCategoryExpenses(),
             'activities' => $this->latestActivities(),
             'capabilities' => [
                 'organization_unit_available' => false,
@@ -164,6 +183,55 @@ class KepalaBiro2DashboardService
     }
 
     /**
+     * @return array<int, array{code: string, label: string, total_value: float}>
+     */
+    private function paidCategoryExpenses(): array
+    {
+        $totals = array_fill_keys(array_keys(self::CATEGORY_LABELS), 0.0);
+
+        Pembayaran::query()
+            ->with('invoice.pembelian.supplier')
+            ->whereRaw("LOWER(TRIM(pembayaran_status)) = ?", ['berhasil'])
+            ->get()
+            ->each(function (Pembayaran $payment) use (&$totals): void {
+                $category = $this->normaliseExpenseCategory(
+                    $payment->invoice?->pembelian?->supplier?->jenis_barang
+                );
+
+                if ($category === null) {
+                    return;
+                }
+
+                $totals[$category] += (float) $payment->pembayaran_jumlah;
+            });
+
+        return collect($totals)
+            ->map(fn (float $total, string $code): array => [
+                'code' => $code,
+                'label' => self::CATEGORY_LABELS[$code],
+                'total_value' => round($total, 2),
+            ])
+            ->sortByDesc('total_value')
+            ->values()
+            ->all();
+    }
+
+    private function normaliseExpenseCategory(?string $category): ?string
+    {
+        return match (strtolower(trim((string) $category))) {
+            'peralatan',
+            'peralatan ti',
+            'peralatan teknologi informasi',
+            'peralatan laboratorium',
+            'perlengkapan lab' => 'peralatan',
+            'perabotan' => 'perabotan',
+            'atk',
+            'alat tulis kantor' => 'alat_tulis_kantor',
+            default => null,
+        };
+    }
+
+    /**
      * @param  array<string, int|string>  $summary
      * @return array<int, array<string, int|string|bool>>
      */
@@ -188,7 +256,7 @@ class KepalaBiro2DashboardService
     private function latestApprovalRequests(CarbonInterface $today): array
     {
         return PermohonanPengadaan::query()
-            ->with(['user', 'detailBarangPengadaan', 'pembelian.invoice'])
+            ->with(['user.role', 'detailBarangPengadaan', 'pembelian.invoice'])
             ->whereNotIn('permohonan_status', self::STATUS_TIDAK_AKTIF)
             ->orderByDesc('tgl_pengajuan')
             ->orderByDesc('permohonan_id')
@@ -205,7 +273,7 @@ class KepalaBiro2DashboardService
                 return [
                     'id' => $request->permohonan_id,
                     'reference' => $this->reference('PRM', $request->tgl_pengajuan, $request->permohonan_id),
-                    'applicant' => $request->user?->user_name ?? 'Pemohon tidak tersedia',
+                    'applicant' => $request->rolePengaju(),
                     'item' => $firstItem
                         ? $firstItem->nama_barang.($remainingItems > 0 ? " +{$remainingItems} barang" : '')
                         : 'Detail barang belum tersedia',
@@ -231,7 +299,7 @@ class KepalaBiro2DashboardService
             ->each(function (PermohonanPengadaan $request) use ($events): void {
                 $events->push($this->activity(
                     $request->tgl_pengajuan,
-                    $request->user?->user_name ?? 'Unit Pemohon',
+                    $request->user?->email ?? 'Unit Pemohon',
                     'mengajukan permohonan pengadaan',
                     $this->reference('PRM', $request->tgl_pengajuan, $request->permohonan_id),
                     'permohonan'
@@ -271,7 +339,12 @@ class KepalaBiro2DashboardService
                 ));
             });
 
-        DistribusiBarang::query()->latest('distribusi_tgl')->limit(5)->get()
+        DistribusiBarang::query()
+            ->whereHas('pembelian', fn (Builder $purchase): Builder => $purchase
+                ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI))
+            ->latest('distribusi_tgl')
+            ->limit(5)
+            ->get()
             ->each(function (DistribusiBarang $distribution) use ($events): void {
                 $events->push($this->activity(
                     $distribution->distribusi_tgl,

@@ -55,10 +55,17 @@ export interface DashboardActivity {
   type: 'permohonan' | 'pembelian' | 'invoice' | 'pembayaran' | 'distribusi'
 }
 
+export interface CategoryExpense {
+  code: string
+  label: string
+  total_value: number
+}
+
 export interface KepalaBiro2Dashboard {
   summary: KepalaBiro2Summary
   pipeline: PipelineStage[]
   approval_requests: ApprovalRequest[]
+  category_expenses: CategoryExpense[]
   activities: DashboardActivity[]
   capabilities: {
     organization_unit_available: boolean

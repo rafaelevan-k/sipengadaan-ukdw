@@ -12,11 +12,29 @@
           </div>
           <div class="flex items-center gap-3">
             <span class="text-sm text-gray-400 font-medium">{{ currentDateTime }}</span>
+            <button
+              type="button"
+              :disabled="loading"
+              class="border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-50 disabled:cursor-wait disabled:opacity-60"
+              @click="fetchDashboard"
+            >
+              {{ loading ? 'Memuat...' : 'Muat Ulang' }}
+            </button>
           </div>
         </div>
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-5">
+        <div
+          v-if="error"
+          class="flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700"
+        >
+          <span>{{ error }}</span>
+          <button type="button" class="font-bold hover:underline" @click="fetchDashboard">
+            Coba lagi
+          </button>
+        </div>
+
         <!-- SECTION 1: 4 Critical KPI Cards -->
         <div class="grid grid-cols-4 gap-4">
           <div
@@ -150,7 +168,9 @@
               <h2 class="text-xs font-bold text-gray-700 uppercase tracking-widest">
                 Pengajuan Masuk Terbaru
               </h2>
-              <p class="text-xs text-gray-400 mt-0.5">5 permohonan menunggu verifikasi logistik</p>
+              <p class="text-xs text-gray-400 mt-0.5">
+                {{ approvalRequests.length }} permohonan aktif terbaru dari database
+              </p>
             </div>
             <router-link
               to="/biro2/logistik/pengajuan-masuk"
@@ -188,7 +208,7 @@
                   <td class="px-4 py-3 whitespace-nowrap">
                     <span
                       class="text-[9px] font-bold px-2 py-1 border uppercase tracking-wide bg-amber-50 text-amber-800 border-amber-200"
-                      >Menunggu Verifikasi</span
+                      >{{ req.status }}</span
                     >
                   </td>
                   <td class="px-4 py-3 text-right">
@@ -204,114 +224,127 @@
           </div>
         </div>
 
+        <Biro2DistribusiBarang />
       </div>
     </div>
   </Biro2Layout>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import Biro2Layout from '../../../components/Layouts/Biro2/Biro2Layout.vue'
+import Biro2DistribusiBarang from '../../../components/common/Biro2DistribusiBarang.vue'
 import { getCurrentDateTime } from '../../../helper/helper'
+import { useBiro2Store } from '../../../stores/biro2.store'
 
 const currentDateTime = ref(getCurrentDateTime())
+const store = useBiro2Store()
+const { dashboard, loading, error } = storeToRefs(store)
+const { fetchKepalaDashboard: fetchDashboard } = store
 
-const kpiCards = ref([
-  {
-    key: 'verifikasi',
-    label: 'Menunggu Verifikasi',
-    sublabel: 'Permohonan baru di Biro 2',
-    value: 12,
-    desc: 'Membutuhkan pengecekan awal',
-    urgent: 3,
-    iconBg: 'bg-amber-50',
-    iconColor: 'text-amber-600',
-    barColor: 'bg-amber-400',
-    barPct: 100,
-    iconPath:
-      'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
-  },
-  {
-    key: 'pembelian',
-    label: 'Pembelian Diproses',
-    sublabel: 'Pemilihan Supplier & PO',
-    value: 9,
-    desc: 'Sedang berjalan',
-    urgent: 0,
-    iconBg: 'bg-blue-50',
-    iconColor: 'text-blue-600',
-    barColor: 'bg-blue-400',
-    barPct: 65,
-    iconPath:
-      'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z',
-  },
-  {
-    key: 'distribusi',
-    label: 'Distribusi Tertunda',
-    sublabel: 'Barang siap dikirim',
-    value: 11,
-    desc: 'Telah lewat masa QC',
-    urgent: 3,
-    iconBg: 'bg-rose-50',
-    iconColor: 'text-rose-600',
-    barColor: 'bg-rose-400',
-    barPct: 100,
-    iconPath:
-      'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10',
-  },
-  {
-    key: 'aktif',
-    label: 'Proses Aktif',
-    sublabel: 'Total Pengadaan Berjalan',
-    value: 45,
-    desc: 'Dari total 102 tahun ini',
-    urgent: 0,
-    iconBg: 'bg-[#2F6B3F]/10',
-    iconColor: 'text-[#2F6B3F]',
-    barColor: 'bg-[#2F6B3F]',
-    barPct: 45,
-    iconPath:
-      'M13 10V3L4 14h7v7l9-11h-7z',
-  },
-])
+const summary = computed(() => dashboard.value?.summary ?? {
+  waiting_verification: 0,
+  requests_this_month: 0,
+  urgent_verification: 0,
+  waiting_head_approval: 0,
+  waiting_wr2_approval: 0,
+  urgent_approval: 0,
+  active_purchases: 0,
+  unpaid_invoices: 0,
+  pending_payments: 0,
+  active_distributions: 0,
+  overdue_distributions: 0,
+})
 
-const pipeline = ref([
-  { key: '01', label: 'Permohonan', count: 47, urgent: false },
-  { key: '02', label: 'Verifikasi', count: 12, urgent: true },
-  { key: '03', label: 'Approval Kepala', count: 8, urgent: false },
-  { key: '04', label: 'Approval WR2', count: 5, urgent: false },
-  { key: '05', label: 'Pembelian', count: 9, urgent: false },
-  { key: '06', label: 'Invoice', count: 6, urgent: true },
-  { key: '07', label: 'Pembayaran', count: 4, urgent: false },
-  { key: '08', label: 'Distribusi', count: 11, urgent: true },
-  { key: '09', label: 'Selesai', count: 56, urgent: false },
-])
+const kpiCards = computed(() => {
+  const activeProcess = summary.value.waiting_verification
+    + summary.value.waiting_head_approval
+    + summary.value.waiting_wr2_approval
+    + summary.value.active_purchases
+    + summary.value.unpaid_invoices
+    + summary.value.pending_payments
+    + summary.value.active_distributions
 
-const approvalRequests = ref([
-  {
-    id: 'PRM-2026-0512',
-    unit: 'FTI',
-    barang: 'Server Dell PowerEdge R750',
-  },
-  {
-    id: 'PRM-2026-0508',
-    unit: 'BAA',
-    barang: 'Lisensi Microsoft 365 E3',
-  },
-  {
-    id: 'PRM-2026-0505',
-    unit: 'Fak. Bisnis',
-    barang: 'Proyektor Epson EB-1485Fi',
-  },
-  {
-    id: 'PRM-2026-0503',
-    unit: 'Perpustakaan',
-    barang: 'Sistem RFID Koleksi',
-  },
-  {
-    id: 'PRM-2026-0429',
-    unit: 'Kerumahtanggaan',
-    barang: 'AC Daikin 2 PK Inverter',
-  },
-])
+  return [
+    {
+      key: 'verifikasi',
+      label: 'Menunggu Verifikasi',
+      sublabel: 'Permohonan baru di Biro 2',
+      value: summary.value.waiting_verification,
+      desc: `${summary.value.requests_this_month} permohonan bulan ini`,
+      urgent: summary.value.urgent_verification,
+      iconBg: 'bg-amber-50',
+      iconColor: 'text-amber-600',
+      barColor: 'bg-amber-400',
+      barPct: summary.value.waiting_verification > 0 ? 100 : 0,
+      iconPath:
+        'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+    },
+    {
+      key: 'pembelian',
+      label: 'Pembelian Diproses',
+      sublabel: 'Pemilihan Supplier & PO',
+      value: summary.value.active_purchases,
+      desc: 'Sedang berjalan',
+      urgent: 0,
+      iconBg: 'bg-blue-50',
+      iconColor: 'text-blue-600',
+      barColor: 'bg-blue-400',
+      barPct: summary.value.active_purchases > 0 ? 100 : 0,
+      iconPath:
+        'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z',
+    },
+    {
+      key: 'distribusi',
+      label: 'Distribusi Aktif',
+      sublabel: 'PO selesai yang siap diproses',
+      value: summary.value.active_distributions,
+      desc: `${summary.value.overdue_distributions} distribusi melewati tanggal`,
+      urgent: summary.value.overdue_distributions,
+      iconBg: 'bg-rose-50',
+      iconColor: 'text-rose-600',
+      barColor: 'bg-rose-400',
+      barPct: summary.value.active_distributions > 0 ? 100 : 0,
+      iconPath:
+        'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10',
+    },
+    {
+      key: 'aktif',
+      label: 'Proses Aktif',
+      sublabel: 'Total pengadaan berjalan',
+      value: activeProcess,
+      desc: 'Dihitung dari data database terbaru',
+      urgent: 0,
+      iconBg: 'bg-[#2F6B3F]/10',
+      iconColor: 'text-[#2F6B3F]',
+      barColor: 'bg-[#2F6B3F]',
+      barPct: activeProcess > 0 ? 100 : 0,
+      iconPath: 'M13 10V3L4 14h7v7l9-11h-7z',
+    },
+  ]
+})
+
+const pipeline = computed(() => dashboard.value?.pipeline ?? [])
+
+const statusLabels = {
+  diajukan: 'Diajukan',
+  menunggu_verifikasi_biro_2: 'Menunggu Verifikasi',
+  menunggu_approval_kepala_biro_2: 'Pending Kepala Biro',
+  menunggu_approval_wr2: 'Pending WR2',
+  revisi_unit_pemohon: 'Revisi',
+  disetujui: 'Disetujui',
+  ditolak: 'Ditolak',
+}
+
+const approvalRequests = computed(() =>
+  (dashboard.value?.approval_requests ?? []).map((request) => ({
+    id: request.reference,
+    unit: request.applicant,
+    barang: request.item,
+    status: statusLabels[request.status] ?? request.status,
+  })),
+)
+
+onMounted(fetchDashboard)
 </script>

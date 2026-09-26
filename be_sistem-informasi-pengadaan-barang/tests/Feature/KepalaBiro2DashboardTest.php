@@ -40,6 +40,7 @@ class KepalaBiro2DashboardTest extends TestCase
                     ],
                     'pipeline',
                     'approval_requests',
+                    'category_expenses',
                     'activities',
                     'capabilities',
                     'generated_at',
@@ -50,22 +51,22 @@ class KepalaBiro2DashboardTest extends TestCase
     public function test_dashboard_aggregates_existing_procurement_data(): void
     {
         $this->travelTo('2035-08-18 09:00:00');
-        $baseline = $this->getJson('/api/v1/dashboard/kepala-biro-2')
-            ->assertOk()
-            ->json('data.summary');
+        $baselineResponse = $this->getJson('/api/v1/dashboard/kepala-biro-2')->assertOk();
+        $baseline = $baselineResponse->json('data.summary');
+        $baselineCategoryExpenses = collect($baselineResponse->json('data.category_expenses'))
+            ->keyBy('code');
 
         $testKey = uniqid('dashboard-', true);
         $role = Role::query()->create(['role_name' => "Unit Pemohon {$testKey}"]);
         $user = User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => 'Fakultas Teknologi Informasi',
             'email' => "{$testKey}@example.test",
             'password' => 'password',
         ]);
 
         $verification = $this->createRequest($user, '2035-08-10', 'menunggu_verifikasi_biro_2');
         $this->createRequest($user, '2035-08-16', 'menunggu_approval_kepala_biro_2');
-        $wr2Approval = $this->createRequest($user, '2035-08-17', 'menunggu_approval_wr2');
+        $wr2Approval = $this->createRequest($user, '2035-08-17', 'menunggu_approval_wr2', 100_000_001);
         $approved = $this->createRequest($user, '2035-08-12', 'disetujui');
         $this->createRequest($user, '2035-07-01', 'selesai');
 
@@ -80,6 +81,7 @@ class KepalaBiro2DashboardTest extends TestCase
             'supplier_name' => 'PT Mitra Teknologi',
             'alamat' => 'Yogyakarta',
             'no_telp' => '0274-000000',
+            'jenis_barang' => 'Peralatan TI',
         ]);
         $purchase = Pembelian::query()->create([
             'permohonan_id' => $approved->permohonan_id,
@@ -126,21 +128,41 @@ class KepalaBiro2DashboardTest extends TestCase
         $this->assertEquals((float) $baseline['active_purchase_value'] + 1_000_000, (float) $summary['active_purchase_value']);
         $this->assertSame($baseline['unpaid_invoices'] + 1, $summary['unpaid_invoices']);
         $this->assertSame($baseline['pending_payments'] + 1, $summary['pending_payments']);
-        $this->assertSame($baseline['active_distributions'] + 1, $summary['active_distributions']);
-        $this->assertSame($baseline['overdue_distributions'] + 1, $summary['overdue_distributions']);
+        $this->assertSame($baseline['active_distributions'], $summary['active_distributions']);
+        $this->assertSame($baseline['overdue_distributions'], $summary['overdue_distributions']);
+        $categoryExpenses = collect($response->json('data.category_expenses'))->keyBy('code');
+        $this->assertSame(
+            ['alat_tulis_kantor', 'perabotan', 'peralatan'],
+            $categoryExpenses->keys()->sort()->values()->all()
+        );
+        $this->assertEquals(
+            (float) $baselineCategoryExpenses['peralatan']['total_value'] + 400_000,
+            (float) $categoryExpenses['peralatan']['total_value']
+        );
         $response->assertJsonPath(
             'data.approval_requests.0.reference',
             sprintf('PRM-2035-%04d', $wr2Approval->permohonan_id)
         );
+        $response->assertJsonPath('data.approval_requests.0.applicant', $role->role_name);
+        $this->assertStringNotContainsString(
+            '@example.test',
+            (string) $response->json('data.approval_requests.0.applicant')
+        );
         $response->assertJsonPath('data.capabilities.budget_estimate_available', false);
     }
 
-    private function createRequest(User $user, string $date, string $status): PermohonanPengadaan
+    private function createRequest(
+        User $user,
+        string $date,
+        string $status,
+        int $budget = 0
+    ): PermohonanPengadaan
     {
         return PermohonanPengadaan::query()->create([
             'user_id' => $user->user_id,
             'tgl_pengajuan' => $date,
             'alasan' => 'Kebutuhan operasional',
+            'estimasi_anggaran' => $budget,
             'permohonan_status' => $status,
         ]);
     }

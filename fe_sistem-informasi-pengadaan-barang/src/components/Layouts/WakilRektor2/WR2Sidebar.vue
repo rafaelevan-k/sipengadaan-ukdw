@@ -89,8 +89,10 @@
                 />
               </svg>
               Approval Final
-              <span class="ml-auto bg-rose-600 text-white text-[9px] font-bold px-1.5 py-0.5"
-                >5</span
+              <span
+                v-if="approvalCount > 0"
+                class="ml-auto bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold text-white"
+                >{{ approvalCount > 99 ? '99+' : approvalCount }}</span
               >
             </a>
           </router-link>
@@ -266,7 +268,14 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import SidebarUserFooter from '../../SidebarUserFooter.vue';
+import { useIncomingRequestStore } from '../../../stores/incoming-request.store'
+
+const incomingRequestStore = useIncomingRequestStore()
+const { meta } = storeToRefs(incomingRequestStore)
+const approvalCount = computed(() => meta.value?.pagination?.total ?? meta.value?.total ?? 0)
 </script>
 
 <style scoped>

@@ -143,7 +143,6 @@ class UnitPemohonDashboardTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
             'email' => $email,
             'password' => 'password',
         ]);
