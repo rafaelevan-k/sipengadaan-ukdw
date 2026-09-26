@@ -152,16 +152,16 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 |---|---|---|
 | UI frontend | Sudah ada | Halaman utama setiap aktor sudah tersedia. |
 | Vue Router | Sudah ada | Route Unit Pemohon, KRT, Biro 2, dan WR2 tersedia. |
-| Pinia | Sebagian | Store dashboard Biro 2 dan Unit Pemohon, Ajukan Pengadaan, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, anggaran, supplier, Pengajuan Masuk Kepala Biro 2, transaksi pengadaan, distribusi, invoice/pembayaran, audit, laporan kerusakan/verifikasi, arsip pengadaan, serta histori pengadaan sudah tersedia; domain lain belum seluruhnya terintegrasi. |
-| Data frontend | Sebagian | Dashboard Biro 2 dan Unit Pemohon, form Ajukan Pengadaan, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, monitoring anggaran, data supplier, Pengajuan Masuk Kepala Biro 2, monitoring transaksi, invoice/pembayaran, Log Aktivitas, laporan kerusakan, Arsip Pengadaan, dan Laporan Pengadaan memakai API; halaman lain masih dapat memakai data lokal/mock. |
+| Pinia | Sebagian | Store dashboard Biro 2, Unit Pemohon, dan WR2, Ajukan Pengadaan, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, anggaran, supplier, Pengajuan Masuk Kepala Biro 2, transaksi pengadaan, distribusi, invoice/pembayaran, audit, laporan kerusakan/verifikasi, arsip pengadaan, serta histori pengadaan sudah tersedia; domain lain belum seluruhnya terintegrasi. |
+| Data frontend | Sebagian | Dashboard Biro 2, Unit Pemohon, dan WR2, form Ajukan Pengadaan, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, monitoring anggaran, data supplier, Pengajuan Masuk Kepala Biro 2, monitoring transaksi, invoice/pembayaran, Log Aktivitas, laporan kerusakan, Arsip Pengadaan, dan Laporan Pengadaan memakai API; halaman lain masih dapat memakai data lokal/mock. |
 | HTTP client | Sudah ada | Service berbasis `fetch` tersedia untuk request GET, POST, PUT, PATCH, DELETE JSON, serta multipart untuk permohonan baru, lampiran invoice, dan foto laporan kerusakan. |
 | Auth frontend | Sudah | Login NIK, registrasi Unit Pemohon, session check, logout, dan route guard berbasis `allowedRoles` sudah terhubung ke API. |
 | Auth backend/RBAC | Sudah | Session guard `web`, CSRF, middleware role, ownership scope Unit Pemohon, serta resource home path per role aktif pada `/api/v1`. |
 | Migration MySQL | Sudah ada dan sudah dijalankan | Seluruh migration domain berstatus `Ran` pada database `si-pengadaan_ukdw`. |
 | Model Eloquent | Sudah ada | Primary key, fillable, cast, dan relasi dasar sudah dibuat. |
-| Laravel API route | Sebagian | `routes/api.php` mengekspos dashboard Biro 2, Unit Pemohon, KRT, dan Kasir, audit log, anggaran, supplier, Pengajuan Masuk Kepala Biro 2, monitoring transaksi, CRUD invoice/pembayaran, laporan kerusakan/verifikasi, laporan/arsip pengadaan, serta histori/timeline pengadaan melalui API v1. |
-| Controller/service/resource/request | Sebagian | Dashboard Biro 2, Unit Pemohon, KRT, dan Kasir, pembuatan permohonan/detail, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, audit log, anggaran, CRUD supplier, Pengajuan Masuk, monitoring pembelian/distribusi, konfirmasi penerimaan, CRUD invoice/pembayaran, laporan kerusakan/verifikasi KRT, agregasi arsip, serta histori dan timeline pengadaan sudah tersedia; domain lain belum seluruhnya tersedia. |
-| Integrasi frontend–backend | Sebagian | Dashboard Biro 2 dan Unit Pemohon, form Ajukan Pengadaan, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, monitoring anggaran, data supplier, Pengajuan Masuk Kepala Biro 2, monitoring transaksi, invoice/pembayaran, Log Aktivitas, Arsip Pengadaan, Laporan Pengadaan, laporan Biro 2, dashboard KRT, antrean KRT, dan riwayat verifikasi mengambil data melalui Pinia dan HTTP API; halaman lain masih memakai data lokal/mock. |
+| Laravel API route | Sebagian | `routes/api.php` mengekspos dashboard Biro 2, Unit Pemohon, WR2, KRT, dan Kasir, audit log, anggaran, supplier, Pengajuan Masuk Kepala Biro 2, monitoring transaksi, CRUD invoice/pembayaran, laporan kerusakan/verifikasi, laporan/arsip pengadaan, serta histori/timeline pengadaan melalui API v1. |
+| Controller/service/resource/request | Sebagian | Dashboard Biro 2, Unit Pemohon, WR2, KRT, dan Kasir, pembuatan permohonan/detail, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, audit log, anggaran, CRUD supplier, Pengajuan Masuk, monitoring pembelian/distribusi, konfirmasi penerimaan, CRUD invoice/pembayaran, laporan kerusakan/verifikasi KRT, agregasi arsip, serta histori dan timeline pengadaan sudah tersedia; domain lain belum seluruhnya tersedia. |
+| Integrasi frontend–backend | Sebagian | Dashboard Biro 2, Unit Pemohon, dan WR2, form Ajukan Pengadaan, Status/Riwayat Pengajuan dan Status Distribusi Unit Pemohon, monitoring anggaran, data supplier, Pengajuan Masuk Kepala Biro 2, monitoring transaksi, invoice/pembayaran, Log Aktivitas, Arsip Pengadaan, Laporan Pengadaan, laporan Biro 2, dashboard KRT, antrean KRT, dan riwayat verifikasi mengambil data melalui Pinia dan HTTP API; halaman lain masih memakai data lokal/mock. |
 
 ### 5.4 Implementasi dashboard Kepala Biro 2
 
@@ -170,6 +170,15 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 - Frontend `/biro2/kepala/dashboard` sudah memakai store `biro2` dan tidak lagi menampilkan angka mock.
 - Karena skema domain belum memiliki unit organisasi, estimasi biaya, atau SLA, dashboard menampilkan nama pemohon, nilai invoice (bila tersedia), umur pengajuan, dan aktivitas bertanggal sebagai pengganti yang dapat dipertanggungjawabkan.
 - Data berumur minimal tiga hari ditandai mendesak sebagai indikator operasional sementara sampai skema SLA resmi tersedia.
+
+### 5.4.1 Implementasi dashboard Wakil Rektor 2
+
+- Endpoint aktif: `GET /api/v1/dashboard/wr2`; parameter query `tahun` opsional untuk mengubah periode agregasi anggaran dan unit.
+- Endpoint dilindungi session auth dan middleware role `wakil_rektor_2`.
+- Ringkasan antrean mengambil permohonan berstatus `menunggu_approval_wr2` dengan estimasi strictly greater than `Rp100.000.000`; label status lama tetap didukung untuk data legacy.
+- `budget_summary` mengelompokkan data tahun terpilih menjadi disetujui, masih dalam alur, dan ditolak/dibatalkan. `unit_spendings` menampilkan empat unit dengan estimasi pengadaan yang telah disetujui.
+- Nilai unit memakai `estimasi_anggaran` sebagai proksi karena skema permohonan belum memiliki nilai Purchase Order final; angka antrean tetap diambil dari endpoint Pengajuan Masuk WR2.
+- Frontend `/wr2/dashboard` memakai store Pinia `wr2` untuk KPI, ringkasan anggaran, dan pengeluaran unit. Desain halaman serta flow penjelasan tetap dipertahankan, sedangkan data bisnis mock sudah diganti dengan API.
 
 ### 5.5 Implementasi monitoring anggaran Kepala Biro 2
 
@@ -198,13 +207,13 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 - Setelah submit berhasil, backend menghitung subtotal dan estimasi anggaran dari detail, membuat PDF Surat Permintaan Pembelian, menyimpannya pada disk `public`, dan mengembalikan `nomor_surat_permintaan_pembelian` serta `surat_permintaan_pembelian_url`.
 - Endpoint PDF memakai response `application/pdf` inline dan dapat diakses pemilik permohonan, Unit Logistik & Inventaris Biro 2, Kepala Biro 2, atau WR2 sesuai boundary route.
 - ID tampilan permohonan dihitung otomatis dengan format `PRM-{tahun}-{nomor empat digit}` tanpa mengganti primary key internal.
-- Daftar dapat difilter dengan query `q`, `status`, `unit`, `prioritas`, dan `limit`. Metadata response memuat KPI, pilihan filter, aturan SLA, dan maksimal tiga permohonan mendesak yang belum memiliki aktivitas pengecekan atau approval. Item diurutkan dari sisa SLA paling kritis, lalu tanggal pengajuan terbaru.
-- Prioritas disimpan sebagai nilai mesin `rendah`, `sedang`, atau `tinggi`. SLA dihitung dari `tgl_pengajuan`: rendah 7 hari, sedang 5 hari, dan tinggi 2 hari. Deadline tidak disimpan agar selalu konsisten dengan tanggal dan prioritas.
+- Daftar dapat difilter dengan query `q`, `status`, `unit`, dan `prioritas`, serta mendukung `page` dan `limit` dengan metadata `pagination` (`current_page`, `per_page`, `total`, `last_page`, `from`, dan `to`). Metadata response juga memuat KPI, pilihan filter, aturan SLA, dan maksimal tiga permohonan pada antrean Kepala Biro 2 yang belum memiliki keputusan approve atau tolak. Panel tersebut diurutkan dari tanggal pengajuan paling lama.
+- Prioritas disimpan sebagai nilai mesin `rendah`, `sedang`, atau `tinggi`, tetapi tidak lagi dipilih oleh pemohon. Backend menghitungnya dari selisih hari ini ke `tanggal_dibutuhkan`: maksimal 2 hari berarti `tinggi`, maksimal 5 hari berarti `sedang`, dan selebihnya `rendah`. SLA tetap memakai aturan rendah 7 hari, sedang 5 hari, dan tinggi 2 hari dari `tgl_pengajuan`; deadline tidak disimpan.
 - Unit Logistik & Inventaris menerima `approve`, `tolak`, atau `revisi` hanya pada status `diajukan`/`menunggu_verifikasi_biro_2`. Keputusan `approve` disimpan pada approval level 0 dan wajib meneruskan permohonan ke status `menunggu_approval_kepala_biro_2`.
 - Kepala Biro 2 hanya dapat memberi `approve`, `tolak`, atau `revisi` setelah verifikasi Logistik, yaitu pada status `menunggu_approval_kepala_biro_2`. Approval dapat menghasilkan status `disetujui` atau diteruskan menjadi `menunggu_approval_wr2` melalui `perlu_approval_wr2`.
 - Setiap keputusan menyimpan level, pemberi keputusan, catatan, indikator perlu WR2, dan waktu keputusan. Keputusan ulang atau keputusan oleh role yang tidak sesuai tahap ditolak dengan HTTP 409.
 - Endpoint approval yang dipanggil melalui HTTP selalu mengambil `user_id` pemberi keputusan dari session terautentikasi dan mengabaikan selector identity dari client. Kolom nullable pada schema dipertahankan untuk kompatibilitas record legacy/demo, tetapi approval baru melalui route protected selalu menyimpan actor yang login.
-- Frontend `/biro2/kepala/pengajuan-masuk` sudah terintegrasi melalui store `incoming-request`: daftar, KPI, panel mendesak, pencarian, filter, refresh, detail, approve, dan tolak memakai API tanpa mengubah desain visual atau spesifikasi field halaman. Panel mendesak dimuat ulang setelah keputusan sehingga item yang sudah memiliki aktivitas approval otomatis tidak lagi ditampilkan.
+- Frontend `/biro2/kepala/pengajuan-masuk` dan `/biro2/logistik/pengajuan-masuk` memakai halaman serta store `incoming-request` yang sama: daftar server-side 10 baris per halaman, KPI, panel mendesak, pencarian, filter, refresh, detail, approve, dan tolak memakai API tanpa mengubah desain visual atau spesifikasi field halaman. Filter mengembalikan pagination ke halaman pertama, sedangkan panel mendesak dimuat ulang setelah keputusan sehingga item yang sudah memiliki aktivitas approval otomatis tidak lagi ditampilkan.
 - Tombol `Lihat Surat` di dalam modal Detail Pengajuan Masuk membuka PDF resmi yang sama untuk role Kepala Biro 2 dan Unit Logistik & Inventaris Biro 2.
 
 ### 5.8 Data demo Kepala Biro 2
@@ -221,6 +230,7 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 - Kredensial development yang dibuat seeder role: Kepala Biro 2 `9000000001`, WR2 `9000000002`, Logistik `9000000003`, Kasir `9000000004`, dan KRT `9000000005`. Akun Unit Pemohon pada `UnitPemohonDemoSeeder` memakai NIK `9000000101` sampai `9000000105`; seluruh password demo adalah `password`.
 - `KepalaBiro2DemoSeeder` tetap dipertahankan sebagai fixture integrasi lintas role untuk mengisi seluruh dashboard dan transaksi demo; seeder tersebut bukan seeder role-terpisah dan dijalankan manual saat membutuhkan fixture lengkap.
 - Seluruh akun demo memakai domain email `@demo.sip-ukdw.test`, NIK demo `900000xxxx`, dan password development `password`. Data ini tidak boleh dijalankan pada production.
+- Untuk menambahkan data demo laporan masuk KRT secara permanen tanpa seeder, jalankan `php artisan demo:populate-krt` dari backend. Command ini menambahkan 30 laporan (22 aktif), 6 permohonan terkait untuk alur pengadaan, detail barang, foto demo, dan riwayat verifikasi; laporan aktif tidak langsung ditautkan ke permohonan agar tetap menjadi antrean verifikasi KRT. Command tidak dipanggil otomatis oleh `DatabaseSeeder` serta aman dijalankan ulang tanpa menggandakan data.
 
 ### 5.9 Implementasi Proses Pengadaan Kepala Biro 2
 
@@ -281,7 +291,9 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 
 - Endpoint laporan aktif: `GET /api/v1/laporan-kerusakan`, detail `GET /api/v1/laporan-kerusakan/{id}`, dan pembuatan laporan `POST /api/v1/laporan-kerusakan` dengan multipart foto JPG/JPEG/PNG maksimal 5 MB.
 - Setiap laporan baru langsung disimpan dengan status mesin `menunggu_verifikasi` dan `diteruskan_ke_krt_at`, sehingga otomatis muncul pada antrean `GET /api/v1/laporan-kerusakan?status=aktif` milik KRT. Endpoint `POST /api/v1/laporan-kerusakan/{id}/teruskan-krt` tersedia untuk meneruskan ulang laporan yang masih berada pada tahap pengajuan/pengecekan.
-- KRT menyimpan pemeriksaan melalui `POST /api/v1/laporan-kerusakan/{id}/verifikasi` dengan hasil `rusak`, `tidak_rusak`, atau `perlu_pengecekan_ulang`. Riwayat tersedia pada `GET /api/v1/verifikasi-kerusakan`, sedangkan ringkasan dashboard tersedia pada `GET /api/v1/dashboard/krt`.
+- KRT menyimpan pemeriksaan melalui `POST /api/v1/laporan-kerusakan/{id}/verifikasi` dengan hasil `rusak`, `tidak_rusak`, atau `perlu_pengecekan_ulang`. Riwayat pada `GET /api/v1/verifikasi-kerusakan` hanya menampilkan hasil `rusak` dan `tidak_rusak`; hasil `perlu_pengecekan_ulang` tetap berada di antrean laporan masuk KRT. Ringkasan dashboard tersedia pada `GET /api/v1/dashboard/krt`.
+- Dashboard KRT juga menyediakan agregasi berbasis `permohonan_pengadaan` melalui `data.request_summary` dan `data.recent_requests`. Permohonan hanya masuk agregasi ini bila alasan mengindikasikan penggantian barang rusak, memiliki relasi `laporan_kerusakan`, dan laporan tersebut sudah mempunyai `diteruskan_ke_krt_at` sebagai penanda penerusan Biro 2. Kontrak lama `data.summary` dan `data.recent_reports` tetap dikembalikan untuk kompatibilitas halaman KRT yang sudah ada.
+- Halaman `/krt/dashboard` memuat endpoint dashboard tersebut melalui store KRT; antrean `/krt/laporan-masuk` memakai endpoint khusus KRT yang hanya mengembalikan laporan aktif yang sudah diteruskan ke KRT dan belum menjadi permohonan, sedangkan detail laporan diambil melalui endpoint detail KRT.
 - Foto bukti disimpan pada filesystem `public`, database menyimpan path relatif pada `foto_file`, dan `GET /api/v1/laporan-kerusakan/{id}/foto` menyajikan file tersebut.
 - Migration `2026_09_03_000018_add_damage_report_metadata.php` menambahkan `unit_pelapor`, `lokasi`, `urgensi`, `foto_file`, `permohonan_id`, dan `diteruskan_ke_krt_at`. Relasi laporan ke permohonan kini dapat ditelusuri untuk status **Jadi Permohonan**.
 - Pada route protected, `user_id` laporan dan verifikasi diambil dari sesi terautentikasi sehingga client tidak dapat mengaku sebagai akun lain. Pemanggilan service/fixture legacy masih dapat memakai selector untuk menjaga kompatibilitas data demo.
@@ -329,11 +341,11 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 ### 5.19 Implementasi Ajukan Pengadaan Unit Pemohon
 
 - Endpoint aktif: `POST /api/v1/permohonan-pengadaan`. Endpoint menerima multipart form agar detail barang dan lampiran dapat dikirim dari form final `/unit-pemohon/ajukan-pengadaan`.
-- Field utama yang divalidasi adalah `nama_pengaju`, `tgl_pengajuan`, nomor/tanggal TOR-Kas Bon-Permintaan, `kode_budget_coa`, `nama_kegiatan`, `tanggal_dibutuhkan`, `tujuan_pengiriman`, `alasan`, `prioritas`, `catatan`, `detail_barang`, dan `lampiran_file`. Detail menyimpan nama barang, jumlah, `unit_desc`, satuan, spesifikasi, harga satuan, rekomendasi vendor, dan catatan barang.
+- Field utama yang divalidasi adalah nomor/tanggal TOR-Kas Bon-Permintaan, `kode_budget_coa`, `nama_kegiatan`, `tanggal_dibutuhkan`, `tujuan_pengiriman`, `alasan`, `catatan`, `detail_barang`, dan `lampiran_file`. `tgl_pengajuan` mengikuti tanggal TOR/Kas Bon/Permintaan, sedangkan prioritas dihitung otomatis dari tanggal hari ini ke `tanggal_dibutuhkan`. Detail menyimpan nama barang, jumlah, `unit_desc`, satuan, spesifikasi, harga satuan, rekomendasi vendor, dan catatan barang.
 - `estimasi_anggaran` tidak diterima dari client. Backend menghitungnya dari jumlah dikalikan harga satuan setiap detail, lalu menyimpan permohonan dengan status mesin `diajukan` agar masuk ke antrean verifikasi Biro 2.
 - Submit yang berhasil langsung menghasilkan PDF Surat Permintaan Pembelian berdasarkan struktur sheet PP. Subtotal per detail dan total pada PDF dihitung ulang oleh backend; file dapat dibuka melalui `GET /api/v1/permohonan-pengadaan/{id}/surat-permintaan-pembelian`.
 - Identity Unit Pemohon memakai `users.user_id` dan `users.unit_pemohon`. Field unit pada payload dilarang dan unit permohonan selalu disalin dari identity akun, sehingga satu akun hanya mempunyai satu unit dan data dashboard tidak tercampur dengan akun lain. `users.unit_pemohon` diberi unique index melalui migration.
-- Route protected mengambil identity akun dari session dan mengabaikan selector `user_id`/`email` serta field unit dari client. `nama_pengaju` tetap divalidasi sebagai data formulir dan unit permohonan selalu disalin dari identity akun sehingga satu akun tetap terikat pada satu unit.
+- Route protected mengambil identity akun dari session dan mengabaikan selector `user_id`/`email` serta field unit dari client. Role unit pemohon ditentukan dari identity akun dan unit permohonan selalu disalin dari identity akun sehingga satu akun tetap terikat pada satu unit.
 - Lampiran tambahan mengikuti spesifikasi UI: PDF, DOC, DOCX, atau ZIP dengan ukuran maksimal 10 MB. File disimpan pada disk `public` di folder `procurement-requests` dan dapat dibaca melalui `GET /api/v1/permohonan-pengadaan/{id}/lampiran`; PDF Surat Permintaan Pembelian disimpan pada path terpisah.
 - Bila alasan adalah **Penggantian barang rusak**, frontend mengirim permohonan terlebih dahulu lalu meneruskan laporan ke `POST /api/v1/laporan-kerusakan` dengan `permohonan_id`. Backend memastikan laporan berasal dari user yang sama dan mengganti unit laporan dengan unit canonical permohonan sebelum meneruskannya ke antrean KRT.
 - Seeder `UnitPemohonDemoSeeder` dan seeder role Biro 2 dipisahkan. Jalankan Unit Pemohon terlebih dahulu agar permohonan terlihat pada antrean Biro 2, kemudian jalankan seeder akun role yang diperlukan.
@@ -391,7 +403,7 @@ erDiagram
 
 | Tabel | Model | Primary key | Foreign key | Kolom utama |
 |---|---|---|---|---|
-| `role` | `Role` | `role_id` | — | `role_name` |
+| `role` | `Role` | `role_id` | — | `role_name`, `kode_unit`, `urutan`, `aktif` |
 | `users` | `User` | `user_id` | `role_id → role` | `user_name`, `nik`, `unit_pemohon`, `email`, `password`, `created_at` |
 | `permohonan_pengadaan` | `PermohonanPengadaan` | `permohonan_id` | `user_id → users` | `nama_pengaju`, `unit_pemohon`, `tgl_pengajuan`, `alasan`, metadata TOR/COA/kegiatan/kebutuhan/pengiriman, `catatan`, `estimasi_anggaran`, `prioritas`, `lampiran_file`, `surat_permintaan_pembelian_file`, `permohonan_status` |
 | `detail_barang_pengadaan` | `DetailBarangPengadaan` | `detail_id` | `permohonan_id → permohonan_pengadaan` | `nama_barang`, `detail_jumlah`, `unit_desc`, `satuan`, `harga_satuan`, `spesifikasi`, `vendor_rekomendasi_user`, `catatan` |
@@ -412,6 +424,7 @@ Tabel Laravel non-domain yang juga tersedia: `password_reset_tokens`, `sessions`
 
 - Semua primary key domain menggunakan `BIGINT` auto-increment dengan nama khusus dari ERD.
 - `users.nik` adalah identifier login yang nullable untuk baris legacy, memiliki unique index, dan wajib diisi oleh registrasi akun baru.
+- Tabel `role` menyimpan role akses aplikasi dan katalog unit organisasi; baris katalog unit ditandai dengan `kode_unit` yang tidak null, sedangkan `role_name` menjadi nama unit yang ditampilkan.
 - Semua model memakai nama tabel eksplisit bila tidak sesuai pluralisasi Laravel.
 - Model ERD lama selain `User` tidak menggunakan timestamps; `anggaran_unit` memakai timestamps untuk mencatat perubahan anggaran, sedangkan `audit_log` hanya mencatat `created_at`.
 - Nominal `invoice.total` dan `pembayaran.pembayaran_jumlah` memakai `DECIMAL(18,2)`.
@@ -423,7 +436,7 @@ Tabel Laravel non-domain yang juga tersedia: `password_reset_tokens`, `sessions`
 - Lampiran invoice memakai `invoice.invoice_file`, sedangkan bukti pembayaran memakai `pembayaran.pembayaran_file`; keduanya hanya menyimpan path relatif pada database dan file PDF maksimal 3 MB pada disk `public`.
 - PDF Surat Permintaan Pembelian dibuat otomatis saat permohonan baru berhasil disimpan. File disimpan terpisah dari lampiran tambahan pada `permohonan_pengadaan.surat_permintaan_pembelian_file`, sehingga lampiran user tidak tertimpa.
 - Nominal pada `anggaran_unit` memakai `INT UNSIGNED`; sisa dan persentase tidak disimpan karena selalu dihitung dari nilai dasarnya.
-- Deadline SLA permohonan tidak disimpan dan dihitung dari `tgl_pengajuan` ditambah aturan hari berdasarkan `prioritas`.
+- Deadline SLA permohonan tidak disimpan dan dihitung dari `tgl_pengajuan` ditambah aturan hari berdasarkan prioritas otomatis dari tanggal kebutuhan.
 - `audit_log` hanya memiliki `created_at` dan diperlakukan append-only; `event_key` dipakai untuk idempotensi data demo.
 - Status masih berupa string dan belum dibatasi enum.
 - Detail barang, approval, dan verifikasi dapat terhapus mengikuti parent tertentu sesuai aturan cascade migration.
@@ -461,7 +474,7 @@ Catatan: NIK disimpan pada `users.nik` dengan unique index. Endpoint `GET /api/v
 | Route frontend | Data/tindakan | Model backend target | Endpoint target |
 |---|---|---|---|
 | `/krt/dashboard` | Ringkasan laporan dan verifikasi | `LaporanKerusakan`, `VerifikasiKerusakan` | `GET /api/v1/dashboard/krt` |
-| `/krt/laporan-masuk` | Membaca laporan dan menyimpan hasil pemeriksaan | `LaporanKerusakan`, `VerifikasiKerusakan`, `User` | `GET /api/v1/laporan-kerusakan?status=aktif`; `POST /api/v1/laporan-kerusakan/{id}/verifikasi` |
+| `/krt/laporan-masuk` | Membaca detail laporan masuk dan menyimpan hasil pemeriksaan | `LaporanKerusakan`, `VerifikasiKerusakan`, `PermohonanPengadaan`, `User` | `GET /api/v1/krt/laporan-masuk`; `GET /api/v1/krt/laporan-masuk/{id}`; `POST /api/v1/laporan-kerusakan/{id}/verifikasi` |
 | `/krt/riwayat-verifikasi` | Riwayat hasil pemeriksaan | `VerifikasiKerusakan`, `LaporanKerusakan` | `GET /api/v1/verifikasi-kerusakan` |
 
 ### 7.5 Kepala Biro 2
@@ -574,8 +587,8 @@ Halaman status, dashboard, dan laporan tidak cukup menggunakan satu tabel. Endpo
 | Area | Kondisi saat ini | Keputusan yang diperlukan |
 |---|---|---|
 | Nomor referensi | Kode `PRM-{tahun}-{id}` sudah dihitung otomatis untuk Pengajuan Masuk; resource lain masih memakai format tampilan masing-masing. | Tentukan kebutuhan kolom nomor referensi unik hanya bila kode harus independen dari primary key. |
-| Login/NIK | Form login dan backend memakai `users.nik`; migration menambahkan unique index dan registrasi baru mewajibkan NIK unik. | Tetapkan master unit/FK bila daftar unit perlu dikelola dinamis. |
-| Unit organisasi | Identity satu akun-satu unit tersedia pada `users.unit_pemohon` dan snapshot `unit_pemohon` juga disimpan pada permohonan; belum ada tabel master atau FK unit. | Buat desain master unit organisasi dan migrasikan snapshot bila master unit diperlukan. |
+| Login/NIK | Form login dan backend memakai `users.nik`; migration menambahkan unique index dan registrasi baru mewajibkan NIK unik. | — |
+| Unit organisasi | Katalog unit disimpan pada `role` melalui `kode_unit`, `role_name`, `urutan`, dan `aktif`. Identity satu akun-satu unit tetap disimpan pada `users.unit_pemohon`, sedangkan permohonan menyimpan snapshot `unit_pemohon`. | Tambahkan FK ke katalog unit bila snapshot unit perlu dinormalisasi pada tahap berikutnya. |
 | Anggaran/estimasi | Monitoring per unit/tahun memakai `anggaran_unit` dan permohonan sudah memiliki `estimasi_anggaran`; belum ada FK yang mengaitkan keduanya. | Tentukan aturan pembebanan estimasi terhadap anggaran unit. |
 | Laporan ke permohonan | `laporan_kerusakan.permohonan_id` sudah menyimpan hubungan laporan rusak dengan permohonan tindak lanjut. | Implementasikan aksi konversi permohonan bila form bisnisnya sudah ditentukan. |
 | Lampiran kerusakan | `lokasi`, `urgensi`, dan `foto_file` sudah disimpan melalui migration metadata laporan. | Tambahkan pengaturan lanjutan lampiran bila kebutuhan file berubah. |
