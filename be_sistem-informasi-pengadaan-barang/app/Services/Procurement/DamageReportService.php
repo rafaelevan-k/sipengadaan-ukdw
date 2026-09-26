@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -58,6 +59,17 @@ class DamageReportService
     ];
 
     /**
+     * Results that belong to the KRT verification history page.
+     * Reports requiring a re-check remain in the incoming queue instead.
+     *
+     * @var array<string, string>
+     */
+    private const HISTORY_RESULT_LABELS = [
+        'rusak' => 'Terverifikasi Rusak',
+        'tidak_rusak' => 'Tidak Rusak',
+    ];
+
+    /**
      * @var array<string, string>
      */
     private const URGENCY_LABELS = [
@@ -72,23 +84,94 @@ class DamageReportService
      */
     public function daftar(array $filters = []): array
     {
-        $rows = $this->reportQuery($filters)
+        $query = $this->reportQuery($filters);
+        $total = (clone $query)->count();
+        $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
+        $pagination = $this->paginationFor($total, $filters, $limit);
+        $rows = $query
+            ->forPage($pagination['current_page'], $limit)
             ->get()
             ->map(fn (LaporanKerusakan $report): array => $this->reportData($report));
-        $limit = (int) ($filters['limit'] ?? 100);
 
         return [
-            'items' => $rows->slice(0, $limit)->values()->all(),
+            'items' => $rows->values()->all(),
             'meta' => [
                 'summary' => $this->summary(),
-                'total' => $rows->count(),
+                'total' => $total,
                 'limit' => $limit,
+                'pagination' => $pagination,
                 'statuses' => self::STATUS_LABELS,
                 'urgencies' => self::URGENCY_LABELS,
                 'units' => $this->units(),
                 'generated_at' => now()->toIso8601String(),
             ],
         ];
+    }
+
+    /**
+     * Return the reports that are visible in the Unit KRT incoming queue.
+     *
+     * A report is only an incoming KRT report after Biro 2 has forwarded it
+     * and before it has been converted into a procurement request.
+     * Keeping this constraint in the service prevents callers from having to
+     * reproduce the queue rules in the frontend.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
+     */
+    public function daftarMasukKrt(array $filters = []): array
+    {
+        $requestedStatus = $this->normaliseStatus((string) ($filters['status'] ?? ''));
+        $filters['status'] = in_array($requestedStatus, LaporanKerusakan::STATUS_AKTIF, true)
+            ? $requestedStatus
+            : 'aktif';
+        $query = $this->reportQuery($filters)
+            ->whereNotNull('diteruskan_ke_krt_at')
+            ->whereNull('permohonan_id');
+        $page = max((int) ($filters['page'] ?? 1), 1);
+        $limit = min(max((int) ($filters['limit'] ?? 10), 1), 100);
+        $total = (clone $query)->count();
+        $lastPage = max((int) ceil($total / $limit), 1);
+        $currentPage = min($page, $lastPage);
+        $rows = $query
+            ->forPage($currentPage, $limit)
+            ->get()
+            ->map(fn (LaporanKerusakan $report): array => $this->reportData($report));
+        $from = $total > 0 ? (($currentPage - 1) * $limit) + 1 : null;
+        $to = $total > 0 ? min($from + $rows->count() - 1, $total) : null;
+
+        return [
+            'items' => $rows->values()->all(),
+            'meta' => [
+                'summary' => $this->summaryForKrt(),
+                'total' => $total,
+                'limit' => $limit,
+                'pagination' => [
+                    'current_page' => $currentPage,
+                    'per_page' => $limit,
+                    'total' => $total,
+                    'last_page' => $lastPage,
+                    'from' => $from,
+                    'to' => $to,
+                ],
+                'statuses' => self::STATUS_LABELS,
+                'urgencies' => self::URGENCY_LABELS,
+                'units' => $this->unitsForKrt(),
+                'generated_at' => now()->toIso8601String(),
+            ],
+        ];
+    }
+
+    public function isForwardedToKrt(LaporanKerusakan $report): bool
+    {
+        return $report->diteruskan_ke_krt_at !== null;
+    }
+
+    public function isVisibleInKrtQueue(LaporanKerusakan $report): bool
+    {
+        return $this->isForwardedToKrt($report)
+            && in_array($report->statusNormal(), LaporanKerusakan::STATUS_AKTIF, true)
+            && $report->permohonan_id === null;
     }
 
     /**
@@ -99,6 +182,7 @@ class DamageReportService
     {
         $query = VerifikasiKerusakan::query()
             ->with(['user', 'laporanKerusakan.user', 'laporanKerusakan.permohonanPengadaan'])
+            ->whereIn('hasil', $this->historyResultVariants())
             ->orderByDesc('verifikasi_tgl')
             ->orderByDesc('verifikasi_id');
 
@@ -116,18 +200,33 @@ class DamageReportService
 
         $this->applyVerificationSearch($query, $filters['q'] ?? null);
 
+        $page = max((int) ($filters['page'] ?? 1), 1);
+        $limit = min(max((int) ($filters['limit'] ?? 10), 1), 100);
+        $total = (clone $query)->count();
+        $lastPage = max((int) ceil($total / $limit), 1);
+        $currentPage = min($page, $lastPage);
         $rows = $query
+            ->forPage($currentPage, $limit)
             ->get()
             ->map(fn (VerifikasiKerusakan $verification): array => $this->verificationData($verification));
-        $limit = (int) ($filters['limit'] ?? 100);
+        $from = $total > 0 ? (($currentPage - 1) * $limit) + 1 : null;
+        $to = $total > 0 ? min($from + $rows->count() - 1, $total) : null;
 
         return [
             'items' => $rows->slice(0, $limit)->values()->all(),
             'meta' => [
                 'summary' => $this->verificationSummary(),
-                'total' => $rows->count(),
+                'total' => $total,
                 'limit' => $limit,
-                'results' => self::RESULT_LABELS,
+                'pagination' => [
+                    'current_page' => $currentPage,
+                    'per_page' => $limit,
+                    'total' => $total,
+                    'last_page' => $lastPage,
+                    'from' => $from,
+                    'to' => $to,
+                ],
+                'results' => self::HISTORY_RESULT_LABELS,
                 'periods' => $this->verificationPeriods(),
                 'generated_at' => now()->toIso8601String(),
             ],
@@ -197,7 +296,9 @@ class DamageReportService
                     'lokasi' => $data['lokasi'],
                     'deskripsi' => $data['deskripsi'],
                     'tgl_lapor' => $data['tgl_lapor'],
-                    'urgensi' => $data['urgensi'],
+                    'urgensi' => $linkedRequest !== null
+                        ? $this->urgencyForRequest($linkedRequest)
+                        : $data['urgensi'],
                     'foto_file' => $photoPath,
                     'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
                     'diteruskan_ke_krt_at' => now(),
@@ -205,7 +306,7 @@ class DamageReportService
 
                 $this->auditLog->record([
                     'user_id' => $report->user_id,
-                    'actor_name' => auth()->user()?->user_name ?? 'Unit Pemohon ('.$data['unit_pelapor'].')',
+                    'actor_name' => auth()->user()?->email ?? 'Unit Pemohon ('.$data['unit_pelapor'].')',
                     'actor_role' => auth()->user()?->role?->role_name ?? 'Unit Pemohon',
                     'module' => 'kerusakan',
                     'action' => 'submit',
@@ -254,7 +355,7 @@ class DamageReportService
 
             $this->auditLog->record([
                 'user_id' => auth()->id(),
-                'actor_name' => auth()->user()?->user_name ?? 'Unit Logistik & Inventaris',
+                'actor_name' => auth()->user()?->email ?? 'Unit Logistik & Inventaris',
                 'actor_role' => auth()->user()?->role?->role_name ?? 'Unit Logistik & Inventaris',
                 'module' => 'kerusakan',
                 'action' => 'forward',
@@ -313,7 +414,7 @@ class DamageReportService
 
             $this->auditLog->record([
                 'user_id' => $actorId,
-                'actor_name' => auth()->user()?->user_name ?? 'Unit KRT',
+                'actor_name' => auth()->user()?->email ?? 'Unit KRT',
                 'actor_role' => auth()->user()?->role?->role_name ?? 'Unit KRT',
                 'module' => 'verifikasi_kerusakan',
                 'action' => 'verify',
@@ -339,6 +440,7 @@ class DamageReportService
             'user.role',
             'verifikasiKerusakan.user',
             'permohonanPengadaan',
+            'permohonanPengadaan.detailBarangPengadaan',
         ]);
 
         $status = $report->statusNormal();
@@ -351,8 +453,9 @@ class DamageReportService
             'laporan_id' => $report->laporan_id,
             'id' => $this->reportCode($report),
             'user_id' => $report->user_id,
-            'pelapor' => $report->user?->user_name ?? 'Pemohon',
-            'unit' => $report->unit_pelapor ?: ($report->user?->user_name ?? '-'),
+            'pelapor' => $report->user?->email ?? 'Pemohon',
+            'pelapor_email' => $report->user?->email,
+            'unit' => $report->unit_pelapor ?: ($report->user?->email ?? '-'),
             'unit_pelapor' => $report->unit_pelapor,
             'barang' => $report->nama_barang,
             'nama_barang' => $report->nama_barang,
@@ -383,6 +486,46 @@ class DamageReportService
             'latest_verification' => $latestVerification
                 ? $this->verificationData($latestVerification)
                 : null,
+            'permohonan' => $report->permohonanPengadaan
+                ? $this->linkedRequestData($report->permohonanPengadaan)
+                : null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function linkedRequestData(PermohonanPengadaan $request): array
+    {
+        $status = $request->statusNormal();
+
+        return [
+            'permohonan_id' => $request->permohonan_id,
+            'id' => $request->kodePermohonan(),
+            'nama_pengaju' => $request->rolePengaju(),
+            'unit' => $request->unit_pemohon,
+            'tanggal' => $request->tgl_pengajuan?->locale('id')->translatedFormat('j F Y'),
+            'tanggal_iso' => $request->tgl_pengajuan?->toDateString(),
+            'alasan' => $request->alasan,
+            'catatan' => $request->catatan,
+            'nama_kegiatan' => $request->nama_kegiatan,
+            'tanggal_dibutuhkan' => $request->tanggal_dibutuhkan?->toDateString(),
+            'tujuan_pengiriman' => $request->tujuan_pengiriman,
+            'kode_budget_coa' => $request->kode_budget_coa,
+            'estimasi_anggaran' => (int) $request->estimasi_anggaran,
+            'status' => $this->requestStatusLabel($status),
+            'status_code' => $status,
+            'detail_barang' => $request->detailBarangPengadaan
+                ->map(fn ($detail): array => [
+                    'detail_id' => $detail->detail_id,
+                    'nama_barang' => $detail->nama_barang,
+                    'jumlah' => (int) $detail->detail_jumlah,
+                    'satuan' => $detail->satuan,
+                    'spesifikasi' => $detail->spesifikasi,
+                    'catatan' => $detail->catatan,
+                ])
+                ->values()
+                ->all(),
         ];
     }
 
@@ -405,8 +548,8 @@ class DamageReportService
             'laporan_id' => $report?->laporan_id,
             'id' => $report ? $this->reportCode($report) : null,
             'laporan_code' => $report ? $this->reportCode($report) : null,
-            'unit' => $report?->unit_pelapor ?: ($report?->user?->user_name ?? '-'),
-            'pelapor' => $report?->user?->user_name,
+            'unit' => $report?->unit_pelapor ?: ($report?->user?->email ?? '-'),
+            'pelapor' => $report?->user?->email,
             'barang' => $report?->nama_barang,
             'lokasi' => $report?->lokasi,
             'deskripsi' => $report?->deskripsi,
@@ -417,7 +560,7 @@ class DamageReportService
             'periode' => $date?->format('Y-m'),
             'periode_label' => $date?->locale('id')->translatedFormat('F Y'),
             'catatan' => $verification->catatan,
-            'petugas' => $verification->user?->user_name ?? 'Unit KRT',
+            'petugas' => $verification->user?->email ?? 'Unit KRT',
             'foto_url' => $report?->foto_file
                 ? '/api/v1/laporan-kerusakan/'.$report->laporan_id.'/foto'
                 : null,
@@ -429,8 +572,28 @@ class DamageReportService
      */
     private function summary(): array
     {
-        $reports = LaporanKerusakan::query()
-            ->get(['laporan_status', 'permohonan_id']);
+        return $this->buildSummary(LaporanKerusakan::query()
+            ->get(['laporan_status', 'permohonan_id']));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function summaryForKrt(): array
+    {
+        return $this->buildSummary(LaporanKerusakan::query()
+            ->whereNotNull('diteruskan_ke_krt_at')
+            ->whereIn('laporan_status', $this->statusVariants(LaporanKerusakan::STATUS_AKTIF))
+            ->whereNull('permohonan_id')
+            ->get(['laporan_status', 'permohonan_id']));
+    }
+
+    /**
+     * @param  Collection<int, LaporanKerusakan>  $reports
+     * @return array<string, int>
+     */
+    private function buildSummary(Collection $reports): array
+    {
         $summary = [
             'laporan_masuk' => 0,
             'menunggu_verifikasi' => 0,
@@ -470,6 +633,7 @@ class DamageReportService
     private function verificationSummary(): array
     {
         $counts = VerifikasiKerusakan::query()
+            ->whereIn('hasil', $this->historyResultVariants())
             ->pluck('hasil')
             ->map(fn (mixed $result): string => $this->normaliseResult((string) $result))
             ->countBy();
@@ -488,6 +652,7 @@ class DamageReportService
     private function verificationPeriods(): array
     {
         return VerifikasiKerusakan::query()
+            ->whereIn('hasil', $this->historyResultVariants())
             ->orderByDesc('verifikasi_tgl')
             ->pluck('verifikasi_tgl')
             ->map(fn (mixed $date): string => (string) $date)
@@ -519,6 +684,24 @@ class DamageReportService
     }
 
     /**
+     * @return array<int, string>
+     */
+    private function unitsForKrt(): array
+    {
+        return LaporanKerusakan::query()
+            ->whereNotNull('diteruskan_ke_krt_at')
+            ->whereIn('laporan_status', $this->statusVariants(LaporanKerusakan::STATUS_AKTIF))
+            ->whereNull('permohonan_id')
+            ->whereNotNull('unit_pelapor')
+            ->where('unit_pelapor', '<>', '')
+            ->distinct()
+            ->orderBy('unit_pelapor')
+            ->pluck('unit_pelapor')
+            ->values()
+            ->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     private function reportQuery(array $filters): Builder
@@ -528,6 +711,7 @@ class DamageReportService
                 'user.role',
                 'verifikasiKerusakan.user',
                 'permohonanPengadaan',
+                'permohonanPengadaan.detailBarangPengadaan',
             ])
             ->orderByDesc('tgl_lapor')
             ->orderByDesc('laporan_id');
@@ -579,7 +763,7 @@ class DamageReportService
                 ->orWhere('lokasi', 'like', "%{$search}%")
                 ->orWhere('deskripsi', 'like', "%{$search}%")
                 ->orWhereHas('user', fn (Builder $user): Builder => $user
-                    ->where('user_name', 'like', "%{$search}%"));
+                    ->where('email', 'like', "%{$search}%"));
 
             if ($reportId !== null) {
                 $report->orWhere('laporan_id', $reportId);
@@ -601,7 +785,7 @@ class DamageReportService
             $verification
                 ->where('catatan', 'like', "%{$search}%")
                 ->orWhereHas('user', fn (Builder $user): Builder => $user
-                    ->where('user_name', 'like', "%{$search}%"))
+                    ->where('email', 'like', "%{$search}%"))
                 ->orWhereHas('laporanKerusakan', function (Builder $report) use ($search, $reportId): void {
                     $report
                         ->where('nama_barang', 'like', "%{$search}%")
@@ -702,6 +886,18 @@ class DamageReportService
     /**
      * @return array<int, string>
      */
+    private function historyResultVariants(): array
+    {
+        return collect(array_keys(self::HISTORY_RESULT_LABELS))
+            ->flatMap(fn (string $result): array => $this->resultVariants($result))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
     private function resultVariants(string $result): array
     {
         $normalised = $this->normaliseResult($result);
@@ -731,9 +927,34 @@ class DamageReportService
         };
     }
 
+    private function requestStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'diajukan', 'menunggu_verifikasi_biro_2' => 'Menunggu Verifikasi Biro 2',
+            'menunggu_approval_kepala_biro_2' => 'Menunggu Approval Kepala Biro 2',
+            'menunggu_approval_wr2' => 'Menunggu Approval WR2',
+            'revisi_unit_pemohon' => 'Revisi Unit Pemohon',
+            'disetujui' => 'Disetujui',
+            'diproses_pembelian' => 'Diproses Pembelian',
+            'selesai' => 'Selesai',
+            'ditolak' => 'Ditolak',
+            'dibatalkan' => 'Dibatalkan',
+            default => ucfirst(str_replace('_', ' ', $status)),
+        };
+    }
+
     private function reportCode(LaporanKerusakan $report): string
     {
         return sprintf('KRS-%s-%03d', $report->tgl_lapor?->format('Y') ?? now()->format('Y'), $report->laporan_id);
+    }
+
+    private function urgencyForRequest(PermohonanPengadaan $request): string
+    {
+        return match ($request->prioritasNormal()) {
+            PermohonanPengadaan::PRIORITAS_TINGGI => LaporanKerusakan::URGENSI_MENDESAK,
+            PermohonanPengadaan::PRIORITAS_RENDAH => LaporanKerusakan::URGENSI_RENDAH,
+            default => LaporanKerusakan::URGENSI_NORMAL,
+        };
     }
 
     private function extractId(string $search, string $prefix): ?int
@@ -743,5 +964,27 @@ class DamageReportService
         }
 
         return preg_match('/^\d+$/', $search) === 1 ? (int) $search : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{current_page: int, per_page: int, total: int, last_page: int, from: int|null, to: int|null}
+     */
+    private function paginationFor(int $total, array $filters, int $limit): array
+    {
+        $page = max((int) ($filters['page'] ?? 1), 1);
+        $lastPage = max((int) ceil($total / $limit), 1);
+        $currentPage = min($page, $lastPage);
+        $from = $total > 0 ? (($currentPage - 1) * $limit) + 1 : null;
+        $to = $total > 0 ? min($currentPage * $limit, $total) : null;
+
+        return [
+            'current_page' => $currentPage,
+            'per_page' => $limit,
+            'total' => $total,
+            'last_page' => $lastPage,
+            'from' => $from,
+            'to' => $to,
+        ];
     }
 }

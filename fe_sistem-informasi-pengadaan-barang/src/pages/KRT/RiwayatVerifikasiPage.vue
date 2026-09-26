@@ -103,39 +103,91 @@
         <p class="text-gray-500 text-sm mt-1">Belum ada data riwayat verifikasi yang sesuai.</p>
       </div>
       
-      <!-- Pagination -->
-      <div v-if="filteredHistory.length > 0" class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-        <p class="text-xs text-gray-500">Menampilkan <span class="font-bold text-gray-700">{{ filteredHistory.length }}</span> data</p>
-      </div>
+      <AppPagination
+        :current-page="pagination.current_page"
+        :last-page="pagination.last_page"
+        :total="pagination.total"
+        :from="pagination.from"
+        :to="pagination.to"
+        :disabled="krtStore.historyLoading"
+        label="riwayat verifikasi"
+        @change="handlePageChange"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import StatusBadge from '../../components/StatusBadge.vue';
+import AppPagination from '../../components/common/AppPagination.vue';
 import { useKrtStore } from '../../stores/krt.store';
 
 const krtStore = useKrtStore();
 const searchQuery = ref('');
 const filterHasil = ref('');
 const filterPeriode = ref('');
+const currentPage = ref(1);
+const historyPerPage = 10;
 
-const historyData = computed(() => krtStore.history);
+const historyData = computed(() => krtStore.history.filter(item => ['rusak', 'tidak_rusak'].includes(item.hasil_code)));
 const periodOptions = computed(() => krtStore.historyMeta?.periods || []);
+const pagination = computed(() => {
+  const apiPagination = krtStore.historyMeta?.pagination;
+  if (apiPagination) return apiPagination;
+
+  const total = krtStore.historyMeta?.total ?? historyData.value.length;
+  const lastPage = Math.max(1, Math.ceil(total / historyPerPage));
+  const from = total > 0 ? (currentPage.value - 1) * historyPerPage + 1 : null;
+  const to = total > 0 ? Math.min(currentPage.value * historyPerPage, total) : null;
+
+  return {
+    current_page: currentPage.value,
+    per_page: historyPerPage,
+    total,
+    last_page: lastPage,
+    from,
+    to,
+  };
+});
+
+const buildHistoryFilters = (page = 1) => ({
+  q: searchQuery.value.trim(),
+  hasil: {
+    'Terverifikasi Rusak': 'rusak',
+    'Tidak Rusak': 'tidak_rusak',
+  }[filterHasil.value] || '',
+  periode: filterPeriode.value,
+  page,
+  limit: historyPerPage,
+});
+
+const loadHistory = async (page = 1) => {
+  currentPage.value = page;
+  await krtStore.fetchHistory(buildHistoryFilters(page));
+};
+
+const handlePageChange = (page) => {
+  void loadHistory(page);
+};
+
+let filterTimer;
+
+watch([searchQuery, filterHasil, filterPeriode], () => {
+  currentPage.value = 1;
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => {
+    void loadHistory(1);
+  }, 300);
+});
 
 onMounted(() => {
-  void krtStore.fetchHistory();
+  void loadHistory(1);
 });
 
-const filteredHistory = computed(() => {
-  return historyData.value.filter(item => {
-    const q = searchQuery.value.toLowerCase();
-    const matchSearch = !q || (item.id || '').toLowerCase().includes(q) || (item.barang || '').toLowerCase().includes(q) || (item.lokasi || '').toLowerCase().includes(q) || (item.unit || '').toLowerCase().includes(q);
-    const matchHasil = !filterHasil.value || item.hasil === filterHasil.value;
-    const matchPeriode = !filterPeriode.value || item.periode === filterPeriode.value;
-    
-    return matchSearch && matchHasil && matchPeriode;
-  });
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
 });
+
+const filteredHistory = computed(() => historyData.value);
 </script>

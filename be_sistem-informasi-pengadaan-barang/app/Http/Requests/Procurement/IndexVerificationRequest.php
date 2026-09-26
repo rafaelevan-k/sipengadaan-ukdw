@@ -22,9 +22,10 @@ class IndexVerificationRequest extends FormRequest
             'hasil' => [
                 'nullable',
                 'string',
-                Rule::in(['rusak', 'tidak_rusak', 'perlu_pengecekan_ulang']),
+                Rule::in(['rusak', 'tidak_rusak']),
             ],
             'periode' => ['nullable', 'date_format:Y-m'],
+            'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }

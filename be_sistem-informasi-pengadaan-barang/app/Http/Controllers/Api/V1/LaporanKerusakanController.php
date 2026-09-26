@@ -8,6 +8,7 @@ use App\Http\Requests\Procurement\StoreDamageReportRequest;
 use App\Http\Requests\Procurement\VerifyDamageReportRequest;
 use App\Http\Resources\LaporanKerusakanResource;
 use App\Models\LaporanKerusakan;
+use App\Services\Dashboard\KrtDashboardService;
 use App\Services\Procurement\DamageReportService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -90,8 +91,28 @@ class LaporanKerusakanController extends Controller
         }
     }
 
-    public function dashboard(DamageReportService $service): JsonResponse
+    public function dashboard(KrtDashboardService $service): JsonResponse
     {
         return response()->json(['data' => $service->dashboard()]);
+    }
+
+    public function incomingForKrt(
+        IndexDamageReportRequest $request,
+        DamageReportService $service
+    ): AnonymousResourceCollection {
+        $payload = $service->daftarMasukKrt($request->validated());
+
+        return LaporanKerusakanResource::collection($payload['items'])->additional([
+            'meta' => $payload['meta'],
+        ]);
+    }
+
+    public function incomingDetailForKrt(
+        LaporanKerusakan $laporanKerusakan,
+        DamageReportService $service
+    ): LaporanKerusakanResource {
+        abort_unless($service->isVisibleInKrtQueue($laporanKerusakan), 404);
+
+        return new LaporanKerusakanResource($service->reportData($laporanKerusakan));
     }
 }

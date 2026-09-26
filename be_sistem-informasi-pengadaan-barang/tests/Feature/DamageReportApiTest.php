@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LaporanKerusakan;
+use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,133 @@ class DamageReportApiTest extends TestCase
             ->assertOk();
     }
 
+    public function test_krt_incoming_endpoints_return_only_forwarded_reports_and_full_details(): void
+    {
+        $reporter = $this->createUser('Unit Pemohon', 'Pelapor Detail KRT');
+
+        $incoming = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'Unit Detail KRT',
+            'nama_barang' => 'Proyektor Ruang Rapat',
+            'lokasi' => 'Ruang Rapat Unit Detail KRT',
+            'deskripsi' => 'Proyektor tidak menampilkan gambar saat digunakan.',
+            'tgl_lapor' => '2026-09-04',
+            'urgensi' => 'mendesak',
+            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+            'diteruskan_ke_krt_at' => '2026-09-04 10:30:00',
+        ]);
+
+        LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'Unit Belum Diteruskan',
+            'nama_barang' => 'Printer Unit',
+            'lokasi' => 'Ruang Unit',
+            'deskripsi' => 'Printer macet.',
+            'tgl_lapor' => '2026-09-04',
+            'urgensi' => 'normal',
+            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+            'diteruskan_ke_krt_at' => null,
+        ]);
+
+        $followUp = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'Unit Detail KRT',
+            'nama_barang' => 'Scanner Ruang Arsip',
+            'lokasi' => 'Ruang Arsip Unit Detail KRT',
+            'deskripsi' => 'Scanner perlu pemeriksaan ulang setelah roller dibersihkan.',
+            'tgl_lapor' => '2026-09-03',
+            'urgensi' => 'normal',
+            'laporan_status' => LaporanKerusakan::STATUS_PERLU_PENGECEKAN_ULANG,
+            'diteruskan_ke_krt_at' => '2026-09-03 10:30:00',
+        ]);
+
+        $linkedRequest = PermohonanPengadaan::query()->create([
+            'user_id' => $reporter->user_id,
+            'nama_pengaju' => 'Pelapor Detail KRT',
+            'unit_pemohon' => 'Unit Detail KRT',
+            'tgl_pengajuan' => '2026-09-01',
+            'alasan' => 'Penggantian barang rusak untuk unit.',
+            'estimasi_anggaran' => 5000000,
+            'prioritas' => 'sedang',
+            'permohonan_status' => 'diproses_pembelian',
+        ]);
+
+        $converted = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'permohonan_id' => $linkedRequest->permohonan_id,
+            'unit_pelapor' => 'Unit Detail KRT',
+            'nama_barang' => 'AC Sudah Jadi Permohonan',
+            'lokasi' => 'Ruang Unit Detail KRT',
+            'deskripsi' => 'Laporan ini sudah menjadi permohonan pengadaan.',
+            'tgl_lapor' => '2026-09-05',
+            'urgensi' => 'mendesak',
+            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+            'diteruskan_ke_krt_at' => '2026-09-05 10:30:00',
+        ]);
+
+        LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'Unit Detail KRT',
+            'nama_barang' => 'Kursi Ruang Tunggu',
+            'lokasi' => 'Ruang Tunggu Unit Detail KRT',
+            'deskripsi' => 'Kursi sudah selesai diperiksa dan dinyatakan tidak rusak.',
+            'tgl_lapor' => '2026-09-02',
+            'urgensi' => 'rendah',
+            'laporan_status' => LaporanKerusakan::STATUS_TIDAK_RUSAK,
+            'diteruskan_ke_krt_at' => '2026-09-02 10:30:00',
+        ]);
+
+        $incomingResponse = $this->getJson('/api/v1/krt/laporan-masuk')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.laporan_id', $incoming->laporan_id)
+            ->assertJsonPath('data.0.pelapor', 'pelapor.detail.krt@example.test')
+            ->assertJsonPath('data.0.pelapor_email', 'pelapor.detail.krt@example.test')
+            ->assertJsonPath('data.0.deskripsi', 'Proyektor tidak menampilkan gambar saat digunakan.')
+            ->assertJsonPath('data.0.status_code', 'menunggu_verifikasi')
+            ->assertJsonPath('data.0.status', 'Menunggu Verifikasi')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.pagination.current_page', 1)
+            ->assertJsonPath('meta.pagination.per_page', 10)
+            ->assertJsonPath('meta.pagination.last_page', 1)
+            ->assertJsonPath('meta.pagination.from', 1)
+            ->assertJsonPath('meta.pagination.to', 2)
+            ->assertJsonPath('meta.summary.total', 2);
+
+        $this->assertNotContains(
+            $converted->laporan_id,
+            collect($incomingResponse->json('data'))->pluck('laporan_id')->all()
+        );
+
+        $this->getJson('/api/v1/krt/laporan-masuk?status=perlu_pengecekan_ulang')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.laporan_id', $followUp->laporan_id)
+            ->assertJsonPath('data.0.status_code', 'perlu_pengecekan_ulang');
+
+        $this->getJson('/api/v1/krt/laporan-masuk?limit=1&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.laporan_id', $followUp->laporan_id)
+            ->assertJsonPath('data.0.status_code', 'perlu_pengecekan_ulang')
+            ->assertJsonPath('meta.pagination.current_page', 2)
+            ->assertJsonPath('meta.pagination.per_page', 1)
+            ->assertJsonPath('meta.pagination.total', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2)
+            ->assertJsonPath('meta.pagination.from', 2)
+            ->assertJsonPath('meta.pagination.to', 2);
+
+        $this->getJson('/api/v1/krt/laporan-masuk/'.$incoming->laporan_id)
+            ->assertOk()
+            ->assertJsonPath('data.laporan_id', $incoming->laporan_id)
+            ->assertJsonPath('data.unit_pelapor', 'Unit Detail KRT')
+            ->assertJsonPath('data.urgensi_code', 'mendesak')
+            ->assertJsonPath('data.diteruskan_ke_krt', true);
+
+        $this->getJson('/api/v1/krt/laporan-masuk/'.$converted->laporan_id)
+            ->assertNotFound();
+    }
+
     public function test_krt_can_verify_a_report_and_history_is_available(): void
     {
         Storage::fake('public');
@@ -92,7 +220,7 @@ class DamageReportApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $this->reportCode($report))
             ->assertJsonPath('data.0.hasil', 'Terverifikasi Rusak')
-            ->assertJsonPath('data.0.petugas', 'Petugas KRT');
+            ->assertJsonPath('data.0.petugas', 'petugas.krt@example.test');
     }
 
     public function test_report_validation_and_forward_transition_are_enforced(): void
@@ -140,7 +268,6 @@ class DamageReportApiTest extends TestCase
 
         return User::query()->create([
             'role_id' => $role->role_id,
-            'user_name' => $name,
             'email' => strtolower(str_replace(' ', '.', $name)).'@example.test',
             'password' => 'password',
         ]);

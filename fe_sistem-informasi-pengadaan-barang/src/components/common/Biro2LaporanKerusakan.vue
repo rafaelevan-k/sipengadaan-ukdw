@@ -50,17 +50,38 @@
         Belum ada laporan kerusakan.
       </div>
     </div>
+    <AppPagination
+      :current-page="pagination.current_page"
+      :last-page="pagination.last_page"
+      :total="pagination.total"
+      :from="pagination.from"
+      :to="pagination.to"
+      label="laporan kerusakan"
+      :disabled="loading"
+      @change="handlePageChange"
+    />
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useKrtStore } from '@/stores/krt.store'
+import AppPagination from './AppPagination.vue'
 
 const krtStore = useKrtStore()
 const reports = computed(() => krtStore.reports)
 const loading = computed(() => krtStore.loading)
 const error = computed(() => krtStore.error)
+const reportMeta = computed(() => krtStore.reportMeta)
+const reportPerPage = 10
+const currentPage = ref(1)
+const pagination = computed(() => reportMeta.value?.pagination ?? {
+  current_page: currentPage.value,
+  last_page: 1,
+  total: reports.value.length,
+  from: reports.value.length > 0 ? 1 : null,
+  to: reports.value.length > 0 ? reports.value.length : null,
+})
 
 const statusCards = computed(() => {
   const summary = krtStore.summary
@@ -74,8 +95,17 @@ const statusCards = computed(() => {
   ]
 })
 
+const loadData = async (page = currentPage.value) => {
+  currentPage.value = page
+  await krtStore.fetchReports({ page, limit: reportPerPage })
+}
+
+const handlePageChange = (page) => {
+  void loadData(page)
+}
+
 onMounted(() => {
-  void krtStore.fetchReports()
+  void loadData(1)
 })
 
 const reportStatusClass = (s) => ({

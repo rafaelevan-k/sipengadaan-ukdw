@@ -6,8 +6,102 @@
       <p class="text-sm text-gray-500">Selamat datang. Berikut adalah ringkasan laporan kerusakan yang perlu Anda verifikasi.</p>
     </div>
 
-    <!-- KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <!-- Loading Skeleton -->
+    <div
+      v-if="showSkeleton"
+      class="space-y-6"
+      role="status"
+      aria-label="Memuat dashboard KRT"
+      aria-live="polite"
+    >
+      <span class="sr-only">Memuat data dashboard KRT...</span>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div
+          v-for="card in 3"
+          :key="`krt-kpi-skeleton-${card}`"
+          class="bg-white border border-gray-200 p-5 shadow-sm animate-pulse flex flex-col h-full"
+        >
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <div class="h-3 w-28 bg-gray-200 rounded-sm"></div>
+              <div class="h-2.5 w-24 bg-gray-100 rounded-sm mt-1"></div>
+            </div>
+            <div class="w-7 h-7 bg-gray-100 rounded-sm"></div>
+          </div>
+          <div class="mt-auto">
+            <div class="h-9 w-14 bg-gray-200 rounded-sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="bg-white border border-gray-200 shadow-sm overflow-hidden animate-pulse">
+        <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-white">
+          <div class="h-3 w-48 bg-gray-200 rounded-sm"></div>
+          <div class="h-5 w-20 bg-gray-100 rounded-sm"></div>
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left text-sm whitespace-nowrap">
+            <thead>
+              <tr class="text-xs font-bold uppercase tracking-widest border-b border-gray-100 bg-gray-50">
+                <th class="px-5 py-4"><div class="h-3 w-20 bg-gray-200 rounded-sm"></div></th>
+                <th class="px-5 py-4"><div class="h-3 w-28 bg-gray-200 rounded-sm"></div></th>
+                <th class="px-5 py-4"><div class="h-3 w-24 bg-gray-200 rounded-sm"></div></th>
+                <th class="px-5 py-4"><div class="h-3 w-16 bg-gray-200 rounded-sm mx-auto"></div></th>
+                <th class="px-5 py-4"><div class="h-3 w-12 bg-gray-200 rounded-sm mx-auto"></div></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+              <tr v-for="row in 5" :key="`krt-row-skeleton-${row}`">
+                <td class="px-5 py-4">
+                  <div class="h-3 w-24 bg-gray-200 rounded-sm"></div>
+                  <div class="h-3 w-28 bg-gray-100 rounded-sm mt-1"></div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="h-4 w-36 bg-gray-200 rounded-sm"></div>
+                  <div class="h-3 w-24 bg-gray-100 rounded-sm mt-1"></div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="h-3 w-28 bg-gray-100 rounded-sm"></div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="h-5 w-24 bg-gray-100 rounded-sm mx-auto"></div>
+                </td>
+                <td class="px-5 py-4">
+                  <div class="h-6 w-14 bg-gray-100 rounded-sm mx-auto"></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="md:hidden divide-y divide-gray-50">
+          <div
+            v-for="card in 5"
+            :key="`krt-mobile-skeleton-${card}`"
+            class="p-4 hover:bg-gray-50 transition-colors"
+          >
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <div class="h-2.5 w-20 bg-gray-100 rounded-sm"></div>
+                <div class="h-4 w-40 bg-gray-200 rounded-sm mt-0.5"></div>
+                <div class="h-3 w-24 bg-gray-100 rounded-sm mt-1"></div>
+              </div>
+              <div class="h-5 w-24 bg-gray-100 rounded-sm ml-2"></div>
+            </div>
+            <div class="mt-3 flex justify-between items-center">
+              <div class="h-3 w-24 bg-gray-100 rounded-sm"></div>
+              <div class="h-3 w-20 bg-gray-100 rounded-sm"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div v-else class="space-y-6">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors shadow-sm flex flex-col h-full">
         <div class="flex items-start justify-between mb-4">
           <div>
@@ -54,15 +148,15 @@
       </div>
     </div>
 
-    <!-- Latest Reports -->
-    <div class="bg-white border border-gray-200 shadow-sm overflow-hidden">
+      <!-- Latest Reports -->
+      <div class="bg-white border border-gray-200 shadow-sm overflow-hidden">
       <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center bg-white">
         <h2 class="text-xs font-bold text-gray-800 uppercase tracking-widest">Laporan Kerusakan Terbaru</h2>
         <router-link to="/krt/laporan-masuk" class="text-sm font-bold text-[#2F6B3F] hover:text-[#1e4a2a]">Lihat Semua →</router-link>
       </div>
       
       <!-- Desktop Table View -->
-      <div class="hidden md:block overflow-x-auto">
+      <div v-if="recentReports.length > 0" class="hidden md:block overflow-x-auto">
         <table class="w-full text-left text-sm whitespace-nowrap">
           <thead>
             <tr class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50">
@@ -101,7 +195,7 @@
       </div>
 
       <!-- Mobile List View -->
-      <div class="md:hidden divide-y divide-gray-50">
+      <div v-if="recentReports.length > 0" class="md:hidden divide-y divide-gray-50">
         <div v-for="item in recentReports" :key="item.id + '_mobile'" class="p-4 hover:bg-gray-50 transition-colors">
           <div class="flex justify-between items-start mb-2">
             <div>
@@ -118,23 +212,37 @@
         </div>
       </div>
 
+      <div v-else class="px-5 py-12 text-center border-t border-gray-100">
+        <div class="w-10 h-10 mx-auto mb-3 rounded-full bg-gray-100 flex items-center justify-center">
+          <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a2 2 0 011.414.586l4.414 4.414A2 2 0 0119 9v10a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h3 class="text-sm font-bold text-gray-700">Belum ada permohonan kerusakan</h3>
+        <p class="text-xs text-gray-500 mt-1">Permohonan penggantian barang rusak yang diteruskan Biro 2 akan tampil di sini.</p>
+      </div>
+
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import { useKrtStore } from '../../stores/krt.store';
 
 const krtStore = useKrtStore();
 const recentReports = computed(() => krtStore.reports.slice(0, 5));
+const dashboardReady = ref(false);
+const showSkeleton = computed(() => !dashboardReady.value);
 const completedVerificationCount = computed(() => {
   const summary = krtStore.summary;
   return summary ? summary.total - summary.aktif : 0;
 });
 
-onMounted(() => {
-  void krtStore.fetchReports({ limit: 5 });
+onMounted(async () => {
+  await krtStore.fetchDashboard();
+  dashboardReady.value = true;
 });
 </script>

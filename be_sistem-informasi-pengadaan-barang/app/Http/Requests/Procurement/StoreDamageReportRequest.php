@@ -27,8 +27,9 @@ class StoreDamageReportRequest extends FormRequest
             'deskripsi' => ['required', 'string', 'max:5000'],
             'tgl_lapor' => ['required', 'date_format:Y-m-d'],
             'urgensi' => [
-                'required',
+                'nullable',
                 'string',
+                'required_without:permohonan_id',
                 Rule::in(['rendah', 'normal', 'mendesak']),
             ],
             'foto_file' => [
@@ -51,6 +52,7 @@ class StoreDamageReportRequest extends FormRequest
             'nama_barang.required' => 'Nama barang wajib diisi.',
             'lokasi.required' => 'Lokasi barang wajib diisi.',
             'tgl_lapor.date_format' => 'Tanggal laporan harus menggunakan format YYYY-MM-DD.',
+            'urgensi.required_without' => 'Urgensi wajib diisi untuk laporan yang tidak terhubung ke permohonan.',
             'urgensi.in' => 'Urgensi harus rendah, normal, atau mendesak.',
             'foto_file.required' => 'Foto bukti kerusakan wajib diunggah.',
             'foto_file.image' => 'Lampiran harus berupa gambar.',

@@ -7,6 +7,7 @@ export interface DamageReportItem {
   id: string
   user_id: number
   pelapor: string | null
+  pelapor_email: string | null
   unit: string
   unit_pelapor: string | null
   barang: string
@@ -24,6 +25,7 @@ export interface DamageReportItem {
   convertible: boolean
   permohonan_id: number | null
   permohonan_code: string | null
+  permohonan?: LinkedProcurementRequest | null
   foto_file: string | null
   foto_url: string | null
   diteruskan_ke_krt: boolean
@@ -53,6 +55,32 @@ export interface VerificationItem {
   foto_url: string | null
 }
 
+export interface LinkedProcurementRequest {
+  permohonan_id: number
+  id: string
+  nama_pengaju: string | null
+  unit: string | null
+  tanggal: string | null
+  tanggal_iso: string | null
+  alasan: string | null
+  catatan: string | null
+  nama_kegiatan: string | null
+  tanggal_dibutuhkan: string | null
+  tujuan_pengiriman: string | null
+  kode_budget_coa: string | null
+  estimasi_anggaran: number
+  status: string
+  status_code: string
+  detail_barang: Array<{
+    detail_id: number
+    nama_barang: string
+    jumlah: number
+    satuan: string | null
+    spesifikasi: string | null
+    catatan: string | null
+  }>
+}
+
 export interface DamageReportSummary {
   laporan_masuk: number
   menunggu_verifikasi: number
@@ -73,7 +101,7 @@ export interface DamageReportPayload {
   lokasi: string
   deskripsi: string
   tgl_lapor: string
-  urgensi: 'rendah' | 'normal' | 'mendesak'
+  urgensi?: 'rendah' | 'normal' | 'mendesak'
   foto_file: File
 }
 
@@ -81,16 +109,27 @@ interface ReportMeta {
   summary: DamageReportSummary
   total: number
   limit: number
+  pagination?: PaginationMeta
   statuses: Record<string, string>
   urgencies: Record<string, string>
   units: string[]
   generated_at: string
 }
 
+interface PaginationMeta {
+  current_page: number
+  per_page: number
+  total: number
+  last_page: number
+  from: number | null
+  to: number | null
+}
+
 interface VerificationMeta {
   summary: Record<string, number>
   total: number
   limit: number
+  pagination?: PaginationMeta
   results: Record<string, string>
   periods: Array<{ value: string; label: string }>
   generated_at: string
@@ -99,6 +138,17 @@ interface VerificationMeta {
 interface ReportCollectionResponse {
   data: DamageReportItem[]
   meta: ReportMeta
+}
+
+interface ReportResponse {
+  data: DamageReportItem
+}
+
+interface DashboardResponse {
+  data: {
+    request_summary: DamageReportSummary
+    recent_requests: DamageReportItem[]
+  }
 }
 
 interface VerificationCollectionResponse {
@@ -115,6 +165,7 @@ interface ReportFilters {
   status?: string
   unit?: string
   urgensi?: string
+  page?: number
   limit?: number
 }
 
@@ -122,6 +173,7 @@ interface VerificationFilters {
   q?: string
   hasil?: string
   periode?: string
+  page?: number
   limit?: number
 }
 
@@ -152,6 +204,7 @@ export const useKrtStore = defineStore('krt', () => {
   const reportMeta = ref<ReportMeta | null>(null)
   const historyMeta = ref<VerificationMeta | null>(null)
   const loading = ref(false)
+  const detailLoading = ref(false)
   const historyLoading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -190,8 +243,70 @@ export const useKrtStore = defineStore('krt', () => {
     }
   }
 
-  const fetchIncomingReports = async (): Promise<boolean> =>
-    fetchReports({ status: 'aktif', limit: 100 })
+  const fetchIncomingReports = async (filters: ReportFilters = {}): Promise<boolean> => {
+    loading.value = true
+    error.value = null
+
+    try {
+      const response = await getJson<ReportCollectionResponse>(
+        `/api/v1/krt/laporan-masuk${toQueryString({
+          ...filters,
+          status: 'aktif',
+          limit: filters.limit ?? 10,
+        })}`,
+      )
+      reports.value = response.data
+      summary.value = response.meta.summary
+      reportMeta.value = response.meta
+      return true
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Laporan masuk KRT gagal dimuat.'
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  const fetchReportDetails = async (reportId: number): Promise<DamageReportItem | false> => {
+    detailLoading.value = true
+    error.value = null
+
+    try {
+      const response = await getJson<ReportResponse>(
+        `/api/v1/krt/laporan-masuk/${reportId}`,
+      )
+      return response.data
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Detail laporan gagal dimuat.'
+      return false
+    } finally {
+      detailLoading.value = false
+    }
+  }
+
+  const fetchDashboard = async (): Promise<boolean> => {
+    loading.value = true
+    error.value = null
+
+    try {
+      const response = await getJson<DashboardResponse>('/api/v1/dashboard/krt')
+      const requestSummary = response.data.request_summary
+
+      reports.value = response.data.recent_requests
+      summary.value = {
+        ...requestSummary,
+        laporan_masuk: requestSummary.total,
+        jadi_permohonan: requestSummary.total,
+      }
+      reportMeta.value = null
+      return true
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Dashboard KRT gagal dimuat.'
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
 
   const fetchHistory = async (filters: VerificationFilters = {}): Promise<boolean> => {
     historyLoading.value = true
@@ -240,6 +355,7 @@ export const useKrtStore = defineStore('krt', () => {
   const verifyReport = async (
     reportId: number,
     payload: VerificationPayload,
+    refreshFilters: ReportFilters = {},
   ): Promise<DamageReportItem | false> => {
     saving.value = true
     error.value = null
@@ -250,7 +366,7 @@ export const useKrtStore = defineStore('krt', () => {
         `/api/v1/laporan-kerusakan/${reportId}/verifikasi`,
         payload,
       )
-      await fetchIncomingReports()
+      await fetchIncomingReports(refreshFilters)
       return response.data
     } catch (cause) {
       return handleMutationError(cause, 'Verifikasi laporan gagal disimpan.')
@@ -285,6 +401,7 @@ export const useKrtStore = defineStore('krt', () => {
     reportMeta,
     historyMeta,
     loading,
+    detailLoading,
     historyLoading,
     saving,
     error,
@@ -292,6 +409,8 @@ export const useKrtStore = defineStore('krt', () => {
     hasIncomingReports,
     fetchReports,
     fetchIncomingReports,
+    fetchReportDetails,
+    fetchDashboard,
     fetchHistory,
     createReport,
     verifyReport,
