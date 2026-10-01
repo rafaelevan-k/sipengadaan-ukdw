@@ -7,11 +7,14 @@ use App\Models\ApprovalPengadaan;
 use App\Models\DetailBarangPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AuthenticationApiTest extends TestCase
@@ -39,7 +42,7 @@ class AuthenticationApiTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('data.email', 'pemohon.registrasi@example.test')
             ->assertJsonPath('data.role_code', Role::UNIT_PEMOHON)
-            ->assertJsonPath('data.home_path', '/unit-pemohon/dashboard');
+            ->assertJsonPath('data.home_path', '/unit-pemohon/ajukan-pengadaan');
 
         $user = User::query()->where('email', 'pemohon.registrasi@example.test')->firstOrFail();
 
@@ -83,6 +86,34 @@ class AuthenticationApiTest extends TestCase
             ->assertJsonPath('message', 'Logout berhasil.');
 
         $this->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_logistics_home_path_uses_the_incoming_requests_page(): void
+    {
+        $logistics = $this->createAccount(
+            Role::UNIT_LOGISTIK_INVENTARIS,
+            'Logistik Autentikasi',
+            '9100000008'
+        );
+
+        $this->actingAs($logistics)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.home_path', '/biro2/logistik/pengajuan-masuk');
+    }
+
+    public function test_krt_home_path_uses_the_incoming_damage_reports_page(): void
+    {
+        $krt = $this->createAccount(
+            Role::UNIT_KRT,
+            'KRT Autentikasi',
+            '9100000019'
+        );
+
+        $this->actingAs($krt)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.home_path', '/krt/laporan-masuk');
     }
 
     public function test_role_middleware_allows_only_the_configured_role(): void
@@ -304,6 +335,332 @@ class AuthenticationApiTest extends TestCase
             ])
             ->assertConflict()
             ->assertJsonPath('message', 'WR2 tidak dapat melakukan self-approval atas permohonan yang dibuat sendiri.');
+    }
+
+    public function test_requesters_can_load_supplier_options_for_vendor_recommendations(): void
+    {
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier Opsi Rekomendasi',
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-555123',
+            'jenis_barang' => 'Peralatan',
+        ]);
+        $unitPemohon = $this->createAccount(
+            Role::UNIT_PEMOHON,
+            'Unit Pemohon Supplier Opsi',
+            '9100000013',
+            'UNIT-SUPPLIER-OPTIONS'
+        );
+        $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Supplier Opsi', '9100000018');
+
+        foreach ([$unitPemohon, $wr2] as $requester) {
+            $this->actingAs($requester)
+                ->getJson('/api/v1/supplier/options')
+                ->assertOk()
+                ->assertJsonFragment([
+                    'supplier_id' => $supplier->supplier_id,
+                    'supplier_name' => 'Supplier Opsi Rekomendasi',
+                    'jenis_barang' => 'Peralatan',
+                ]);
+        }
+    }
+
+    public function test_wr2_submission_uses_the_standard_request_letter_and_biro_two_queue(): void
+    {
+        Storage::fake('public');
+        $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Pengaju', '9100000014');
+        $logistics = $this->createAccount(
+            Role::UNIT_LOGISTIK_INVENTARIS,
+            'Logistik Pengajuan WR2',
+            '9100000015'
+        );
+        $head = $this->createAccount(Role::KEPALA_BIRO_2, 'Kepala Pengajuan WR2', '9100000016');
+        $torDate = now('Asia/Jakarta')->subDay()->toDateString();
+        $neededDate = now('Asia/Jakarta')->addDays(7)->toDateString();
+
+        $response = $this->actingAs($wr2)
+            ->post('/api/v1/permohonan-pengadaan', [
+                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/2026/001',
+                'tanggal_tor_kas_bon_permintaan' => $torDate,
+                'kode_budget_coa' => '5211101',
+                'nama_kegiatan' => 'Pengadaan perangkat rapat kerja WR2',
+                'tanggal_dibutuhkan' => $neededDate,
+                'tujuan_pengiriman' => 'Ruang Wakil Rektor 2',
+                'alasan' => 'Kebutuhan kegiatan',
+                'detail_barang' => json_encode([[
+                    'nama_barang' => 'Layar Presentasi',
+                    'kategori_barang' => 'peralatan',
+                    'jumlah' => 1,
+                    'satuan' => 'Unit',
+                    'unit_desc' => 'Samsung',
+                    'vendor_rekomendasi_user' => 'Vendor Presentasi',
+                    'spesifikasi' => 'Layar 65 inci untuk rapat kerja.',
+                    'harga_satuan' => 15_000_000,
+                ]]),
+            ], ['Accept' => 'application/json']);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.user_id', $wr2->user_id)
+            ->assertJsonPath('data.unit', 'Wakil Rektor 2')
+            ->assertJsonPath('data.status_code', 'diajukan');
+
+        $requestId = $response->json('data.permohonan_id');
+        $response->assertJsonPath(
+            'data.surat_permintaan_pembelian_url',
+            '/api/v1/permohonan-pengadaan/'.$requestId.'/surat-permintaan-pembelian'
+        );
+        $request = PermohonanPengadaan::query()->findOrFail($requestId);
+        $this->assertNotNull($request->surat_permintaan_pembelian_file);
+        Storage::disk('public')->assertExists($request->surat_permintaan_pembelian_file);
+
+        $logisticsRequests = $this->actingAs($logistics)
+            ->getJson('/api/v1/permohonan-pengadaan')
+            ->assertOk()
+            ->json('data');
+        $this->assertTrue(collect($logisticsRequests)->contains(
+            fn (array $item): bool => (int) $item['permohonan_id'] === (int) $requestId
+                && $item['can_decide'] === true
+                && $item['decision_role'] === Role::UNIT_LOGISTIK_INVENTARIS
+        ));
+
+        $headRequests = $this->actingAs($head)
+            ->getJson('/api/v1/permohonan-pengadaan')
+            ->assertOk()
+            ->json('data');
+        $this->assertTrue(collect($headRequests)->contains(
+            fn (array $item): bool => (int) $item['permohonan_id'] === (int) $requestId
+                && $item['can_decide'] === false
+                && $item['decision_role'] === Role::UNIT_LOGISTIK_INVENTARIS
+        ));
+
+        $this->actingAs($head)
+            ->get('/api/v1/permohonan-pengadaan/'.$requestId.'/surat-permintaan-pembelian')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_wr2_can_resubmit_its_own_request_after_a_revision_is_requested(): void
+    {
+        Storage::fake('public');
+        $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Revisi Pengajuan', '9100000019');
+        $logistics = $this->createAccount(
+            Role::UNIT_LOGISTIK_INVENTARIS,
+            'Logistik Revisi WR2',
+            '9100000020'
+        );
+        $head = $this->createAccount(Role::KEPALA_BIRO_2, 'Kepala Revisi WR2', '9100000021');
+        $torDate = now('Asia/Jakarta')->subDay()->toDateString();
+        $neededDate = now('Asia/Jakarta')->addDays(7)->toDateString();
+
+        $created = $this->actingAs($wr2)
+            ->postJson('/api/v1/permohonan-pengadaan', [
+                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/REV/001',
+                'tanggal_tor_kas_bon_permintaan' => $torDate,
+                'kode_budget_coa' => '5211101',
+                'nama_kegiatan' => 'Pengadaan perangkat rapat setelah revisi',
+                'tanggal_dibutuhkan' => $neededDate,
+                'tujuan_pengiriman' => 'Ruang Wakil Rektor 2',
+                'alasan' => 'Kebutuhan kegiatan',
+                'detail_barang' => [[
+                    'nama_barang' => 'Layar Presentasi Awal',
+                    'kategori_barang' => 'peralatan',
+                    'jumlah' => 1,
+                    'satuan' => 'Unit',
+                    'unit_desc' => 'Samsung',
+                    'vendor_rekomendasi_user' => 'Vendor Presentasi',
+                    'spesifikasi' => 'Layar presentasi 65 inci.',
+                    'harga_satuan' => 15_000_000,
+                ]],
+            ])
+            ->assertCreated();
+
+        $requestId = $created->json('data.permohonan_id');
+
+        $this->actingAs($logistics)
+            ->postJson('/api/v1/permohonan-pengadaan/'.$requestId.'/approval', [
+                'keputusan' => 'approve',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status_code', 'menunggu_approval_kepala_biro_2');
+
+        $this->actingAs($head)
+            ->postJson('/api/v1/permohonan-pengadaan/'.$requestId.'/approval', [
+                'keputusan' => 'revisi',
+                'catatan' => 'Mohon lengkapi spesifikasi layar dan jumlah barang.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status_code', 'revisi_unit_pemohon');
+
+        $this->actingAs($wr2)
+            ->putJson('/api/v1/permohonan-pengadaan/'.$requestId.'/revisi', [
+                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/REV/001-R1',
+                'tanggal_tor_kas_bon_permintaan' => now('Asia/Jakarta')->toDateString(),
+                'kode_budget_coa' => '5211101',
+                'nama_kegiatan' => 'Pengadaan perangkat rapat setelah revisi',
+                'tanggal_dibutuhkan' => now('Asia/Jakarta')->addDays(8)->toDateString(),
+                'tujuan_pengiriman' => 'Ruang Wakil Rektor 2',
+                'alasan' => 'Kebutuhan kegiatan',
+                'catatan' => 'Spesifikasi dan jumlah barang telah diperbarui.',
+                'detail_barang' => [[
+                    'nama_barang' => 'Layar Presentasi Revisi',
+                    'kategori_barang' => 'peralatan',
+                    'jumlah' => 2,
+                    'satuan' => 'Unit',
+                    'unit_desc' => 'Samsung',
+                    'vendor_rekomendasi_user' => 'Vendor Presentasi',
+                    'spesifikasi' => 'Layar presentasi 65 inci dengan resolusi 4K.',
+                    'harga_satuan' => 16_000_000,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.unit', 'Wakil Rektor 2')
+            ->assertJsonPath('data.status_code', 'menunggu_approval_kepala_biro_2')
+            ->assertJsonPath('data.pendingDi', 'Kepala Biro 2')
+            ->assertJsonPath('data.barang', 'Layar Presentasi Revisi')
+            ->assertJsonPath('data.estimasi_anggaran', 32_000_000);
+
+        $this->assertDatabaseHas('detail_barang_pengadaan', [
+            'permohonan_id' => $requestId,
+            'nama_barang' => 'Layar Presentasi Revisi',
+            'detail_jumlah' => 2,
+            'harga_satuan' => 16_000_000,
+        ]);
+    }
+
+    public function test_wr2_can_submit_a_damage_report_for_its_damaged_item_request(): void
+    {
+        Storage::fake('public');
+        $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Kerusakan', '9100000017');
+        $torDate = now('Asia/Jakarta')->subDay()->toDateString();
+        $neededDate = now('Asia/Jakarta')->addDays(7)->toDateString();
+
+        $request = $this->actingAs($wr2)
+            ->postJson('/api/v1/permohonan-pengadaan', [
+                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/2026/RUSAK',
+                'tanggal_tor_kas_bon_permintaan' => $torDate,
+                'kode_budget_coa' => '5211101',
+                'nama_kegiatan' => 'Penggantian monitor ruang rapat WR2',
+                'tanggal_dibutuhkan' => $neededDate,
+                'tujuan_pengiriman' => 'Ruang Wakil Rektor 2',
+                'alasan' => 'Penggantian barang rusak',
+                'detail_barang' => [[
+                    'nama_barang' => 'Monitor Pengganti',
+                    'kategori_barang' => 'peralatan',
+                    'jumlah' => 1,
+                    'satuan' => 'Unit',
+                    'unit_desc' => 'Dell',
+                    'vendor_rekomendasi_user' => 'Vendor Monitor WR2',
+                    'spesifikasi' => 'Monitor 27 inci untuk ruang rapat.',
+                    'harga_satuan' => 8_000_000,
+                ]],
+            ])
+            ->assertCreated();
+
+        $requestId = $request->json('data.permohonan_id');
+
+        $this->actingAs($wr2)
+            ->post('/api/v1/laporan-kerusakan', [
+                'permohonan_id' => $requestId,
+                'unit_pelapor' => 'Wakil Rektor 2',
+                'nama_barang' => 'Monitor Ruang Rapat WR2',
+                'lokasi' => 'Ruang Wakil Rektor 2',
+                'deskripsi' => 'Panel monitor tidak menampilkan gambar.',
+                'tgl_lapor' => $torDate,
+                'foto_file' => UploadedFile::fake()->create('monitor-wr2-rusak.jpg', 100, 'image/jpeg'),
+            ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.permohonan_id', $requestId)
+            ->assertJsonPath('data.unit', 'Wakil Rektor 2')
+            ->assertJsonPath('data.diteruskan_ke_krt', true);
+
+        $this->assertDatabaseHas('laporan_kerusakan', [
+            'permohonan_id' => $requestId,
+            'user_id' => $wr2->user_id,
+            'unit_pelapor' => 'Wakil Rektor 2',
+        ]);
+    }
+
+    public function test_authorized_signatories_can_manage_a_private_electronic_signature(): void
+    {
+        Storage::fake('local');
+        $head = $this->createAccount(Role::KEPALA_BIRO_2, 'Kepala Signature', '9100000022');
+        $requester = $this->createAccount(Role::UNIT_PEMOHON, 'Pemohon Signature', '9100000023');
+
+        $uploaded = $this->actingAs($head)
+            ->post('/api/v1/auth/signature', [
+                'signature' => UploadedFile::fake()->image('tanda-tangan.png', 420, 180),
+            ]);
+
+        $uploaded->assertOk()
+            ->assertJsonPath('data.has_signature', true)
+            ->assertJsonPath('data.signature_url', '/api/v1/auth/signature');
+
+        $firstPath = $head->fresh()->tanda_tangan_file;
+        $this->assertNotNull($firstPath);
+        Storage::disk('local')->assertExists($firstPath);
+
+        $this->actingAs($head)
+            ->get('/api/v1/auth/signature')
+            ->assertOk();
+
+        $this->actingAs($head)
+            ->post('/api/v1/auth/signature', [
+                'signature' => UploadedFile::fake()->image('tanda-tangan-baru.png', 420, 180),
+            ])
+            ->assertOk();
+
+        $newPath = $head->fresh()->tanda_tangan_file;
+        $this->assertNotSame($firstPath, $newPath);
+        Storage::disk('local')->assertMissing($firstPath);
+        Storage::disk('local')->assertExists($newPath);
+
+        $this->actingAs($head)
+            ->deleteJson('/api/v1/auth/signature')
+            ->assertOk()
+            ->assertJsonPath('message', 'Tanda tangan elektronik berhasil dihapus.');
+
+        $this->assertNull($head->fresh()->tanda_tangan_file);
+        Storage::disk('local')->assertMissing($newPath);
+
+        $this->actingAs($requester)
+            ->post('/api/v1/auth/signature', [
+                'signature' => UploadedFile::fake()->image('tidak-diizinkan.png', 420, 180),
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_authorized_signatories_can_reset_their_password_after_verification(): void
+    {
+        $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Password', '9100000024');
+        $requester = $this->createAccount(Role::UNIT_PEMOHON, 'Pemohon Password', '9100000025');
+
+        $this->actingAs($wr2)
+            ->putJson('/api/v1/auth/password', [
+                'current_password' => 'password',
+                'password' => 'password-baru-aman',
+                'password_confirmation' => 'password-baru-aman',
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Kata sandi berhasil diperbarui.');
+
+        $this->assertTrue(Hash::check('password-baru-aman', $wr2->fresh()->password));
+
+        $this->actingAs($wr2->fresh())
+            ->putJson('/api/v1/auth/password', [
+                'current_password' => 'kata-sandi-salah',
+                'password' => 'password-baru-lain',
+                'password_confirmation' => 'password-baru-lain',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['current_password']);
+
+        $this->actingAs($requester)
+            ->putJson('/api/v1/auth/password', [
+                'current_password' => 'password',
+                'password' => 'password-baru-pemohon',
+                'password_confirmation' => 'password-baru-pemohon',
+            ])
+            ->assertForbidden();
     }
 
     private function createAccount(
