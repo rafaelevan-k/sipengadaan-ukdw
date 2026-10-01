@@ -11,11 +11,14 @@ use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class IncomingRequestService
 {
     public function __construct(
-        private readonly AuditLogService $auditLog
+        private readonly AuditLogService $auditLog,
+        private readonly PurchaseRequestPdfService $purchaseRequestPdf,
     ) {}
 
     private const STATUS_VARIANTS = [
@@ -125,7 +128,13 @@ class IncomingRequestService
      */
     public function putuskan(PermohonanPengadaan $request, array $data): PermohonanPengadaan
     {
-        return DB::transaction(function () use ($request, $data): PermohonanPengadaan {
+        $shouldRefreshPurchaseRequestPdf = false;
+
+        $decidedRequest = DB::transaction(function () use (
+            $request,
+            $data,
+            &$shouldRefreshPurchaseRequestPdf
+        ): PermohonanPengadaan {
             $lockedRequest = PermohonanPengadaan::query()
                 ->lockForUpdate()
                 ->findOrFail($request->permohonan_id);
@@ -174,18 +183,30 @@ class IncomingRequestService
                 && $decision === 'disetujui'
                 && $lockedRequest->requiresWr2Approval();
 
+            $approvalData = [
+                'user_id' => $actor?->user_id,
+                'approval_status' => $decision,
+                'catatan' => $data['catatan'] ?? null,
+                'perlu_approval_wr2' => $requiresWr2,
+                'diputuskan_pada' => now(),
+            ];
+            $signatureSnapshot = $this->snapshotApprovalSignature(
+                $actor,
+                $lockedRequest,
+                $approvalLevel,
+                $decision
+            );
+
+            if ($signatureSnapshot !== null) {
+                $approvalData['tanda_tangan_file'] = $signatureSnapshot;
+            }
+
             ApprovalPengadaan::query()->updateOrCreate(
                 [
                     'permohonan_id' => $lockedRequest->permohonan_id,
                     'approval_level' => $approvalLevel,
                 ],
-                [
-                    'user_id' => $actor?->user_id,
-                    'approval_status' => $decision,
-                    'catatan' => $data['catatan'] ?? null,
-                    'perlu_approval_wr2' => $requiresWr2,
-                    'diputuskan_pada' => now(),
-                ]
+                $approvalData
             );
 
             $nextStatus = match ($approvalLevel) {
@@ -237,12 +258,90 @@ class IncomingRequestService
                 'description' => $lockedRequest->kodePermohonan().' → status menjadi '.$nextStatus,
             ]);
 
+            $shouldRefreshPurchaseRequestPdf = $decision === 'disetujui'
+                && in_array($approvalLevel, [
+                    ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+                    ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2,
+                ], true)
+                && ($signatureSnapshot !== null || ApprovalPengadaan::query()
+                    ->where('permohonan_id', $lockedRequest->permohonan_id)
+                    ->whereIn('approval_level', [
+                        ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+                        ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2,
+                    ])
+                    ->whereNotNull('tanda_tangan_file')
+                    ->exists());
+
             return $lockedRequest->refresh()->load([
                 'user',
                 'detailBarangPengadaan',
                 'approvalPengadaan.user',
             ]);
         });
+
+        if (! $shouldRefreshPurchaseRequestPdf) {
+            return $decidedRequest;
+        }
+
+        $generatedPdfPath = $this->purchaseRequestPdf->store($decidedRequest);
+
+        if ($decidedRequest->surat_permintaan_pembelian_file !== $generatedPdfPath) {
+            $decidedRequest->forceFill([
+                'surat_permintaan_pembelian_file' => $generatedPdfPath,
+            ])->save();
+        }
+
+        return $decidedRequest->refresh()->load([
+            'user',
+            'detailBarangPengadaan',
+            'approvalPengadaan.user',
+        ]);
+    }
+
+    private function snapshotApprovalSignature(
+        ?User $actor,
+        PermohonanPengadaan $request,
+        int $approvalLevel,
+        string $decision
+    ): ?string {
+        if ($actor === null
+            || $decision !== 'disetujui'
+            || ! in_array($approvalLevel, [
+                ApprovalPengadaan::LEVEL_KEPALA_BIRO_2,
+                ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2,
+            ], true)) {
+            return null;
+        }
+
+        $sourcePath = trim((string) $actor->tanda_tangan_file);
+
+        if ($sourcePath === '') {
+            return null;
+        }
+
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($sourcePath)) {
+            return null;
+        }
+
+        $extension = strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION));
+        $extension = in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)
+            ? $extension
+            : 'png';
+        $snapshotPath = sprintf(
+            'procurement-requests/approval-signatures/%d/%d-%s.%s',
+            $request->permohonan_id,
+            $approvalLevel,
+            Str::uuid()->toString(),
+            $extension
+        );
+
+        try {
+            return $disk->copy($sourcePath, $snapshotPath) ? $snapshotPath : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

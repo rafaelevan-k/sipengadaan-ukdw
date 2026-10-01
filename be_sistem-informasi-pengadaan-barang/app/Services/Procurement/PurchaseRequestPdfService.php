@@ -2,6 +2,7 @@
 
 namespace App\Services\Procurement;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\PermohonanPengadaan;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -23,7 +24,7 @@ class PurchaseRequestPdfService
         ['label' => 'Unit Desc', 'width' => 45.0],
         ['label' => 'Unit Price', 'width' => 62.0],
         ['label' => 'Sub Total Budget', 'width' => 68.0],
-        ['label' => "Vendor Rekomendasi\nUser", 'width' => 72.0],
+        ['label' => "User Vendor\nRekomendasi", 'width' => 72.0],
         ['label' => "Status\nPemesanan", 'width' => 63.0],
     ];
 
@@ -37,6 +38,132 @@ class PurchaseRequestPdfService
 
     private const COLOR_HEADER = [0.93, 0.95, 0.93];
 
+    private const SIGNATURE_MAX_PIXELS = 12_000_000;
+
+    private const SIGNATURE_RASTER_WIDTH = 1200;
+
+    private const SIGNATURE_RASTER_HEIGHT = 600;
+
+    /** @var array<string, int> */
+    private const HELVETICA_WIDTHS = [
+        ' ' => 278,
+        '&' => 667,
+        '-' => 333,
+        'A' => 667,
+        'B' => 667,
+        'C' => 722,
+        'D' => 722,
+        'E' => 667,
+        'F' => 611,
+        'G' => 778,
+        'H' => 722,
+        'I' => 278,
+        'J' => 500,
+        'K' => 667,
+        'L' => 556,
+        'M' => 833,
+        'N' => 722,
+        'O' => 778,
+        'P' => 667,
+        'Q' => 778,
+        'R' => 722,
+        'S' => 667,
+        'T' => 611,
+        'U' => 722,
+        'V' => 667,
+        'W' => 944,
+        'X' => 667,
+        'Y' => 667,
+        'Z' => 611,
+        'a' => 556,
+        'b' => 556,
+        'c' => 500,
+        'd' => 556,
+        'e' => 556,
+        'f' => 278,
+        'g' => 556,
+        'h' => 556,
+        'i' => 222,
+        'j' => 222,
+        'k' => 500,
+        'l' => 222,
+        'm' => 833,
+        'n' => 556,
+        'o' => 556,
+        'p' => 556,
+        'q' => 556,
+        'r' => 333,
+        's' => 500,
+        't' => 278,
+        'u' => 556,
+        'v' => 500,
+        'w' => 722,
+        'x' => 500,
+        'y' => 500,
+        'z' => 500,
+        "\x97" => 1000,
+    ];
+
+    /** @var array<string, int> */
+    private const HELVETICA_BOLD_WIDTHS = [
+        ' ' => 278,
+        '&' => 722,
+        '-' => 333,
+        'A' => 722,
+        'B' => 722,
+        'C' => 722,
+        'D' => 722,
+        'E' => 667,
+        'F' => 611,
+        'G' => 778,
+        'H' => 722,
+        'I' => 278,
+        'J' => 556,
+        'K' => 722,
+        'L' => 611,
+        'M' => 833,
+        'N' => 722,
+        'O' => 778,
+        'P' => 667,
+        'Q' => 778,
+        'R' => 722,
+        'S' => 667,
+        'T' => 611,
+        'U' => 722,
+        'V' => 667,
+        'W' => 944,
+        'X' => 667,
+        'Y' => 667,
+        'Z' => 611,
+        'a' => 556,
+        'b' => 611,
+        'c' => 556,
+        'd' => 611,
+        'e' => 556,
+        'f' => 333,
+        'g' => 611,
+        'h' => 611,
+        'i' => 278,
+        'j' => 278,
+        'k' => 556,
+        'l' => 278,
+        'm' => 889,
+        'n' => 611,
+        'o' => 611,
+        'p' => 611,
+        'q' => 611,
+        'r' => 444,
+        's' => 556,
+        't' => 333,
+        'u' => 611,
+        'v' => 556,
+        'w' => 778,
+        'x' => 556,
+        'y' => 556,
+        'z' => 500,
+        "\x97" => 1000,
+    ];
+
     /** @var array<int, string> */
     private array $pages = [];
 
@@ -47,9 +174,12 @@ class PurchaseRequestPdfService
     /** @var array<int, array{d: string, fill: array<int, float>, translate: array{0: float, 1: float}}> | null */
     private ?array $logoPaths = null;
 
+    /** @var array<string, array{name: string, width: int, height: int, data: string}> */
+    private array $images = [];
+
     public function store(PermohonanPengadaan $request): string
     {
-        $request->loadMissing(['user', 'detailBarangPengadaan']);
+        $request->loadMissing(['user', 'detailBarangPengadaan', 'approvalPengadaan.user']);
 
         $path = 'procurement-requests/generated/'.$request->kodePermohonan().'-surat-permintaan-pembelian.pdf';
         $written = Storage::disk('public')->put($path, $this->render($request));
@@ -63,9 +193,10 @@ class PurchaseRequestPdfService
 
     public function render(PermohonanPengadaan $request): string
     {
-        $request->loadMissing(['user', 'detailBarangPengadaan']);
+        $request->loadMissing(['user', 'detailBarangPengadaan', 'approvalPengadaan.user']);
         $this->pages = [];
         $this->content = '';
+        $this->images = [];
 
         $this->startPage();
         $this->drawPageHeader($request);
@@ -124,23 +255,52 @@ class PurchaseRequestPdfService
     private function drawPageHeader(PermohonanPengadaan $request, bool $continuation = false): void
     {
         $headerBaselineY = $this->y;
+        $headerCenterX = self::PAGE_WIDTH / 2;
 
         // Align the mark visually with the first line of the institution name.
         // The SVG is drawn from its top edge, so its top must sit above the text baseline.
         $this->drawLogo(self::MARGIN_X + 2, $headerBaselineY + 18, 24, 31.1);
-        $this->text('Universitas Kristen Duta Wacana', self::PAGE_WIDTH / 2, $headerBaselineY, 11, 'F2', self::COLOR_GREEN, 'center');
-        $this->text('Unit Logistik & Inventaris', self::PAGE_WIDTH / 2, $headerBaselineY - 15, 8.5, 'F1', self::COLOR_MUTED, 'center');
+        $this->centeredMastheadText(
+            'Universitas Kristen Duta Wacana',
+            $headerCenterX,
+            $headerBaselineY,
+            11,
+            'F2',
+            self::COLOR_GREEN
+        );
+        $this->centeredMastheadText(
+            'Unit Logistik & Inventaris',
+            $headerCenterX,
+            $headerBaselineY - 15,
+            8.5,
+            'F1',
+            self::COLOR_MUTED
+        );
         $this->text('PP', self::PAGE_WIDTH - self::MARGIN_X, $headerBaselineY, 13, 'F2', self::COLOR_GREEN, 'right');
         $this->line(self::MARGIN_X, $headerBaselineY - 27, self::PAGE_WIDTH - self::MARGIN_X, $headerBaselineY - 27, 0.9, self::COLOR_GREEN);
 
         if ($continuation) {
-            $this->text('PERMINTAAN PEMBELIAN — LANJUTAN', self::PAGE_WIDTH / 2, $this->y - 52, 11, 'F2', self::COLOR_INK, 'center');
+            $this->centeredMastheadText(
+                'PERMINTAAN PEMBELIAN — LANJUTAN',
+                $headerCenterX,
+                $this->y - 52,
+                11,
+                'F2',
+                self::COLOR_INK
+            );
             $this->y -= 84;
 
             return;
         }
 
-        $this->text('PERMINTAAN PEMBELIAN', self::PAGE_WIDTH / 2, $this->y - 52, 13, 'F2', self::COLOR_INK, 'center');
+        $this->centeredMastheadText(
+            'PERMINTAAN PEMBELIAN',
+            $headerCenterX,
+            $this->y - 52,
+            13,
+            'F2',
+            self::COLOR_INK
+        );
         $this->text('No. : '.$request->nomorSuratPermintaanPembelian(), self::PAGE_WIDTH - self::MARGIN_X, $this->y - 73, 8.5, 'F1', self::COLOR_MUTED, 'right');
         $this->y -= 101;
     }
@@ -208,13 +368,13 @@ class PurchaseRequestPdfService
         $x = self::MARGIN_X;
         foreach (self::TABLE_COLUMNS as $column) {
             $this->line($x, $bottom, $x, $top, 0.35, self::COLOR_LINE);
-            $lines = $this->wrapLines($column['label'], $column['width'] - 6, 6.4);
-            $lineStart = $top - 12 - (max(0, count($lines) - 1) * 4);
+            $lines = $this->wrapHeaderLines($column['label'], $column['width'] - 6, 6.4);
+            $lineStart = $top - 12 + (max(0, count($lines) - 1) * 4);
             foreach ($lines as $lineIndex => $line) {
                 $this->rawText(
                     $line,
                     $x + ($column['width'] / 2),
-                    $lineStart + ($lineIndex * 8),
+                    $lineStart - ($lineIndex * 8),
                     6.4,
                     'F2',
                     self::COLOR_INK,
@@ -305,18 +465,178 @@ class PurchaseRequestPdfService
         $this->y -= 25;
 
         $signatureColumns = [
-            [self::MARGIN_X + 125, 'Disetujui,', 'Logistik'],
-            [self::PAGE_WIDTH - self::MARGIN_X - 125, 'Pemohon,', null],
+            ['Pemohon,', null, null],
+            [
+                'Disetujui,',
+                'Kepala Biro 2',
+                $this->signatureForApproval($request, ApprovalPengadaan::LEVEL_KEPALA_BIRO_2),
+            ],
+            [
+                'Disetujui,',
+                'Wakil Rektor 2',
+                $this->signatureForApproval($request, ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2),
+            ],
         ];
-        foreach ($signatureColumns as [$x, $label, $caption]) {
+        $columnWidth = self::TABLE_WIDTH / count($signatureColumns);
+
+        foreach ($signatureColumns as $index => [$label, $caption, $signature]) {
+            $x = self::MARGIN_X + (($index + 0.5) * $columnWidth);
             $this->text($label, $x, $this->y, 8.0, 'F2', self::COLOR_INK, 'center');
             $lineY = $this->y - 47;
-            $this->line($x - 55, $lineY, $x + 55, $lineY, 0.35, self::COLOR_LINE);
+
+            if ($signature !== null) {
+                $this->drawImage($signature, $x, $lineY + 6, 96, 31);
+            }
+
+            $this->line($x - 52, $lineY, $x + 52, $lineY, 0.35, self::COLOR_LINE);
 
             if ($caption !== null) {
                 $this->text($caption, $x, $lineY - 13, 7.2, 'F1', self::COLOR_MUTED, 'center');
             }
         }
+    }
+
+    /**
+     * @return array{name: string, width: int, height: int, data: string}|null
+     */
+    private function signatureForApproval(PermohonanPengadaan $request, int $approvalLevel): ?array
+    {
+        $approval = $request->approvalPengadaan->first(
+            fn (ApprovalPengadaan $approval): bool => (int) $approval->approval_level === $approvalLevel
+                && in_array(
+                    strtolower(trim((string) $approval->approval_status)),
+                    ['disetujui', 'approve', 'approved'],
+                    true
+                )
+        );
+
+        if (! $approval instanceof ApprovalPengadaan) {
+            return null;
+        }
+
+        return $this->signatureImage(
+            $approval->tanda_tangan_file ?: $approval->user?->tanda_tangan_file
+        );
+    }
+
+    /**
+     * Converts permitted signature formats to compact RGB JPEG data that the
+     * handcrafted PDF writer can embed as an Image XObject.
+     *
+     * @return array{name: string, width: int, height: int, data: string}|null
+     */
+    private function signatureImage(?string $path): ?array
+    {
+        $path = trim((string) $path);
+
+        if ($path === ''
+            || ! function_exists('imagecreatefromstring')
+            || ! function_exists('imagejpeg')) {
+            return null;
+        }
+
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($path)) {
+            return null;
+        }
+
+        try {
+            $contents = $disk->get($path);
+            $size = @getimagesizefromstring($contents);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (! is_array($size)) {
+            return null;
+        }
+
+        $sourceWidth = (int) ($size[0] ?? 0);
+        $sourceHeight = (int) ($size[1] ?? 0);
+
+        if ($sourceWidth < 1
+            || $sourceHeight < 1
+            || ($sourceWidth * $sourceHeight) > self::SIGNATURE_MAX_PIXELS) {
+            return null;
+        }
+
+        $source = @imagecreatefromstring($contents);
+
+        if ($source === false) {
+            return null;
+        }
+
+        $scale = min(
+            1,
+            self::SIGNATURE_RASTER_WIDTH / $sourceWidth,
+            self::SIGNATURE_RASTER_HEIGHT / $sourceHeight
+        );
+        $width = max(1, (int) round($sourceWidth * $scale));
+        $height = max(1, (int) round($sourceHeight * $scale));
+        $canvas = imagecreatetruecolor($width, $height);
+
+        if ($canvas === false) {
+            imagedestroy($source);
+
+            return null;
+        }
+
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        imagefill($canvas, 0, 0, $white);
+        imagealphablending($source, true);
+        imagecopyresampled(
+            $canvas,
+            $source,
+            0,
+            0,
+            0,
+            0,
+            $width,
+            $height,
+            $sourceWidth,
+            $sourceHeight
+        );
+        imagedestroy($source);
+
+        ob_start();
+        $written = imagejpeg($canvas, null, 85);
+        $jpeg = ob_get_clean();
+        imagedestroy($canvas);
+
+        if (! $written || ! is_string($jpeg) || $jpeg === '') {
+            return null;
+        }
+
+        $key = hash('sha256', $jpeg);
+
+        if (! isset($this->images[$key])) {
+            $this->images[$key] = [
+                'name' => 'Im'.(count($this->images) + 1),
+                'width' => $width,
+                'height' => $height,
+                'data' => $jpeg,
+            ];
+        }
+
+        return $this->images[$key];
+    }
+
+    /** @param array{name: string, width: int, height: int, data: string} $image */
+    private function drawImage(array $image, float $centerX, float $bottomY, float $maxWidth, float $maxHeight): void
+    {
+        $scale = min($maxWidth / $image['width'], $maxHeight / $image['height']);
+        $width = $image['width'] * $scale;
+        $height = $image['height'] * $scale;
+
+        $this->content .= sprintf(
+            "q %s 0 0 %s %s %s cm /%s Do Q\n",
+            $this->number($width),
+            $this->number($height),
+            $this->number($centerX - ($width / 2)),
+            $this->number($bottomY),
+            $image['name']
+        );
     }
 
     private function drawLogo(float $x, float $top, float $width, float $height): void
@@ -565,6 +885,57 @@ class PurchaseRequestPdfService
         return $lines === [] ? ['—'] : $lines;
     }
 
+    /** @return array<int, string> */
+    private function wrapHeaderLines(string $text, float $width, float $size): array
+    {
+        $segments = preg_split('/\R/u', $text) ?: [$text];
+        $lines = [];
+
+        foreach ($segments as $segment) {
+            foreach ($this->wrapLines($segment, $width, $size) as $line) {
+                $lines[] = $line;
+            }
+        }
+
+        return $lines === [] ? ['—'] : $lines;
+    }
+
+    /**
+     * Helvetica is proportional, so the approximate width used for general
+     * table wrapping is not precise enough to align the three masthead lines.
+     */
+    private function centeredMastheadText(
+        string $text,
+        float $centerX,
+        float $y,
+        float $size,
+        string $font,
+        array $color
+    ): void {
+        $encoded = $this->toPdfEncoding($text);
+
+        $this->rawText(
+            $encoded,
+            $centerX - ($this->mastheadTextWidth($encoded, $size, $font) / 2),
+            $y,
+            $size,
+            $font,
+            $color
+        );
+    }
+
+    private function mastheadTextWidth(string $text, float $size, string $font): float
+    {
+        $widths = $font === 'F2' ? self::HELVETICA_BOLD_WIDTHS : self::HELVETICA_WIDTHS;
+        $units = 0;
+
+        foreach (str_split($text) as $character) {
+            $units += $widths[$character] ?? 556;
+        }
+
+        return ($units / 1000) * $size;
+    }
+
     private function text(string $text, float $x, float $y, float $size, string $font, array $color, string $align = 'left'): void
     {
         $this->rawText($this->toPdfEncoding($text), $x, $y, $size, $font, $color, $align);
@@ -630,13 +1001,34 @@ class PurchaseRequestPdfService
             3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
             4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
         ];
+        $imageReferences = [];
+
+        foreach ($this->images as $image) {
+            $imageObject = count($objects) + 1;
+            $imageReferences[$image['name']] = $imageObject.' 0 R';
+            $objects[$imageObject] = '<< /Type /XObject /Subtype /Image'
+                .' /Width '.$image['width']
+                .' /Height '.$image['height']
+                .' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode'
+                .' /Length '.strlen($image['data'])." >>\nstream\n"
+                .$image['data']."\nendstream";
+        }
+
+        $imageResources = $imageReferences === []
+            ? ''
+            : ' /XObject << '.implode(' ', array_map(
+                fn (string $name, string $reference): string => '/'.$name.' '.$reference,
+                array_keys($imageReferences),
+                $imageReferences
+            )).' >>';
+        $procSet = $imageReferences === [] ? '/PDF /Text' : '/PDF /Text /ImageC';
         $pageReferences = [];
 
         foreach ($pages as $pageContent) {
             $pageObject = count($objects) + 1;
             $contentObject = $pageObject + 1;
             $pageReferences[] = $pageObject.' 0 R';
-            $objects[$pageObject] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '.self::PAGE_WIDTH.' '.self::PAGE_HEIGHT.'] /Resources << /ProcSet [/PDF /Text] /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '.$contentObject.' 0 R >>';
+            $objects[$pageObject] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '.self::PAGE_WIDTH.' '.self::PAGE_HEIGHT.'] /Resources << /ProcSet ['.$procSet.'] /Font << /F1 3 0 R /F2 4 0 R >>'.$imageResources.' >> /Contents '.$contentObject.' 0 R >>';
             $objects[$contentObject] = '<< /Length '.strlen($pageContent)." >>\nstream\n{$pageContent}endstream";
         }
 

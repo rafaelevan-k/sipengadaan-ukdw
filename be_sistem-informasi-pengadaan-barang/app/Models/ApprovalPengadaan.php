@@ -31,6 +31,7 @@ class ApprovalPengadaan extends Model
         'catatan',
         'perlu_approval_wr2',
         'diputuskan_pada',
+        'tanda_tangan_file',
     ];
 
     protected function casts(): array
