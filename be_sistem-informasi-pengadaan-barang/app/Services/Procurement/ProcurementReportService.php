@@ -3,9 +3,10 @@
 namespace App\Services\Procurement;
 
 use App\Models\ApprovalPengadaan;
+use App\Models\AnggaranUnit;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
-use App\Models\Supplier;
+use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,12 +19,10 @@ class ProcurementReportService
     /**
      * @var array<string, string>
      */
-    private const CATEGORY_LABELS = [
-        'peralatan_ti' => 'Peralatan TI',
-        'perlengkapan_lab' => 'Perlengkapan Lab',
-        'atk' => 'ATK',
+    private const ANALYTICS_CATEGORY_LABELS = [
+        'peralatan' => 'Peralatan',
         'perabotan' => 'Perabotan',
-        'infrastruktur' => 'Infrastruktur',
+        'alat_tulis_kantor' => 'Alat Tulis Kantor',
     ];
 
     /**
@@ -31,29 +30,24 @@ class ProcurementReportService
      */
     private const STATUS_LABELS = [
         'selesai' => 'Selesai',
-        'arsip' => 'Arsip',
-        'ditutup' => 'Ditutup',
         'ditolak' => 'Ditolak',
-        'dalam_proses' => 'Dalam Proses',
-        'pending' => 'Pending',
     ];
 
     /**
-     * @var array<int, string>
+     * @var array<string, string>
      */
-    private const MONTH_LABELS = [
-        1 => 'Jan',
-        2 => 'Feb',
-        3 => 'Mar',
-        4 => 'Apr',
-        5 => 'Mei',
-        6 => 'Jun',
-        7 => 'Jul',
-        8 => 'Agu',
-        9 => 'Sep',
-        10 => 'Okt',
-        11 => 'Nov',
-        12 => 'Des',
+    private const CSV_COLUMN_LABELS = [
+        'id' => 'ID Pengadaan',
+        'unit' => 'Unit Pemohon',
+        'barang' => 'Barang',
+        'jumlah' => 'Jumlah',
+        'tanggal_pengajuan' => 'Tanggal Pengajuan',
+        'supplier' => 'Supplier',
+        'kategori' => 'Kategori Barang',
+        'anggaran' => 'Anggaran (Rp)',
+        'total_realisasi' => 'Total Realisasi (Rp)',
+        'status' => 'Status',
+        'tanggal_selesai' => 'Tanggal Selesai',
     ];
 
     /**
@@ -65,14 +59,18 @@ class ProcurementReportService
         $year = (int) ($filters['tahun'] ?? now()->year);
         $page = max((int) ($filters['page'] ?? 1), 1);
         $perPage = min(max((int) ($filters['per_page'] ?? self::DEFAULT_PER_PAGE), 1), 100);
+        $unitBudgetData = $this->unitBudgetData($year);
+        /** @var array<string, string> $unitLabels */
+        $unitLabels = $unitBudgetData['labels'] ?? [];
 
         $rows = $this->requestsForYear($year, $filters['q'] ?? null)
-            ->filter(fn (array $row): bool => $this->matchesFilters($row, $filters))
+            ->filter(fn (array $row): bool => $this->matchesFilters($row, $filters, $unitLabels))
+            // Daftar laporan terperinci hanya berisi hasil akhir pengadaan.
+            ->filter(fn (array $row): bool => $this->isFinalDetailedReport($row))
             ->values();
 
         $analyticsRows = $this->requestsForYear($year)
             ->merge($this->requestsForYear($year - 1))
-            ->filter(fn (array $row): bool => $this->matchesFilters($row, $filters))
             ->values();
 
         $selectedRows = $analyticsRows
@@ -81,9 +79,13 @@ class ProcurementReportService
         $previousRows = $analyticsRows
             ->filter(fn (array $row): bool => $row['tahun'] === $year - 1)
             ->values();
+        $purchaseOrderRows = $selectedRows
+            ->filter(fn (array $row): bool => $row['pembelian_id'] !== null)
+            ->values();
 
         $selectedMetrics = $this->metrics($selectedRows);
         $previousMetrics = $this->metrics($previousRows);
+        $periodYears = $this->budgetPeriodYears();
         $total = $rows->count();
         $lastPage = max((int) ceil($total / $perPage), 1);
         $offset = ($page - 1) * $perPage;
@@ -97,17 +99,20 @@ class ProcurementReportService
                 ],
                 'analytics' => [
                     'cards' => $this->cards($selectedMetrics, $previousMetrics),
-                    'top_units' => $this->topUnits($selectedRows),
-                    'categories' => $this->categories($selectedRows),
-                    'total_items' => $selectedMetrics['total_item'],
-                    'total_records' => $selectedRows->count(),
-                    'monthly_trend' => $this->monthlyTrend($selectedRows),
+                    'top_units' => $this->topUnits($purchaseOrderRows, $unitBudgetData),
+                    'units' => $this->units($purchaseOrderRows, null, $unitBudgetData),
+                    'categories' => $this->categories($purchaseOrderRows),
+                    'total_items' => (int) $purchaseOrderRows->sum('qty_value'),
+                    'total_records' => $purchaseOrderRows->count(),
+                    'period_trend' => $this->periodTrend($periodYears, [], $unitLabels),
                     'period' => $year,
                     'previous_period' => $year - 1,
                 ],
                 'filters' => [
                     'years' => $this->availableYears(),
+                    'units' => $this->availableUnits($year, $unitBudgetData),
                     'categories' => $this->availableCategories(),
+                    'suppliers' => $this->availableSuppliers($year),
                     'statuses' => collect(self::STATUS_LABELS)
                         ->map(fn (string $label, string $value): array => [
                             'value' => $value,
@@ -127,12 +132,109 @@ class ProcurementReportService
                 'query' => [
                     'q' => (string) ($filters['q'] ?? ''),
                     'tahun' => $year,
+                    'unit' => (string) ($filters['unit'] ?? ''),
                     'kategori' => (string) ($filters['kategori'] ?? ''),
+                    'supplier_id' => isset($filters['supplier_id'])
+                        ? (int) $filters['supplier_id']
+                        : null,
                     'status' => (string) ($filters['status'] ?? ''),
                 ],
                 'generated_at' => now()->toIso8601String(),
             ],
         ];
+    }
+
+    /**
+     * Menghasilkan CSV untuk seluruh data pada cakupan ekspor tanpa batas pagination.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function exportCsv(array $filters = []): string
+    {
+        $year = (int) ($filters['tahun'] ?? now()->year);
+        $unitBudgetData = $this->unitBudgetData($year);
+        /** @var array<string, string> $unitLabels */
+        $unitLabels = $unitBudgetData['labels'] ?? [];
+        $rows = $this->requestsForYear($year, $filters['q'] ?? null)
+            ->filter(fn (array $row): bool => $this->matchesFilters($row, $filters, $unitLabels))
+            ->values();
+        $columns = $this->exportColumns($filters);
+        $columnKeys = array_keys($columns);
+
+        $stream = fopen('php://temp', 'r+');
+
+        if ($stream === false) {
+            return '';
+        }
+
+        try {
+            // BOM dan deklarasi pemisah membuat Excel membuka CSV sebagai tabel
+            // dengan setiap field berada pada kolomnya masing-masing.
+            fwrite($stream, "\xEF\xBB\xBF");
+            fwrite($stream, "sep=;\r\n");
+            fputcsv($stream, array_values($columns), ';', '"', '', "\r\n");
+
+            $rows->each(function (array $row) use ($stream, $columnKeys): void {
+                fputcsv($stream, $this->exportRow($row, $columnKeys), ';', '"', '', "\r\n");
+            });
+
+            rewind($stream);
+
+            return (string) stream_get_contents($stream);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /**
+     * Menyesuaikan kolom CSV dengan filter yang dipilih pengguna. Saat hanya
+     * cakupan Unit atau Kategori yang diaktifkan, kolom dimensi lain tidak
+     * disertakan. Tanpa cakupan khusus, arsip lengkap tetap memuat keduanya.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, string>
+     */
+    private function exportColumns(array $filters): array
+    {
+        $hasUnitScope = ! empty($filters['filter_unit']) || ! empty($filters['unit']);
+        $hasCategoryScope = ! empty($filters['filter_kategori']) || ! empty($filters['kategori']);
+        $columns = self::CSV_COLUMN_LABELS;
+
+        if ($hasUnitScope || $hasCategoryScope) {
+            if (! $hasUnitScope) {
+                unset($columns['unit']);
+            }
+
+            if (! $hasCategoryScope) {
+                unset($columns['kategori']);
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<int, string>  $columnKeys
+     * @return array<int, string|int|float>
+     */
+    private function exportRow(array $row, array $columnKeys): array
+    {
+        $values = [
+            'id' => $this->csvCell($row['id'] ?? ''),
+            'unit' => $this->csvCell($row['unit'] ?? ''),
+            'barang' => $this->csvCell($row['barang'] ?? ''),
+            'jumlah' => (int) ($row['qty_value'] ?? 0),
+            'tanggal_pengajuan' => $this->csvCell($row['tanggal_iso'] ?? ''),
+            'supplier' => $this->csvCell($row['supplier'] ?? ''),
+            'kategori' => $this->csvCell($row['kategori'] ?? ''),
+            'anggaran' => round((float) ($row['anggaran_value'] ?? 0), 2),
+            'total_realisasi' => round((float) ($row['total_realisasi_value'] ?? 0), 2),
+            'status' => $this->csvCell($row['status'] ?? ''),
+            'tanggal_selesai' => $this->csvCell($row['tgl_selesai_iso'] ?? ''),
+        ];
+
+        return array_map(fn (string $column) => $values[$column], $columnKeys);
     }
 
     /**
@@ -196,10 +298,26 @@ class ProcurementReportService
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function matchesFilters(array $row, array $filters): bool
+    private function matchesFilters(array $row, array $filters, array $unitLabels = []): bool
     {
+        if (! empty($filters['unit'])) {
+            $rowUnit = trim((string) ($row['unit'] ?? ''));
+            $rowKey = $this->unitKey($rowUnit);
+            $canonicalUnit = $this->unitKey($unitLabels[$rowKey] ?? $rowUnit);
+
+            if ($canonicalUnit !== $this->unitKey((string) $filters['unit'])) {
+                return false;
+            }
+        }
+
         if (! empty($filters['kategori'])
-            && $row['kategori_code'] !== $this->normaliseCategory((string) $filters['kategori'])) {
+            && $this->analyticsCategory((string) ($row['kategori_code'] ?? ''))
+                !== $this->analyticsCategory((string) $filters['kategori'])) {
+            return false;
+        }
+
+        if (isset($filters['supplier_id'])
+            && (int) ($row['supplier_id'] ?? 0) !== (int) $filters['supplier_id']) {
             return false;
         }
 
@@ -209,6 +327,14 @@ class ProcurementReportService
         }
 
         return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function isFinalDetailedReport(array $row): bool
+    {
+        return in_array($row['status_filter'] ?? '', array_keys(self::STATUS_LABELS), true);
     }
 
     /**
@@ -425,29 +551,74 @@ class ProcurementReportService
 
     /**
      * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $unitBudgetData
      * @return array<int, array<string, mixed>>
      */
-    private function topUnits(Collection $rows): array
+    private function topUnits(Collection $rows, array $unitBudgetData): array
     {
-        $grouped = $rows
-            ->groupBy(fn (array $row): string => $row['unit'] ?: 'Tidak diketahui')
-            ->map(fn (Collection $unitRows, string $name): array => [
-                'name' => $name,
-                'value_numeric' => round((float) $unitRows->sum('total_realisasi_value'), 2),
-            ])
-            ->sortByDesc('value_numeric')
-            ->take(5)
-            ->values();
-        $maximum = (float) ($grouped->max('value_numeric') ?? 0);
+        return $this->units($rows, 5, $unitBudgetData);
+    }
 
-        return $grouped
-            ->map(function (array $unit) use ($maximum): array {
-                $value = (float) $unit['value_numeric'];
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $unitBudgetData
+     * @return array<int, array<string, mixed>>
+     */
+    private function units(Collection $rows, ?int $limit = null, array $unitBudgetData = []): array
+    {
+        /** @var array<string, float> $budgetAmounts */
+        $budgetAmounts = $unitBudgetData['amounts'] ?? [];
+        /** @var array<string, string> $unitLabels */
+        $unitLabels = $unitBudgetData['labels'] ?? [];
+        /** @var array<string, array{key: string, name: string, budget_value: float}> $budgetUnits */
+        $budgetUnits = $unitBudgetData['units'] ?? [];
+
+        $grouped = $rows
+            ->groupBy(function (array $row) use ($unitLabels): string {
+                $unit = trim((string) ($row['unit'] ?: 'Tidak diketahui'));
+                $key = $this->unitKey($unit);
+
+                return $this->unitKey($unitLabels[$key] ?? $unit);
+            })
+            ->map(function (Collection $unitRows, string $key) use ($unitLabels): array {
+                $rawUnit = trim((string) ($unitRows->first()['unit'] ?? 'Tidak diketahui'));
 
                 return [
-                    ...$unit,
+                    'key' => $key,
+                    'name' => $unitLabels[$this->unitKey($rawUnit)] ?? $rawUnit,
+                    'value_numeric' => round((float) $unitRows->sum('total_realisasi_value'), 2),
+                ];
+            });
+
+        foreach ($budgetUnits as $budgetUnit) {
+            if (! $grouped->has($budgetUnit['key'])) {
+                $grouped->put($budgetUnit['key'], [
+                    'key' => $budgetUnit['key'],
+                    'name' => $budgetUnit['name'],
+                    'value_numeric' => 0,
+                ]);
+            }
+        }
+
+        $grouped = $grouped->sortByDesc('value_numeric');
+
+        if ($limit !== null) {
+            $grouped = $grouped->take($limit);
+        }
+        return $grouped
+            ->values()
+            ->map(function (array $unit) use ($budgetAmounts): array {
+                $value = (float) $unit['value_numeric'];
+                $budget = (float) ($budgetAmounts[$unit['key']] ?? 0);
+                $percentage = $budget > 0 ? ($value / $budget) * 100 : 0;
+
+                return [
+                    'name' => $unit['name'],
+                    'value_numeric' => $value,
                     'amount' => $this->moneyLabel($value),
-                    'pct' => $maximum > 0 ? (int) round(($value / $maximum) * 100) : 0,
+                    'budget_value' => round($budget, 2),
+                    'budget' => $this->moneyLabel($budget),
+                    'pct' => min(100, max(0, round($percentage, 1))),
                 ];
             })
             ->all();
@@ -459,47 +630,68 @@ class ProcurementReportService
      */
     private function categories(Collection $rows): array
     {
-        $grouped = $rows->groupBy('kategori_code');
-        $totalValue = (float) $rows->sum('total_realisasi_value');
-        $totalItems = (int) $rows->sum('qty_value');
-        $options = collect($this->availableCategories());
+        $itemsByCategory = array_fill_keys(array_keys(self::ANALYTICS_CATEGORY_LABELS), 0);
 
-        return $options
-            ->map(function (array $category) use ($grouped, $totalValue, $totalItems): array {
-                $categoryRows = $grouped->get($category['value'], collect());
-                $value = round((float) $categoryRows->sum('total_realisasi_value'), 2);
-                $items = (int) $categoryRows->sum('qty_value');
+        $rows->each(function (array $row) use (&$itemsByCategory): void {
+            $category = $this->analyticsCategory((string) ($row['kategori_code'] ?? ''));
+            $itemsByCategory[$category] += max(0, (int) ($row['qty_value'] ?? 0));
+        });
+
+        $totalItems = array_sum($itemsByCategory);
+
+        return collect($itemsByCategory)
+            ->map(function (int $items, string $code) use ($totalItems): array {
+                $percentage = $totalItems > 0 ? round(($items / $totalItems) * 100, 1) : 0;
 
                 return [
-                    ...$category,
-                    'value_numeric' => $value,
-                    'amount' => $this->moneyLabel($value),
+                    'value' => $code,
+                    'label' => self::ANALYTICS_CATEGORY_LABELS[$code],
+                    'value_numeric' => $items,
+                    'amount' => number_format($items, 0, ',', '.').' Item',
                     'item_count' => $items,
-                    'percentage' => $totalValue > 0 ? (int) round(($value / $totalValue) * 100) : 0,
-                    'item_percentage' => $totalItems > 0 ? (int) round(($items / $totalItems) * 100) : 0,
+                    'percentage' => $percentage,
+                    'item_percentage' => $percentage,
                 ];
             })
+            ->values()
             ->all();
     }
 
-    /**
-     * @param  Collection<int, array<string, mixed>>  $rows
-     * @return array<int, array<string, mixed>>
-     */
-    private function monthlyTrend(Collection $rows): array
+    private function analyticsCategory(string $category): string
     {
-        return collect(self::MONTH_LABELS)
-            ->map(function (string $label, int $month) use ($rows): array {
+        return match ($this->normaliseCategory($category)) {
+            'atk', 'alat_tulis_kantor' => 'alat_tulis_kantor',
+            'peralatan',
+            'peralatan_ti',
+            'peralatan_teknologi_informasi',
+            'peralatan_laboratorium',
+            'perlengkapan_lab' => 'peralatan',
+            default => 'perabotan',
+        };
+    }
+
+    /**
+     * @param  array<int, int>  $years
+     * @param  array<string, mixed>  $filters
+     * @return array<int, array{year: int, label: string, value_numeric: float, value: string}>
+     */
+    private function periodTrend(array $years, array $filters, array $unitLabels = []): array
+    {
+        return collect($years)
+            ->map(function (int $year) use ($filters, $unitLabels): array {
                 $value = round(
-                    (float) $rows
-                        ->filter(fn (array $row): bool => $row['realisasi_month'] === $month)
+                    (float) $this->requestsForYear($year)
+                        // Samakan cakupan nominal tren dengan grafik unit: hanya
+                        // permohonan yang sudah memiliki PO pembelian.
+                        ->filter(fn (array $row): bool => $row['pembelian_id'] !== null)
+                        ->filter(fn (array $row): bool => $this->matchesFilters($row, $filters, $unitLabels))
                         ->sum('total_realisasi_value'),
                     2
                 );
 
                 return [
-                    'month' => $month,
-                    'label' => $label,
+                    'year' => $year,
+                    'label' => (string) $year,
                     'value_numeric' => $value,
                     'value' => $this->moneyLabel($value),
                 ];
@@ -513,23 +705,67 @@ class ProcurementReportService
      */
     private function availableCategories(): array
     {
-        $labels = collect(array_values(self::CATEGORY_LABELS));
-
-        Supplier::query()
-            ->whereNotNull('jenis_barang')
-            ->where('jenis_barang', '<>', '')
-            ->pluck('jenis_barang')
-            ->each(fn (mixed $label) => $labels->push(trim((string) $label)));
-
-        return $labels
-            ->push('Lainnya')
-            ->filter()
-            ->unique(fn (string $label): string => $this->normaliseCategory($label))
-            ->map(fn (string $label): array => [
-                'value' => $this->normaliseCategory($label),
+        return collect(self::ANALYTICS_CATEGORY_LABELS)
+            ->map(fn (string $label, string $value): array => [
+                'value' => $value,
                 'label' => $label,
             ])
             ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{value: int, label: string}>
+     */
+    private function availableSuppliers(int $year): array
+    {
+        return $this->requestsForYear($year)
+            ->filter(fn (array $row): bool => $this->isFinalDetailedReport($row))
+            ->filter(fn (array $row): bool => $row['supplier_id'] !== null
+                && trim((string) ($row['supplier'] ?? '')) !== '')
+            ->map(fn (array $row): array => [
+                'value' => (int) $row['supplier_id'],
+                'label' => trim((string) $row['supplier']),
+            ])
+            ->unique('value')
+            ->sortBy(fn (array $supplier): string => strtolower($supplier['label']))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $unitBudgetData
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function availableUnits(int $year, array $unitBudgetData): array
+    {
+        /** @var array<string, string> $unitLabels */
+        $unitLabels = $unitBudgetData['labels'] ?? [];
+        /** @var array<string, array{key: string, name: string, budget_value: float}> $budgetUnits */
+        $budgetUnits = $unitBudgetData['units'] ?? [];
+
+        $units = collect($budgetUnits)
+            ->pluck('name')
+            ->merge(
+                PermohonanPengadaan::query()
+                    ->whereYear('tgl_pengajuan', $year)
+                    ->pluck('unit_pemohon')
+            )
+            ->map(function (mixed $unit) use ($unitLabels): string {
+                $name = trim((string) $unit);
+
+                return trim((string) ($unitLabels[$this->unitKey($name)] ?? $name));
+            })
+            ->filter()
+            ->unique(fn (string $unit): string => $this->unitKey($unit))
+            ->sortBy(fn (string $unit): string => $this->unitKey($unit))
+            ->values();
+
+        return $units
+            ->map(fn (string $unit): array => [
+                'value' => $unit,
+                'label' => $unit,
+            ])
             ->all();
     }
 
@@ -552,6 +788,111 @@ class ProcurementReportService
         }
 
         return $years->values()->all();
+    }
+
+    /**
+     * Menyediakan semua unit anggaran pada periode yang dipilih, beserta
+     * alias kode/nama unit agar permohonan lama tetap cocok dengan anggaran.
+     *
+     * @return array<string, mixed>
+     */
+    private function unitBudgetData(int $year): array
+    {
+        $roles = Role::query()
+            ->unit()
+            ->get(['kode_unit', 'role_name', 'aktif']);
+        $data = [
+            'amounts' => [],
+            'labels' => [],
+            'units' => [],
+        ];
+
+        $roles
+            ->filter(fn (Role $role): bool => $role->aktif)
+            ->each(function (Role $role) use (&$data): void {
+                $name = trim((string) $role->role_name);
+                $key = $this->unitKey($name);
+                $data['units'][$key] = [
+                    'key' => $key,
+                    'name' => $name,
+                    'budget_value' => 0,
+                ];
+
+                collect([$role->kode_unit, $role->role_name])
+                    ->map(static fn (mixed $unit): string => trim((string) $unit))
+                    ->filter()
+                    ->unique()
+                    ->each(function (string $unit) use (&$data, $name): void {
+                        $alias = $this->unitKey($unit);
+                        $data['amounts'][$alias] = 0;
+                        $data['labels'][$alias] = $name;
+                    });
+            });
+
+        AnggaranUnit::query()
+            ->where('tahun_anggaran', $year)
+            ->get(['nama_unit', 'total_anggaran'])
+            ->each(function (AnggaranUnit $budget) use ($roles, &$data): void {
+                $budgetKey = $this->unitKey((string) $budget->nama_unit);
+                $role = $roles->first(fn (Role $role): bool => in_array($budgetKey, [
+                    $this->unitKey((string) $role->kode_unit),
+                    $this->unitKey((string) $role->role_name),
+                ], true));
+                $name = trim((string) ($role?->role_name ?: $budget->nama_unit));
+                $key = $this->unitKey($name);
+                $amount = (float) $budget->total_anggaran;
+
+                $data['units'][$key] = [
+                    'key' => $key,
+                    'name' => $name,
+                    'budget_value' => (float) (($data['units'][$key]['budget_value'] ?? 0) + $amount),
+                ];
+
+                collect([$budget->nama_unit, $role?->kode_unit, $role?->role_name])
+                    ->map(static fn (mixed $unit): string => trim((string) $unit))
+                    ->filter()
+                    ->unique()
+                    ->each(function (string $unit) use (&$data, $name, $amount): void {
+                        $alias = $this->unitKey($unit);
+                        $data['amounts'][$alias] = (float) (($data['amounts'][$alias] ?? 0) + $amount);
+                        $data['labels'][$alias] = $name;
+                    });
+            });
+
+        return $data;
+    }
+
+    private function unitKey(string $unit): string
+    {
+        return strtolower(trim((string) preg_replace('/\s+/', ' ', $unit)));
+    }
+
+    private function csvCell(mixed $value): string
+    {
+        $cell = trim((string) $value);
+
+        return preg_match('/^[=+\-@]/', $cell) === 1 ? "'".$cell : $cell;
+    }
+
+    /**
+     * Mengambil periode yang benar-benar dibuat pada Monitoring Anggaran.
+     * Lima tahun terbaru dipilih, lalu diurutkan naik agar terbaca sebagai sumbu waktu.
+     *
+     * @return array<int, int>
+     */
+    private function budgetPeriodYears(): array
+    {
+        return AnggaranUnit::query()
+            ->whereNotNull('tahun_anggaran')
+            ->pluck('tahun_anggaran')
+            ->map(static fn (mixed $year): int => (int) $year)
+            ->filter(static fn (int $year): bool => $year >= 2000 && $year <= 2100)
+            ->unique()
+            ->sortDesc()
+            ->take(5)
+            ->sort()
+            ->values()
+            ->all();
     }
 
     private function statusLabel(string $status): string

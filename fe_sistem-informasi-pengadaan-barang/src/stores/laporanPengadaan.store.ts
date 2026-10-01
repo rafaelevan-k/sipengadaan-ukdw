@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { getJson } from '@/services/api'
+import { getFile, getJson } from '@/services/api'
 
 export interface ProcurementReportTimelineEvent {
   key: string
@@ -76,6 +76,16 @@ export interface ProcurementReportMeta {
       name: string
       value_numeric: number
       amount: string
+      budget_value: number
+      budget: string
+      pct: number
+    }>
+    units: Array<{
+      name: string
+      value_numeric: number
+      amount: string
+      budget_value: number
+      budget: string
       pct: number
     }>
     categories: Array<{
@@ -89,8 +99,8 @@ export interface ProcurementReportMeta {
     }>
     total_items: number
     total_records: number
-    monthly_trend: Array<{
-      month: number
+    period_trend: Array<{
+      year: number
       label: string
       value_numeric: number
       value: string
@@ -100,7 +110,9 @@ export interface ProcurementReportMeta {
   }
   filters: {
     years: number[]
+    units: Array<{ value: string; label: string }>
     categories: Array<{ value: string; label: string }>
+    suppliers: Array<{ value: number; label: string }>
     statuses: Array<{ value: string; label: string }>
   }
   pagination: {
@@ -114,7 +126,9 @@ export interface ProcurementReportMeta {
   query: {
     q: string
     tahun: number
+    unit: string
     kategori: string
+    supplier_id: number | null
     status: string
   }
   generated_at: string
@@ -123,7 +137,11 @@ export interface ProcurementReportMeta {
 export interface ProcurementReportFilters {
   q?: string
   tahun?: number
+  unit?: string
   kategori?: string
+  filter_unit?: 1
+  filter_kategori?: 1
+  supplier_id?: number
   status?: string
   page?: number
   per_page?: number
@@ -151,6 +169,7 @@ export const useLaporanPengadaanStore = defineStore('laporanPengadaan', () => {
   const items = ref<ProcurementReportItem[]>([])
   const meta = ref<ProcurementReportMeta | null>(null)
   const loading = ref(false)
+  const exporting = ref(false)
   const error = ref<string | null>(null)
 
   const fetchAll = async (filters: ProcurementReportFilters = {}): Promise<boolean> => {
@@ -172,11 +191,27 @@ export const useLaporanPengadaanStore = defineStore('laporanPengadaan', () => {
     }
   }
 
+  const exportArchive = async (filters: ProcurementReportFilters = {}) => {
+    exporting.value = true
+    error.value = null
+
+    try {
+      return await getFile(`/api/v1/laporan/pengadaan/export${toQueryString(filters)}`)
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Arsip pengadaan gagal diekspor.'
+      return null
+    } finally {
+      exporting.value = false
+    }
+  }
+
   return {
     items,
     meta,
     loading,
+    exporting,
     error,
     fetchAll,
+    exportArchive,
   }
 })

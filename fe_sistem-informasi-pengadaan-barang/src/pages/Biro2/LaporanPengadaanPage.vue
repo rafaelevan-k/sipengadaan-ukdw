@@ -1,209 +1,499 @@
 <template>
-  <Biro2Layout>
-    <div class="bg-gray-50 min-h-full">
+  <component :is="props.embedded ? 'div' : Biro2Layout">
+    <div :class="props.embedded ? '' : 'bg-gray-50 min-h-full'">
       <!-- Page Header -->
-      <div class="bg-white border-b border-gray-200 px-8 py-4">
-        <div class="flex justify-between items-center">
+      <div v-if="props.showPageHeader" class="bg-white border-b border-gray-200 px-8 py-4">
+        <div>
           <div>
             <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
               Arsip Komprehensif dan Analitik Pengadaan UKDW
             </p>
           </div>
-          <div class="flex items-center gap-3">
-            <!-- <button class="text-sm font-bold text-gray-600 border border-gray-300 hover:bg-gray-50 px-4 py-2 transition-colors flex items-center gap-2">
-              <svg class="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-              Export PDF
-            </button> -->
-            <button
-              class="text-sm font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
-            >
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                />
-              </svg>
-              Export Arsip
-            </button>
-          </div>
         </div>
       </div>
 
-      <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-6">
-        <!-- ANALYTICS KPI SECTION -->
-        <div class="grid grid-cols-4 gap-4">
+      <div
+        :class="[
+          'max-w-[1400px] mx-auto space-y-6',
+          props.embedded ? '' : 'px-8 py-6',
+        ]"
+      >
+        <!-- EXPORT ARCHIVE -->
+        <section
+          v-if="props.showExport"
+          aria-labelledby="archive-export-title"
+          class="overflow-hidden border border-gray-200 bg-white shadow-sm"
+        >
           <div
-            v-for="kpi in analyticsCards"
-            :key="kpi.title"
-            class="bg-white border border-gray-200 p-5 group flex flex-col h-full shadow-sm hover:shadow transition-shadow"
+            class="flex flex-col gap-4 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
-            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight mb-3">
-              {{ kpi.title }}
-            </p>
-            <div class="flex items-end justify-between flex-1">
-              <div>
-                <span class="text-3xl font-light tracking-tight" :class="kpi.colorClass">{{
-                  kpi.value
-                }}</span>
-                <p
-                  class="text-[11px] text-gray-500 mt-1.5 font-medium tracking-tight flex items-center gap-1"
-                >
-                  <span :class="kpi.trendUp ? 'text-emerald-500' : 'text-rose-500'">{{
-                    kpi.trend
-                  }}</span>
-                  dari tahun lalu
-                </p>
-              </div>
-              <div
-                :class="kpi.iconBg"
-                class="w-10 h-10 flex items-center justify-center rounded-full"
+            <div>
+              <h2
+                id="archive-export-title"
+                class="text-xs font-bold uppercase tracking-widest text-gray-800"
               >
-                <svg
-                  class="w-5 h-5"
-                  :class="kpi.iconColor"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+                Export Laporan
+              </h2>
+            </div>
+            <p class="mt-0.5 text-[10px] text-gray-400 sm:text-right">Format file: CSV</p>
+          </div>
+
+          <div class="p-5">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                Filter ekspor
+              </p>
+              <div
+                class="mt-2 flex flex-wrap gap-2"
+                role="group"
+                aria-label="Pilih cakupan arsip ekspor"
+              >
+                <button
+                  type="button"
+                  :aria-pressed="isAllArchives"
+                  :class="[
+                    'px-3 py-1.5 text-[11px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-1',
+                    isAllArchives
+                      ? 'border border-[#2F6B3F] bg-[#2F6B3F] text-white'
+                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#8BBC97] hover:text-[#2F6B3F]',
+                  ]"
+                  @click="clearExportFilters"
                 >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    :d="kpi.icon"
-                  />
-                </svg>
+                  Semua Arsip
+                </button>
+                <button
+                  type="button"
+                  :aria-pressed="useUnitFilter"
+                  :class="[
+                    'px-3 py-1.5 text-[11px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-1',
+                    useUnitFilter
+                      ? 'border border-[#2F6B3F] bg-[#EAF5EC] text-[#20512E]'
+                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#8BBC97] hover:text-[#2F6B3F]',
+                  ]"
+                  @click="toggleUnitFilter"
+                >
+                  Berdasarkan Unit
+                </button>
+                <button
+                  type="button"
+                  :aria-pressed="useCategoryFilter"
+                  :class="[
+                    'px-3 py-1.5 text-[11px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-1',
+                    useCategoryFilter
+                      ? 'border border-[#2F6B3F] bg-[#EAF5EC] text-[#20512E]'
+                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#8BBC97] hover:text-[#2F6B3F]',
+                  ]"
+                  @click="toggleCategoryFilter"
+                >
+                  Kategori Barang
+                </button>
+                <button
+                  type="button"
+                  aria-pressed="true"
+                  class="border border-[#8BBC97] bg-[#EAF5EC] px-3 py-1.5 text-[11px] font-bold text-[#20512E] transition-colors hover:bg-[#DDEEE1] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-1"
+                  @click="focusPeriodFilter"
+                >
+                  Periode
+                </button>
               </div>
             </div>
+
+            <div class="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end">
+              <div class="w-full sm:w-52">
+                <label
+                  for="archive-export-year"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Periode tahun <span class="text-[#2F6B3F]">(wajib)</span>
+                </label>
+                <select
+                  id="archive-export-year"
+                  ref="periodSelect"
+                  v-model.number="selectedYear"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                  @change="applyFilters"
+                >
+                  <option v-for="year in yearOptions" :key="year" :value="year">
+                    Tahun {{ year }}
+                  </option>
+                </select>
+              </div>
+
+              <div v-if="useUnitFilter" class="w-full sm:w-64">
+                <label
+                  for="archive-export-unit"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Unit pemohon
+                </label>
+                <select
+                  id="archive-export-unit"
+                  v-model="exportUnit"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                >
+                  <option value="">Semua Unit</option>
+                  <option v-for="unit in exportUnitOptions" :key="unit.value" :value="unit.value">
+                    {{ unit.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div v-if="useCategoryFilter" class="w-full sm:w-56">
+                <label
+                  for="archive-export-category"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Kategori barang
+                </label>
+                <select
+                  id="archive-export-category"
+                  v-model="exportCategory"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                >
+                  <option value="">Semua Barang</option>
+                  <option
+                    v-for="category in exportCategoryOptions"
+                    :key="category.value"
+                    :value="category.value"
+                  >
+                    {{ category.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div class="lg:ml-auto">
+                <button
+                  type="button"
+                  :disabled="!canExport || archiveStore.exporting"
+                  class="inline-flex w-full items-center justify-center gap-2 bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#245332] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-300 sm:w-auto"
+                  @click="handleExport"
+                >
+                  <svg
+                    class="h-4 w-4"
+                    :class="archiveStore.exporting ? 'animate-pulse' : ''"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                    />
+                  </svg>
+                  {{ archiveStore.exporting ? 'Menyiapkan file...' : 'Export Laporan' }}
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="mt-4 flex flex-col gap-1 border-t border-gray-100 pt-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p class="text-gray-500">
+                <span class="font-bold text-gray-700">Cakupan ekspor:</span>
+                {{ exportScopeSummary }}
+              </p>
+              <p v-if="exportError" class="font-medium text-rose-600">{{ exportError }}</p>
+              <p v-else-if="exportFeedback" class="font-medium text-emerald-700">
+                {{ exportFeedback }}
+              </p>
+              <p v-else class="text-gray-400">
+                File mencakup semua data dalam cakupan filter, tanpa batas halaman tabel.
+              </p>
+            </div>
           </div>
-        </div>
+        </section>
 
         <!-- CHARTS SECTION -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <!-- Pengadaan per Unit (Horizontal Bar) -->
-          <div class="bg-white border border-gray-200">
-            <div class="px-5 py-4 border-b border-gray-100">
+        <section v-if="props.showAnalytics" class="bg-white border border-gray-200 shadow-sm">
+          <div
+            class="px-5 py-4 border-b border-gray-100 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
               <h2 class="text-xs font-bold text-gray-800 uppercase tracking-widest">
-                Pengadaan Berdasarkan Unit
+                {{ activeChartMeta.title }}
               </h2>
-              <p class="text-[10px] text-gray-400 mt-0.5">Top 5 penyerap anggaran tahun ini</p>
+              <p class="text-[10px] text-gray-400 mt-0.5">{{ activeChartMeta.description }}</p>
             </div>
-            <div class="p-5 space-y-4">
-              <div v-for="unit in topUnits" :key="unit.name">
-                <div class="flex justify-between text-[11px] font-semibold text-gray-600 mb-1">
-                  <span>{{ unit.name }}</span>
-                  <span class="text-gray-900">{{ unit.amount }}</span>
-                </div>
-                <div class="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
-                  <div class="h-full bg-[#2F6B3F]" :style="{ width: unit.pct + '%' }"></div>
-                </div>
-              </div>
+
+            <div
+              class="inline-flex w-full sm:w-auto gap-1 p-1 bg-gray-50 border border-gray-200"
+              role="tablist"
+              aria-label="Pilih tampilan grafik pengadaan"
+            >
+              <button
+                v-for="tab in chartTabs"
+                :key="tab.key"
+                type="button"
+                role="tab"
+                :aria-selected="activeChart === tab.key"
+                :class="[
+                  'flex-1 sm:flex-none px-3 py-1.5 text-[11px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-1',
+                  activeChart === tab.key
+                    ? 'bg-[#2F6B3F] text-white shadow-sm'
+                    : 'text-gray-500 hover:bg-white hover:text-[#2F6B3F]',
+                ]"
+                @click="activeChart = tab.key"
+              >
+                {{ tab.label }}
+              </button>
             </div>
           </div>
 
-          <!-- Kategori Distribusi (Donut Chart Mockup) -->
-          <div class="bg-white border border-gray-200">
-            <div class="px-5 py-4 border-b border-gray-100">
-              <h2 class="text-xs font-bold text-gray-800 uppercase tracking-widest">
-                Kategori Barang Pengadaan
-              </h2>
-              <p class="text-[10px] text-gray-400 mt-0.5">Proporsi anggaran per jenis barang</p>
-            </div>
-            <div class="p-5 flex items-center justify-center gap-6 h-[220px]">
-              <!-- CSS Mock Donut Chart -->
+          <div id="analytics-chart-panel" role="tabpanel" class="min-h-[220px]">
+            <!-- Pengadaan per Unit (Horizontal Bar) -->
+            <div v-if="activeChart === 'unit'" class="p-5">
               <div
-                class="relative w-32 h-32 rounded-full flex items-center justify-center"
+                v-if="units.length"
+                class="unit-chart-scroll max-h-[360px] divide-y divide-gray-100 overflow-y-auto overscroll-contain pr-3"
+                tabindex="0"
+                aria-label="Daftar nilai pengadaan seluruh unit dengan PO pembelian"
+              >
+                <div v-for="unit in units" :key="unit.name" class="py-3.5 first:pt-0 last:pb-0">
+                  <div
+                    class="flex flex-col gap-0.5 text-[11px] font-semibold text-gray-600 sm:flex-row sm:justify-between sm:gap-4 mb-1.5"
+                  >
+                    <span>{{ unit.name }}</span>
+                    <span class="text-gray-900 whitespace-nowrap">
+                      {{ unit.amount }} <span class="text-gray-400">/</span>
+                      <span class="text-gray-500">{{ unit.budget }}</span>
+                    </span>
+                  </div>
+                  <div class="h-2.5 w-full bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                      class="h-full bg-[#2F6B3F] transition-[width] duration-300"
+                      :style="{ width: unit.pct + '%' }"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              <p v-else class="py-10 text-center text-sm text-gray-500">
+                Belum ada pengadaan dengan PO untuk tahun ini.
+              </p>
+              <div
+                v-if="units.length"
+                class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-3 text-[10px] font-bold uppercase tracking-widest text-gray-400 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p>{{ units.length }} unit &middot; Gulir untuk melihat seluruh unit</p>
+                <p class="flex items-baseline gap-2">
+                  <span>Total</span>
+                  <span class="normal-case">
+                    {{ formatCurrency(unitTotalValue) }}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <!-- Kategori Barang (Donut Chart Mockup) -->
+            <div
+              v-else-if="activeChart === 'kategori'"
+              class="p-6 min-h-[300px] flex flex-col sm:flex-row items-center justify-center gap-8 sm:gap-10"
+            >
+              <div
+                class="relative w-48 h-48 rounded-full flex items-center justify-center shrink-0"
                 :style="{ background: donutGradient }"
               >
                 <div
-                  class="w-24 h-24 bg-white rounded-full flex items-center justify-center flex-col"
+                  class="w-32 h-32 bg-white rounded-full flex items-center justify-center flex-col"
                 >
-                  <span class="text-xs font-bold text-gray-400 uppercase">Total</span>
-                  <span class="text-sm font-bold text-gray-800"
-                    >{{ analyticsTotalItems }} Item</span
-                  >
+                  <span class="text-sm font-bold text-gray-400 uppercase tracking-wide">Total</span>
+                  <span class="text-xl font-bold text-gray-800">{{ categoryTotalItems }} Item</span>
                 </div>
               </div>
-              <div class="space-y-2 flex-1">
+              <div class="w-full max-w-lg space-y-4">
                 <div
                   v-for="category in categories"
                   :key="category.value"
-                  class="flex items-center gap-2 text-[11px]"
+                  class="flex items-center gap-3 text-base"
                 >
-                  <span class="w-3 h-3 rounded-sm" :class="category.colorClass"></span>
-                  <span class="text-gray-600 flex-1">{{ category.label }}</span>
-                  <span class="font-bold text-gray-900">{{ category.percentage }}%</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Monthly Trend (Vertical Bar Mockup) -->
-          <div class="bg-white border border-gray-200">
-            <div class="px-5 py-4 border-b border-gray-100">
-              <h2 class="text-xs font-bold text-gray-800 uppercase tracking-widest">
-                Tren Nilai Pengadaan
-              </h2>
-              <p class="text-[10px] text-gray-400 mt-0.5">Realisasi per bulan (Juta Rupiah)</p>
-            </div>
-            <div class="p-5 h-[220px] flex items-end justify-between gap-2 pt-10">
-              <div
-                v-for="month in trendData"
-                :key="month.m"
-                class="flex flex-col items-center gap-2 flex-1 group cursor-pointer"
-              >
-                <div
-                  class="relative w-full bg-blue-50 rounded-t-sm"
-                  :style="{ height: month.h + 'px' }"
-                >
+                  <span class="w-4 h-4 rounded-sm" :class="category.colorClass"></span>
+                  <span class="text-slate-800 font-semibold tracking-tight flex-1">
+                    {{ category.label }}
+                  </span>
                   <div
-                    class="absolute inset-x-0 bottom-0 bg-blue-400 rounded-t-sm group-hover:bg-blue-500 transition-colors"
-                    :style="{ height: month.h + 'px' }"
-                  ></div>
-                  <!-- Tooltip hover -->
-                  <div
-                    class="absolute -top-7 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap transition-opacity pointer-events-none"
+                    class="grid grid-cols-[4.75rem_5.5rem] items-baseline gap-2 shrink-0 tabular-nums"
                   >
-                    {{ month.tooltip }}
+                    <span class="font-extrabold text-xl leading-none text-right text-[#1C4A2A]">
+                      {{ category.percentage }}%
+                    </span>
+                    <span class="font-semibold text-sm text-left text-slate-600">
+                      &middot; {{ formatItemCount(category.item_count) }}
+                    </span>
                   </div>
                 </div>
-                <span class="text-[10px] font-bold text-gray-400 uppercase">{{ month.m }}</span>
+                <p
+                  class="border-t border-gray-100 pt-4 text-xs font-bold uppercase tracking-wide text-gray-400"
+                >
+                  Persentase berdasarkan jumlah item pengadaan
+                </p>
+              </div>
+            </div>
+
+            <!-- Tren Nilai Pengadaan per Periode -->
+            <div v-else class="p-5">
+              <div
+                v-if="trendData.length"
+                class="mx-auto flex h-[220px] max-w-3xl items-end justify-center gap-3 pt-10"
+              >
+                <div
+                  v-for="period in trendData"
+                  :key="period.year"
+                  class="group flex w-full max-w-28 flex-1 cursor-pointer flex-col items-center gap-2"
+                >
+                  <div
+                    class="relative w-full bg-blue-50 rounded-t-sm"
+                    :style="{ height: period.height + 'px' }"
+                  >
+                    <div
+                      class="absolute inset-x-0 bottom-0 bg-blue-400 rounded-t-sm group-hover:bg-blue-500 transition-colors"
+                      :style="{ height: period.height + 'px' }"
+                    ></div>
+                    <div
+                      class="absolute -top-7 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap transition-opacity pointer-events-none"
+                    >
+                      {{ period.tooltip }}
+                    </div>
+                  </div>
+                  <span class="text-[10px] font-bold text-gray-400">{{ period.label }}</span>
+                </div>
+              </div>
+              <div v-else class="py-12 text-center">
+                <p class="text-sm font-semibold text-gray-600">Belum ada periode anggaran.</p>
+                <p class="mt-1 text-xs text-gray-400">
+                  Tambahkan anggaran di Monitoring Anggaran agar periode muncul di grafik ini.
+                </p>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         <!-- REPORT TABLE -->
-        <div class="bg-white border border-gray-200">
-          <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
+        <div v-if="props.showDetailedTable" class="bg-white border border-gray-200">
+          <div class="px-5 py-4 border-b border-gray-100">
             <h2 class="text-xs font-bold text-gray-800 uppercase tracking-widest">
               Daftar Laporan Terperinci
             </h2>
-            <div class="flex gap-2">
-              <select
-                class="px-3 py-1.5 bg-gray-50 border border-gray-300 text-[11px] font-medium text-gray-700 outline-none"
-                v-model.number="selectedYear"
-                @change="applyFilters"
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label
+                  for="report-table-unit"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Unit
+                </label>
+                <select
+                  id="report-table-unit"
+                  v-model="tableUnit"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                  @change="applyTableFilters"
+                >
+                  <option value="">Semua Unit</option>
+                  <option v-for="unit in tableUnitOptions" :key="unit.value" :value="unit.value">
+                    {{ unit.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  for="report-table-category"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Kategori barang
+                </label>
+                <select
+                  id="report-table-category"
+                  v-model="tableCategory"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                  @change="applyTableFilters"
+                >
+                  <option value="">Semua Barang</option>
+                  <option
+                    v-for="category in tableCategoryOptions"
+                    :key="category.value"
+                    :value="category.value"
+                  >
+                    {{ category.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  for="report-table-supplier"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Supplier
+                </label>
+                <select
+                  id="report-table-supplier"
+                  v-model="tableSupplierId"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                  @change="applyTableFilters"
+                >
+                  <option :value="null">Semua Supplier</option>
+                  <option
+                    v-for="supplier in tableSupplierOptions"
+                    :key="supplier.value"
+                    :value="supplier.value"
+                  >
+                    {{ supplier.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  for="report-table-status"
+                  class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                >
+                  Status
+                </label>
+                <select
+                  id="report-table-status"
+                  v-model="tableStatus"
+                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+                  @change="applyTableFilters"
+                >
+                  <option value="">Semua Status</option>
+                  <option v-for="status in tableStatusOptions" :key="status.value" :value="status.value">
+                    {{ status.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mt-3 flex justify-end">
+              <button
+                type="button"
+                :disabled="!hasTableFilters || archiveStore.loading"
+                class="border border-gray-300 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-600 transition-colors hover:border-[#8BBC97] hover:text-[#2F6B3F] disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-300"
+                @click="resetTableFilters"
               >
-                <option v-for="year in yearOptions" :key="year" :value="year">
-                  Tahun {{ year }}
-                </option>
-              </select>
+                Reset filter
+              </button>
             </div>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm whitespace-nowrap">
+          <div class="overflow-hidden">
+            <table class="hidden w-full table-fixed text-left md:table">
+              <colgroup>
+                <col class="w-[34%]" />
+                <col class="w-[18%]" />
+                <col class="w-[23%]" />
+                <col class="w-[15%]" />
+                <col class="w-[10%]" />
+              </colgroup>
               <thead>
                 <tr
                   class="text-[11px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50"
                 >
-                  <th class="px-5 py-4">ID Pengadaan</th>
-                  <th class="px-5 py-4">Unit / Barang</th>
-                  <th class="px-5 py-4">Supplier Utama</th>
-                  <th class="px-5 py-4">Total Realisasi</th>
-                  <th class="px-5 py-4">Status</th>
-                  <th class="px-5 py-4">Tgl Selesai</th>
+                  <th class="px-4 py-3">Pengadaan</th>
+                  <th class="px-4 py-3">Harga</th>
+                  <th class="px-4 py-3">Supplier</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-50">
@@ -212,26 +502,119 @@
                   :key="row.id"
                   class="hover:bg-gray-50 transition-colors"
                 >
-                  <td class="px-5 py-4 font-mono text-gray-500 text-xs">{{ row.id }}</td>
-                  <td class="px-5 py-4">
-                    <p class="font-bold text-gray-800 text-[13px]">{{ row.barang }}</p>
-                    <p class="text-xs text-gray-400 mt-0.5">{{ row.unit }}</p>
+                  <td class="px-4 py-3 align-top">
+                    <p class="font-mono text-[10px] text-gray-500">{{ row.id }}</p>
+                    <p class="mt-1 break-words text-[13px] font-bold leading-5 text-gray-800">
+                      {{ row.barang }}
+                    </p>
+                    <p class="mt-0.5 break-words text-[11px] leading-4 text-gray-400">
+                      {{ row.unit }} <span class="text-gray-300">&middot;</span> {{ row.qty }}
+                    </p>
                   </td>
-                  <td class="px-5 py-4">
-                    <p class="font-semibold text-gray-700 text-xs">{{ row.supplier }}</p>
+                  <td class="px-4 py-3 align-middle">
+                    <p
+                      class="break-words text-[13px] font-bold leading-5 tabular-nums text-gray-900"
+                    >
+                      {{ row.total_realisasi }}
+                    </p>
                   </td>
-                  <td class="px-5 py-4 font-bold text-gray-900">{{ row.total_realisasi }}</td>
-                  <td class="px-5 py-4">
+                  <td class="px-4 py-3 align-middle">
+                    <p class="break-words text-xs font-semibold leading-4 text-gray-700">
+                      {{ row.supplier || 'Belum Ada Supplier' }}
+                    </p>
+                    <p class="mt-1 break-words text-[11px] leading-4 text-gray-500">
+                      {{ row.distribusi || 'Belum Ada Distribusi' }}
+                    </p>
+                  </td>
+                  <td class="px-4 py-3 align-middle">
                     <span
                       :class="statusClass(row.status)"
-                      class="px-2 py-1 text-[10px] font-bold uppercase tracking-widest border"
+                      class="inline-flex max-w-full items-center justify-center px-2 py-1 text-center text-[10px] font-bold uppercase leading-4 tracking-widest border"
                       >{{ row.status }}</span
                     >
+                    <p class="mt-2 text-[11px] leading-4 text-gray-500">
+                      Updated: {{ row.tglSelesai || 'Belum Selesai' }}
+                    </p>
                   </td>
-                  <td class="px-5 py-4 text-xs text-gray-500">{{ row.tglSelesai || '—' }}</td>
+                  <td class="px-4 py-3 text-center align-middle">
+                    <button
+                      type="button"
+                      class="border border-[#2F6B3F] px-2.5 py-1.5 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                      @click="openReportDetail(row)"
+                    >
+                      Detail
+                    </button>
+                  </td>
                 </tr>
               </tbody>
             </table>
+
+            <div class="divide-y divide-gray-100 md:hidden">
+              <article
+                v-for="row in reportRows"
+                :key="row.id"
+                class="p-4 transition-colors hover:bg-gray-50"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="font-mono text-[10px] text-gray-500">{{ row.id }}</p>
+                    <h3 class="mt-1 break-words text-[13px] font-bold leading-5 text-gray-800">
+                      {{ row.barang }}
+                    </h3>
+                    <p class="mt-0.5 break-words text-[11px] leading-4 text-gray-400">
+                      {{ row.unit }} <span class="text-gray-300">&middot;</span> {{ row.qty }}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="shrink-0 border border-[#2F6B3F] px-2.5 py-1.5 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                    @click="openReportDetail(row)"
+                  >
+                    Detail
+                  </button>
+                </div>
+
+                <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-gray-100 pt-3">
+                  <div class="col-span-2">
+                    <dt class="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      Harga
+                    </dt>
+                    <dd class="mt-1 break-words text-xs font-bold tabular-nums text-gray-900">
+                      {{ row.total_realisasi }}
+                    </dd>
+                  </div>
+                  <div class="col-span-2">
+                    <dt class="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      Penyedia &amp; Distribusi
+                    </dt>
+                    <dd class="mt-1 break-words text-xs font-semibold text-gray-700">
+                      {{ row.supplier || '—' }}
+                    </dd>
+                    <p class="mt-0.5 break-words text-[11px] text-gray-500">
+                      Distribusi: {{ row.distribusi || '—' }}
+                    </p>
+                  </div>
+                  <div>
+                    <dt class="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      Status
+                    </dt>
+                    <dd class="mt-1">
+                      <span
+                        :class="statusClass(row.status)"
+                        class="inline-flex max-w-full items-center justify-center px-2 py-1 text-center text-[10px] font-bold uppercase leading-4 tracking-widest border"
+                        >{{ row.status }}</span
+                      >
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      Tanggal selesai
+                    </dt>
+                    <dd class="mt-1 text-xs text-gray-600">{{ row.tglSelesai || '—' }}</dd>
+                  </div>
+                </dl>
+              </article>
+            </div>
           </div>
           <div
             class="px-5 py-3 border-t border-gray-100 bg-gray-50 flex justify-between items-center text-xs text-gray-500"
@@ -252,7 +635,9 @@
                 v-for="page in pageNumbers"
                 :key="page"
                 class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100"
-                :class="page === pagination.current_page ? 'text-[#2F6B3F] font-bold' : 'text-gray-600'"
+                :class="
+                  page === pagination.current_page ? 'text-[#2F6B3F] font-bold' : 'text-gray-600'
+                "
                 @click="goToPage(page)"
               >
                 {{ page }}
@@ -268,8 +653,123 @@
           </div>
         </div>
       </div>
+
+      <div
+        v-if="props.showDetailedTable && selectedReport"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      >
+        <div
+          class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
+          @click="closeReportDetail"
+        ></div>
+        <div class="relative flex max-h-[90vh] w-full max-w-2xl flex-col bg-white shadow-2xl">
+          <div
+            class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4"
+          >
+            <div>
+              <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+                Detail Siklus Pengadaan
+              </h3>
+              <p class="mt-0.5 font-mono text-[11px] text-gray-500">{{ selectedReport.id }}</p>
+            </div>
+            <button
+              type="button"
+              class="text-gray-400 transition-colors hover:text-gray-700"
+              aria-label="Tutup detail pengadaan"
+              @click="closeReportDetail"
+            >
+              <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto px-6 py-6">
+            <div class="mb-6 border-b border-gray-100 pb-6">
+              <h4 class="text-lg font-bold text-gray-900">{{ selectedReport.barang }}</h4>
+              <p class="mt-1 text-sm text-gray-600">
+                {{ selectedReport.unit }} &middot; {{ selectedReport.qty }}
+              </p>
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div class="border border-gray-200 bg-gray-50 p-3">
+                  <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    Total Anggaran
+                  </p>
+                  <p class="text-sm font-bold text-gray-800">{{ selectedReport.anggaran }}</p>
+                </div>
+                <div class="border border-gray-200 bg-gray-50 p-3">
+                  <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    Total Realisasi
+                  </p>
+                  <p class="text-sm font-bold text-gray-800">
+                    {{ selectedReport.total_realisasi }}
+                  </p>
+                </div>
+                <div class="border border-gray-200 bg-gray-50 p-3">
+                  <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    Supplier Terpilih
+                  </p>
+                  <p class="text-sm font-bold text-gray-800">
+                    {{ selectedReport.supplier || '—' }}
+                  </p>
+                </div>
+                <div class="border border-gray-200 bg-gray-50 p-3">
+                  <p class="mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                    Status Distribusi
+                  </p>
+                  <p class="text-sm font-bold text-gray-800">
+                    {{ selectedReport.distribusi || '—' }}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="relative pl-3">
+              <div class="absolute bottom-2 left-[15px] top-2 w-0.5 bg-gray-200"></div>
+              <div
+                v-for="(step, index) in selectedReportTimeline"
+                :key="step.key || index"
+                class="relative mb-6 flex gap-5 last:mb-0"
+              >
+                <div
+                  class="relative z-10 mt-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white"
+                  :class="step.done ? 'bg-[#2F6B3F]' : 'bg-gray-300'"
+                ></div>
+                <div class="flex-1">
+                  <div class="flex items-start justify-between gap-4">
+                    <p class="text-sm font-bold text-gray-800">{{ step.title }}</p>
+                    <span class="font-mono text-xs text-gray-400">{{ step.date }}</span>
+                  </div>
+                  <p class="mt-1 text-xs text-gray-600">{{ step.desc }}</p>
+                  <span
+                    v-if="step.actor"
+                    class="mt-2 inline-block border border-gray-200 bg-gray-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                  >
+                    Aktor: {{ step.actor }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end border-t border-gray-200 bg-gray-50 px-6 py-4">
+            <button
+              type="button"
+              class="border border-gray-300 bg-white px-5 py-2 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-100"
+              @click="closeReportDetail"
+            >
+              Tutup Detail
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
-  </Biro2Layout>
+  </component>
 </template>
 
 <script setup>
@@ -277,99 +777,167 @@ import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import { useLaporanPengadaanStore } from '@/stores/laporanPengadaan.store'
 
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+  showPageHeader: {
+    type: Boolean,
+    default: true,
+  },
+  showExport: {
+    type: Boolean,
+    default: true,
+  },
+  showAnalytics: {
+    type: Boolean,
+    default: true,
+  },
+  showDetailedTable: {
+    type: Boolean,
+    default: true,
+  },
+})
+
 const archiveStore = useLaporanPengadaanStore()
 const selectedYear = ref(new Date().getFullYear())
 const currentPage = ref(1)
 const perPage = 5
+const activeChart = ref('unit')
+const periodSelect = ref(null)
+const useUnitFilter = ref(false)
+const useCategoryFilter = ref(false)
+const exportUnit = ref('')
+const exportCategory = ref('')
+const exportFeedback = ref('')
+const exportError = ref('')
+const selectedReport = ref(null)
+const tableUnit = ref('')
+const tableCategory = ref('')
+const tableSupplierId = ref(null)
+const tableStatus = ref('')
 
-const cardDefinitions = [
+const chartTabs = [
   {
-    title: 'Total Nilai Pengadaan',
-    colorClass: 'text-gray-900',
-    iconBg: 'bg-blue-50',
-    iconColor: 'text-blue-600',
-    icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+    key: 'unit',
+    label: 'Unit',
+    title: 'Pengadaan Berdasarkan Unit',
+    description: 'Realisasi PO dibandingkan dengan anggaran unit pada periode ini',
   },
   {
-    title: 'Total Anggaran Disetujui',
-    colorClass: 'text-[#2F6B3F]',
-    iconBg: 'bg-emerald-50',
-    iconColor: 'text-emerald-600',
-    icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
+    key: 'kategori',
+    label: 'Kategori Barang',
+    title: 'Kategori Barang Pengadaan',
+    description: 'Persentase jumlah item pengadaan yang sudah memiliki PO',
   },
   {
-    title: 'Total Item Selesai',
-    colorClass: 'text-gray-900',
-    iconBg: 'bg-purple-50',
-    iconColor: 'text-purple-600',
-    icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
-  },
-  {
-    title: 'Total Pengadaan Ditolak',
-    colorClass: 'text-rose-600',
-    iconBg: 'bg-rose-50',
-    iconColor: 'text-rose-600',
-    icon: 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z',
+    key: 'periode',
+    label: 'Periode',
+    title: 'Tren Nilai Pengadaan per Periode',
+    description: 'Realisasi PO per tahun anggaran; periode mengikuti Monitoring Anggaran',
   },
 ]
 
-const analyticsCards = computed(() =>
-  cardDefinitions.map((definition, index) => {
-    const keys = [
-      'total_nilai_pengadaan',
-      'total_anggaran_disetujui',
-      'total_item_selesai',
-      'total_pengadaan_ditolak',
-    ]
-    const card = archiveStore.meta?.analytics.cards.find((item) => item.key === keys[index])
-
-    return {
-      ...definition,
-      value: card?.value ?? '—',
-      trend: card?.trend ?? '—',
-      trendUp: card?.trend_up ?? true,
-    }
-  }),
+const activeChartMeta = computed(
+  () => chartTabs.find((tab) => tab.key === activeChart.value) ?? chartTabs[0],
 )
 
-const topUnits = computed(() => archiveStore.meta?.analytics.top_units ?? [])
+const units = computed(
+  () => archiveStore.meta?.analytics.units ?? archiveStore.meta?.analytics.top_units ?? [],
+)
+
+const unitTotalValue = computed(() =>
+  units.value.reduce((total, unit) => total + Number(unit.value_numeric || 0), 0),
+)
+
+const formatCurrency = (value) =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
 
 const trendData = computed(() => {
-  const source = archiveStore.meta?.analytics.monthly_trend ?? []
-  const maximum = Math.max(...source.map((month) => Number(month.value_numeric)), 0)
+  const source = archiveStore.meta?.analytics.period_trend ?? []
+  const maximum = Math.max(...source.map((period) => Number(period.value_numeric)), 0)
 
-  return source.map((month) => ({
-    m: month.label,
-    h: maximum > 0 && month.value_numeric > 0 ? Math.max(8, (month.value_numeric / maximum) * 110) : 0,
-    tooltip: month.value,
+  return source.map((period) => ({
+    year: period.year,
+    label: period.label,
+    height:
+      maximum > 0 && period.value_numeric > 0
+        ? Math.max(8, (period.value_numeric / maximum) * 110)
+        : 0,
+    tooltip: period.value,
   }))
 })
 
 const reportRows = computed(() => archiveStore.items)
-const analyticsTotalItems = computed(() => archiveStore.meta?.analytics.total_items ?? 0)
+const selectedReportTimeline = computed(() => selectedReport.value?.timeline ?? [])
 
 const yearOptions = computed(() =>
-  archiveStore.meta?.filters.years?.length
-    ? archiveStore.meta.filters.years
-    : [selectedYear.value],
+  archiveStore.meta?.filters.years?.length ? archiveStore.meta.filters.years : [selectedYear.value],
 )
+
+const exportUnitOptions = computed(() => archiveStore.meta?.filters.units ?? [])
+const exportCategoryOptions = computed(() => archiveStore.meta?.filters.categories ?? [])
+const tableUnitOptions = computed(() => archiveStore.meta?.filters.units ?? [])
+const tableCategoryOptions = computed(() => archiveStore.meta?.filters.categories ?? [])
+const tableSupplierOptions = computed(() => archiveStore.meta?.filters.suppliers ?? [])
+const tableStatusOptions = computed(() => archiveStore.meta?.filters.statuses ?? [])
+const isAllArchives = computed(() => !useUnitFilter.value && !useCategoryFilter.value)
+const canExport = computed(() => Boolean(selectedYear.value))
+const hasTableFilters = computed(
+  () =>
+    Boolean(tableUnit.value) ||
+    Boolean(tableCategory.value) ||
+    tableSupplierId.value !== null ||
+    Boolean(tableStatus.value),
+)
+
+const exportScopeSummary = computed(() => {
+  const scope = [`Tahun ${selectedYear.value}`]
+
+  if (!useUnitFilter.value && !useCategoryFilter.value) {
+    scope.push('Semua Arsip')
+  }
+
+  if (useUnitFilter.value) {
+    const unit = exportUnitOptions.value.find((option) => option.value === exportUnit.value)
+    scope.push(unit ? `Unit ${unit.label}` : 'Semua Unit')
+  }
+
+  if (useCategoryFilter.value) {
+    const category = exportCategoryOptions.value.find(
+      (option) => option.value === exportCategory.value,
+    )
+    scope.push(category ? `Kategori ${category.label}` : 'Semua Barang')
+  }
+
+  return scope.join(' · ')
+})
 
 const categoryColors = [
   { className: 'bg-[#2F6B3F]', hex: '#2F6B3F' },
   { className: 'bg-blue-500', hex: '#3b82f6' },
   { className: 'bg-amber-500', hex: '#f59e0b' },
-  { className: 'bg-purple-500', hex: '#8b5cf6' },
-  { className: 'bg-slate-400', hex: '#94a3b8' },
-  { className: 'bg-slate-500', hex: '#64748b' },
 ]
 
 const categories = computed(() =>
-  (archiveStore.meta?.analytics.categories ?? []).map((category, index) => ({
+  Object.values(archiveStore.meta?.analytics.categories ?? []).map((category, index) => ({
     ...category,
     colorClass: categoryColors[index % categoryColors.length].className,
     hex: categoryColors[index % categoryColors.length].hex,
   })),
 )
+
+const categoryTotalItems = computed(() =>
+  categories.value.reduce((total, category) => total + Number(category.item_count), 0),
+)
+
+const formatItemCount = (value) =>
+  `${new Intl.NumberFormat('id-ID').format(Number(value) || 0)} item`
 
 const donutGradient = computed(() => {
   if (!categories.value.length) return 'conic-gradient(#e5e7eb 0% 100%)'
@@ -410,6 +978,10 @@ const pageNumbers = computed(() => {
 const fetchArchive = async () => {
   await archiveStore.fetchAll({
     tahun: selectedYear.value,
+    ...(tableUnit.value ? { unit: tableUnit.value } : {}),
+    ...(tableCategory.value ? { kategori: tableCategory.value } : {}),
+    ...(tableSupplierId.value !== null ? { supplier_id: tableSupplierId.value } : {}),
+    ...(tableStatus.value ? { status: tableStatus.value } : {}),
     page: currentPage.value,
     per_page: perPage,
   })
@@ -420,8 +992,97 @@ const applyFilters = async () => {
   await fetchArchive()
 }
 
+const applyTableFilters = async () => {
+  currentPage.value = 1
+  await fetchArchive()
+}
+
+const resetTableFilters = async () => {
+  if (!hasTableFilters.value) return
+
+  tableUnit.value = ''
+  tableCategory.value = ''
+  tableSupplierId.value = null
+  tableStatus.value = ''
+  currentPage.value = 1
+  await fetchArchive()
+}
+
+const clearExportFilters = () => {
+  useUnitFilter.value = false
+  useCategoryFilter.value = false
+  exportUnit.value = ''
+  exportCategory.value = ''
+  exportFeedback.value = ''
+  exportError.value = ''
+}
+
+const toggleUnitFilter = () => {
+  useUnitFilter.value = !useUnitFilter.value
+
+  if (!useUnitFilter.value) {
+    exportUnit.value = ''
+  }
+
+  exportFeedback.value = ''
+  exportError.value = ''
+}
+
+const toggleCategoryFilter = () => {
+  useCategoryFilter.value = !useCategoryFilter.value
+
+  if (!useCategoryFilter.value) {
+    exportCategory.value = ''
+  }
+
+  exportFeedback.value = ''
+  exportError.value = ''
+}
+
+const focusPeriodFilter = () => periodSelect.value?.focus()
+
+const handleExport = async () => {
+  if (!canExport.value || archiveStore.exporting) return
+
+  exportFeedback.value = ''
+  exportError.value = ''
+
+  const exportedFile = await archiveStore.exportArchive({
+    tahun: selectedYear.value,
+    ...(useUnitFilter.value ? { filter_unit: 1 } : {}),
+    ...(useCategoryFilter.value ? { filter_kategori: 1 } : {}),
+    ...(useUnitFilter.value && exportUnit.value ? { unit: exportUnit.value } : {}),
+    ...(useCategoryFilter.value && exportCategory.value ? { kategori: exportCategory.value } : {}),
+  })
+
+  if (!exportedFile) {
+    exportError.value = archiveStore.error || 'Arsip pengadaan gagal diekspor.'
+    return
+  }
+
+  const downloadUrl = URL.createObjectURL(exportedFile.blob)
+  const downloadLink = document.createElement('a')
+  downloadLink.href = downloadUrl
+  downloadLink.download = exportedFile.filename || `arsip-pengadaan-${selectedYear.value}.csv`
+  document.body.appendChild(downloadLink)
+  downloadLink.click()
+  downloadLink.remove()
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0)
+
+  exportFeedback.value = 'Arsip berhasil diunduh.'
+}
+
+const openReportDetail = (report) => {
+  selectedReport.value = report
+}
+
+const closeReportDetail = () => {
+  selectedReport.value = null
+}
+
 const goToPage = async (page) => {
-  if (page < 1 || page > pagination.value.last_page || page === pagination.value.current_page) return
+  if (page < 1 || page > pagination.value.last_page || page === pagination.value.current_page)
+    return
 
   currentPage.value = page
   await fetchArchive()
@@ -439,3 +1100,22 @@ const statusClass = (s) =>
 
 onMounted(fetchArchive)
 </script>
+
+<style scoped>
+.unit-chart-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.unit-chart-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.unit-chart-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+.unit-chart-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+</style>
