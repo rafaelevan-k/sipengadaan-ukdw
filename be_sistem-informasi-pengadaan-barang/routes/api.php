@@ -78,6 +78,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/laporan/pengadaan', [LaporanPengadaanController::class, 'index'])
             ->middleware('role:kepala_biro_2,wakil_rektor_2')
             ->name('api.v1.laporan.pengadaan.index');
+        Route::get('/laporan/pengadaan/export', [LaporanPengadaanController::class, 'export'])
+            ->middleware('role:kepala_biro_2,wakil_rektor_2')
+            ->name('api.v1.laporan.pengadaan.export');
         Route::get('/riwayat-pengadaan', [RiwayatPengadaanController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,wakil_rektor_2')
             ->name('api.v1.riwayat-pengadaan.index');
@@ -88,6 +91,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/permohonan-pengadaan', [PermohonanPengadaanController::class, 'store'])
             ->middleware('role:unit_pemohon,wakil_rektor_2')
             ->name('api.v1.permohonan-pengadaan.store');
+        Route::put('/permohonan-pengadaan/{permohonanPengadaan}/revisi', [PermohonanPengadaanController::class, 'revise'])
+            ->middleware('role:unit_pemohon,wakil_rektor_2')
+            ->name('api.v1.permohonan-pengadaan.revisi');
         Route::get('/permohonan-pengadaan/pipeline', [PermohonanPengadaanController::class, 'pipeline'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
             ->name('api.v1.permohonan-pengadaan.pipeline');
@@ -111,7 +117,7 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_krt')
             ->name('api.v1.laporan-kerusakan.index');
         Route::post('/laporan-kerusakan', [LaporanKerusakanController::class, 'store'])
-            ->middleware('role:unit_pemohon')
+            ->middleware('role:unit_pemohon,wakil_rektor_2')
             ->name('api.v1.laporan-kerusakan.store');
         Route::get('/laporan-kerusakan/{laporanKerusakan}', [LaporanKerusakanController::class, 'show'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_krt')
@@ -125,6 +131,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/laporan-kerusakan/{laporanKerusakan}/verifikasi', [LaporanKerusakanController::class, 'verify'])
             ->middleware('role:unit_krt')
             ->name('api.v1.laporan-kerusakan.verify');
+        Route::post('/laporan-kerusakan/{laporanKerusakan}/konversi-permohonan', [LaporanKerusakanController::class, 'convertToProcurementRequest'])
+            ->middleware('role:kepala_biro_2')
+            ->name('api.v1.laporan-kerusakan.convert-permohonan');
         Route::get('/verifikasi-kerusakan', [VerifikasiKerusakanController::class, 'index'])
             ->middleware('role:unit_krt')
             ->name('api.v1.verifikasi-kerusakan.index');
@@ -192,6 +201,9 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('role:kepala_biro_2')
             ->name('api.v1.anggaran.update');
 
+        Route::get('/supplier/options', [SupplierController::class, 'options'])
+            ->middleware('role:unit_pemohon,wakil_rektor_2')
+            ->name('api.v1.supplier.options');
         Route::get('/supplier', [SupplierController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
             ->name('api.v1.supplier.index');
