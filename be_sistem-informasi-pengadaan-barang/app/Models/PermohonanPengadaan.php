@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PermohonanPengadaan extends Model
 {
+    public const ALASAN_PENGGANTIAN_BARANG_RUSAK = 'Penggantian barang rusak';
+
     public const PRIORITAS_RENDAH = 'rendah';
 
     public const PRIORITAS_SEDANG = 'sedang';
@@ -154,6 +156,18 @@ class PermohonanPengadaan extends Model
             'dibatalkan' => 'dibatalkan',
             default => strtolower(trim((string) $this->permohonan_status)),
         };
+    }
+
+    /**
+     * Only replacement requests caused by a damaged item need the KRT's
+     * physical-condition verification before Biro 2 can decide.
+     */
+    public function requiresKrtDamageVerification(): bool
+    {
+        return strcasecmp(
+            trim((string) $this->alasan),
+            self::ALASAN_PENGGANTIAN_BARANG_RUSAK
+        ) === 0;
     }
 
     public function slaAktif(): bool

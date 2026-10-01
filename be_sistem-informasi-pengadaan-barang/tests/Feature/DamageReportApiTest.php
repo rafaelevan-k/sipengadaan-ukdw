@@ -6,6 +6,7 @@ use App\Models\LaporanKerusakan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\VerifikasiKerusakan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -49,6 +50,55 @@ class DamageReportApiTest extends TestCase
 
         $this->getJson('/api/v1/laporan-kerusakan/'.$reportId.'/foto')
             ->assertOk();
+    }
+
+    public function test_damage_reports_can_be_filtered_by_unit_status_and_sort_order(): void
+    {
+        $reporter = $this->createUser('Unit Pemohon', 'Pelapor Filter Laporan');
+
+        $oldestFtiReport = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'FTI',
+            'nama_barang' => 'Printer FTI Lama',
+            'lokasi' => 'Ruang Administrasi FTI',
+            'deskripsi' => 'Printer membutuhkan pemeriksaan.',
+            'tgl_lapor' => '2026-09-01',
+            'urgensi' => 'normal',
+            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+        ]);
+
+        $newestFtiReport = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'FTI',
+            'nama_barang' => 'Monitor FTI Baru',
+            'lokasi' => 'Laboratorium FTI',
+            'deskripsi' => 'Monitor tidak menampilkan gambar.',
+            'tgl_lapor' => '2026-09-03',
+            'urgensi' => 'mendesak',
+            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+        ]);
+
+        LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'BAA',
+            'nama_barang' => 'AC BAA',
+            'lokasi' => 'Ruang BAA',
+            'deskripsi' => 'AC sudah selesai diperiksa.',
+            'tgl_lapor' => '2026-09-04',
+            'urgensi' => 'normal',
+            'laporan_status' => LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK,
+        ]);
+
+        $this->getJson('/api/v1/laporan-kerusakan?unit=FTI&status=menunggu_verifikasi&sort=terlama')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(4, 'meta.statuses')
+            ->assertJsonPath('data.0.laporan_id', $oldestFtiReport->laporan_id)
+            ->assertJsonPath('data.1.laporan_id', $newestFtiReport->laporan_id);
+
+        $this->getJson('/api/v1/laporan-kerusakan?unit=FTI&status=menunggu_verifikasi&sort=terbaru')
+            ->assertOk()
+            ->assertJsonPath('data.0.laporan_id', $newestFtiReport->laporan_id);
     }
 
     public function test_krt_incoming_endpoints_return_only_forwarded_reports_and_full_details(): void
@@ -96,22 +146,23 @@ class DamageReportApiTest extends TestCase
             'nama_pengaju' => 'Pelapor Detail KRT',
             'unit_pemohon' => 'Unit Detail KRT',
             'tgl_pengajuan' => '2026-09-01',
-            'alasan' => 'Penggantian barang rusak untuk unit.',
+            'alasan' => PermohonanPengadaan::ALASAN_PENGGANTIAN_BARANG_RUSAK,
             'estimasi_anggaran' => 5000000,
             'prioritas' => 'sedang',
-            'permohonan_status' => 'diproses_pembelian',
+            'permohonan_status' => 'diajukan',
         ]);
+
+        $incoming->update(['permohonan_id' => $linkedRequest->permohonan_id]);
 
         $converted = LaporanKerusakan::query()->create([
             'user_id' => $reporter->user_id,
-            'permohonan_id' => $linkedRequest->permohonan_id,
             'unit_pelapor' => 'Unit Detail KRT',
             'nama_barang' => 'AC Sudah Jadi Permohonan',
             'lokasi' => 'Ruang Unit Detail KRT',
             'deskripsi' => 'Laporan ini sudah menjadi permohonan pengadaan.',
             'tgl_lapor' => '2026-09-05',
             'urgensi' => 'mendesak',
-            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+            'laporan_status' => LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK,
             'diteruskan_ke_krt_at' => '2026-09-05 10:30:00',
         ]);
 
@@ -223,6 +274,131 @@ class DamageReportApiTest extends TestCase
             ->assertJsonPath('data.0.petugas', 'petugas.krt@example.test');
     }
 
+    public function test_head_can_convert_a_krt_verified_damage_report_into_the_biro_two_approval_flow(): void
+    {
+        $reporter = $this->createUser('Unit Pemohon', 'Pelapor Konversi');
+        $krt = $this->createUser('Unit KRT', 'Petugas Konversi KRT');
+        $logistics = $this->createUser('Unit Logistik & Inventaris', 'Logistik Konversi');
+        $head = $this->createUser('Kepala Biro 2', 'Kepala Konversi');
+
+        $report = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'unit_pelapor' => 'FTI',
+            'nama_barang' => 'Server Ruang Data',
+            'lokasi' => 'Ruang Server FTI',
+            'deskripsi' => 'Perangkat tidak dapat dinyalakan setelah pemeriksaan awal.',
+            'tgl_lapor' => '2026-09-06',
+            'urgensi' => 'mendesak',
+            'laporan_status' => LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK,
+            'diteruskan_ke_krt_at' => '2026-09-06 09:00:00',
+        ]);
+
+        VerifikasiKerusakan::query()->create([
+            'user_id' => $krt->user_id,
+            'laporan_id' => $report->laporan_id,
+            'hasil' => LaporanKerusakan::HASIL_RUSAK,
+            'catatan' => 'Komponen utama rusak dan unit perlu diganti.',
+            'verifikasi_tgl' => '2026-09-07',
+        ]);
+
+        $conversion = $this->actingAs($head)
+            ->postJson('/api/v1/laporan-kerusakan/'.$report->laporan_id.'/konversi-permohonan', [])
+            ->assertCreated()
+            ->assertJsonPath('data.status_code', 'diajukan')
+            ->assertJsonPath('data.can_decide', false)
+            ->assertJsonPath('data.requires_krt_verification', true)
+            ->assertJsonPath('data.krt_verification_status', 'terverifikasi_rusak')
+            ->assertJsonPath('data.barang', 'Server Ruang Data')
+            ->assertJsonPath('data.unit', 'FTI');
+
+        $requestId = $conversion->json('data.permohonan_id');
+
+        $this->assertDatabaseHas('laporan_kerusakan', [
+            'laporan_id' => $report->laporan_id,
+            'permohonan_id' => $requestId,
+        ]);
+        $this->assertDatabaseHas('permohonan_pengadaan', [
+            'permohonan_id' => $requestId,
+            'user_id' => $reporter->user_id,
+            'unit_pemohon' => 'FTI',
+            'permohonan_status' => 'diajukan',
+        ]);
+        $this->assertDatabaseHas('detail_barang_pengadaan', [
+            'permohonan_id' => $requestId,
+            'nama_barang' => 'Server Ruang Data',
+            'detail_jumlah' => 1,
+        ]);
+
+        $this->postJson('/api/v1/laporan-kerusakan/'.$report->laporan_id.'/konversi-permohonan', [])
+            ->assertStatus(409);
+
+        $this->actingAs($logistics)
+            ->postJson('/api/v1/permohonan-pengadaan/'.$requestId.'/approval', [
+                'keputusan' => 'approve',
+            ])->assertOk()
+            ->assertJsonPath('data.status_code', 'menunggu_approval_kepala_biro_2');
+
+        $this->actingAs($head)
+            ->postJson('/api/v1/permohonan-pengadaan/'.$requestId.'/approval', [
+            'keputusan' => 'approve',
+        ])->assertOk()
+            ->assertJsonPath('data.status_code', 'disetujui');
+    }
+
+    public function test_krt_verification_gates_damage_requests_and_rejects_unverified_damage_claims(): void
+    {
+        $reporter = $this->createUser('Unit Pemohon', 'Pelapor Syarat KRT');
+        $krt = $this->createUser('Unit KRT', 'Petugas Syarat KRT');
+        $logistics = $this->createUser('Unit Logistik & Inventaris', 'Logistik Syarat KRT');
+
+        $damageRequest = $this->createProcurementRequest(
+            $reporter,
+            PermohonanPengadaan::ALASAN_PENGGANTIAN_BARANG_RUSAK
+        );
+        $damageReport = LaporanKerusakan::query()->create([
+            'user_id' => $reporter->user_id,
+            'permohonan_id' => $damageRequest->permohonan_id,
+            'unit_pelapor' => 'FTI',
+            'nama_barang' => 'Monitor Lama',
+            'lokasi' => 'Ruang Administrasi FTI',
+            'deskripsi' => 'Monitor diduga rusak.',
+            'tgl_lapor' => '2026-09-08',
+            'urgensi' => 'normal',
+            'laporan_status' => LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+            'diteruskan_ke_krt_at' => '2026-09-08 09:00:00',
+        ]);
+
+        $this->actingAs($logistics)
+            ->postJson('/api/v1/permohonan-pengadaan/'.$damageRequest->permohonan_id.'/approval', [
+                'keputusan' => 'approve',
+            ])->assertStatus(409)
+            ->assertJsonPath(
+                'message',
+                'Permohonan penggantian barang rusak belum diverifikasi rusak oleh Unit KRT.'
+            );
+
+        $this->actingAs($krt)
+            ->postJson('/api/v1/laporan-kerusakan/'.$damageReport->laporan_id.'/verifikasi', [
+                'hasil' => 'tidak_rusak',
+                'catatan' => 'Barang masih berfungsi normal setelah diuji.',
+                'verifikasi_tgl' => '2026-09-09',
+            ])->assertOk()
+            ->assertJsonPath('data.status_code', 'tidak_rusak');
+
+        $this->assertDatabaseHas('permohonan_pengadaan', [
+            'permohonan_id' => $damageRequest->permohonan_id,
+            'permohonan_status' => 'ditolak',
+        ]);
+
+        $normalRequest = $this->createProcurementRequest($reporter, 'Barang baru');
+
+        $this->actingAs($logistics)
+            ->postJson('/api/v1/permohonan-pengadaan/'.$normalRequest->permohonan_id.'/approval', [
+                'keputusan' => 'approve',
+            ])->assertOk()
+            ->assertJsonPath('data.status_code', 'menunggu_approval_kepala_biro_2');
+    }
+
     public function test_report_validation_and_forward_transition_are_enforced(): void
     {
         Storage::fake('public');
@@ -270,6 +446,20 @@ class DamageReportApiTest extends TestCase
             'role_id' => $role->role_id,
             'email' => strtolower(str_replace(' ', '.', $name)).'@example.test',
             'password' => 'password',
+        ]);
+    }
+
+    private function createProcurementRequest(User $user, string $reason): PermohonanPengadaan
+    {
+        return PermohonanPengadaan::query()->create([
+            'user_id' => $user->user_id,
+            'nama_pengaju' => 'Unit Pengujian',
+            'unit_pemohon' => 'FTI',
+            'tgl_pengajuan' => '2026-09-08',
+            'alasan' => $reason,
+            'estimasi_anggaran' => 5000000,
+            'prioritas' => 'sedang',
+            'permohonan_status' => 'diajukan',
         ]);
     }
 

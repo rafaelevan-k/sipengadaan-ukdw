@@ -18,6 +18,8 @@ export interface DamageReportItem {
   tanggal_iso: string | null
   urgensi: string
   urgensi_code: string
+  prioritas?: string
+  prioritas_code?: string
   laporan_status: string
   status: string
   status_laporan: string
@@ -87,7 +89,6 @@ export interface DamageReportSummary {
   perlu_pengecekan_ulang: number
   terverifikasi_rusak: number
   tidak_rusak: number
-  ditutup: number
   jadi_permohonan: number
   aktif: number
   total: number
@@ -144,6 +145,12 @@ interface ReportResponse {
   data: DamageReportItem
 }
 
+interface ConversionResponse {
+  data: {
+    permohonan_id: number
+  }
+}
+
 interface DashboardResponse {
   data: {
     request_summary: DamageReportSummary
@@ -165,6 +172,7 @@ interface ReportFilters {
   status?: string
   unit?: string
   urgensi?: string
+  sort?: 'terbaru' | 'terlama'
   page?: number
   limit?: number
 }
@@ -207,6 +215,7 @@ export const useKrtStore = defineStore('krt', () => {
   const detailLoading = ref(false)
   const historyLoading = ref(false)
   const saving = ref(false)
+  const converting = ref(false)
   const error = ref<string | null>(null)
   const validationErrors = ref<Record<string, string[]>>({})
   const hasIncomingReports = computed(() => reports.value.length > 0)
@@ -394,6 +403,28 @@ export const useKrtStore = defineStore('krt', () => {
     }
   }
 
+  const convertToProcurementRequest = async (reportId: number): Promise<number | null> => {
+    if (converting.value) return null
+
+    converting.value = true
+    error.value = null
+    validationErrors.value = {}
+
+    try {
+      const response = await postJson<ConversionResponse>(
+        `/api/v1/laporan-kerusakan/${reportId}/konversi-permohonan`,
+        {},
+      )
+
+      return response.data.permohonan_id
+    } catch (cause) {
+      handleMutationError(cause, 'Laporan kerusakan gagal dikonversi menjadi permohonan.')
+      return null
+    } finally {
+      converting.value = false
+    }
+  }
+
   return {
     reports,
     history,
@@ -404,6 +435,7 @@ export const useKrtStore = defineStore('krt', () => {
     detailLoading,
     historyLoading,
     saving,
+    converting,
     error,
     validationErrors,
     hasIncomingReports,
@@ -415,5 +447,6 @@ export const useKrtStore = defineStore('krt', () => {
     createReport,
     verifyReport,
     forwardToKrt,
+    convertToProcurementRequest,
   }
 })

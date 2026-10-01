@@ -140,7 +140,6 @@ class KrtDashboardService
                 0
             ),
             'tidak_rusak' => (int) $statusCounts->get(LaporanKerusakan::STATUS_TIDAK_RUSAK, 0),
-            'ditutup' => (int) $statusCounts->get(LaporanKerusakan::STATUS_DITUTUP, 0),
             'selesai_verifikasi' => $requests->count() - (int) $active,
         ];
     }
@@ -155,6 +154,7 @@ class KrtDashboardService
         $mainItem = $request->detailBarangPengadaan->first();
         $requestStatus = $request->statusNormal();
         $reportStatus = $this->reportStatus($request);
+        $priority = $request->prioritasNormal();
         $details = $request->detailBarangPengadaan
             ->map(fn ($detail): array => [
                 'detail_id' => $detail->detail_id,
@@ -199,6 +199,8 @@ class KrtDashboardService
             'deskripsi' => $report->deskripsi,
             'urgensi' => $reportData['urgensi'],
             'urgensi_code' => $reportData['urgensi_code'],
+            'prioritas' => ucfirst($priority),
+            'prioritas_code' => $priority,
             'status' => $this->reportStatusLabel($reportStatus),
             'status_code' => $reportStatus,
             'laporan_status' => $reportStatus,
@@ -232,7 +234,6 @@ class KrtDashboardService
             LaporanKerusakan::STATUS_PERLU_PENGECEKAN_ULANG => 'Perlu Pengecekan Ulang',
             LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK => 'Terverifikasi Rusak',
             LaporanKerusakan::STATUS_TIDAK_RUSAK => 'Tidak Rusak',
-            LaporanKerusakan::STATUS_DITUTUP => 'Ditutup',
             default => ucfirst(str_replace('_', ' ', $status)),
         };
     }

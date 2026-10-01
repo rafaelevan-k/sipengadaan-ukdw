@@ -115,7 +115,7 @@
             <tr class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50">
               <th class="px-6 py-4">ID / Unit Pelapor</th>
               <th class="px-6 py-4">Barang & Lokasi</th>
-              <th class="px-6 py-4">Tanggal & Urgensi</th>
+              <th class="px-6 py-4">Tanggal & Prioritas</th>
               <th class="px-6 py-4 text-center">Status</th>
               <th class="px-6 py-4 text-center">Aksi</th>
             </tr>
@@ -135,8 +135,8 @@
               </td>
               <td class="px-6 py-4">
                 <p class="text-gray-600">{{ item.tanggal }}</p>
-                <span class="inline-block mt-1 px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getUrgensiClass(item.urgensi)">
-                  {{ item.urgensi }}
+                <span class="inline-block mt-1 px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getPriorityClass(displayPriority(item))">
+                  {{ displayPriority(item) }}
                 </span>
               </td>
               <td class="px-6 py-4 text-center">
@@ -171,7 +171,7 @@
           </div>
           <div class="flex justify-between items-center text-xs mb-4">
             <p class="text-gray-500">{{ item.tanggal }}</p>
-            <span class="px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getUrgensiClass(item.urgensi)">{{ item.urgensi }}</span>
+            <span class="px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getPriorityClass(displayPriority(item))">{{ displayPriority(item) }}</span>
           </div>
           <button @click="openModal(item)" class="w-full bg-[#2F6B3F] hover:bg-[#1e4a2a] active:bg-[#15301c] text-white px-4 py-2.5 rounded-sm text-sm font-bold transition-all shadow-sm">
             Lihat Detail
@@ -250,9 +250,9 @@
                     <p class="font-bold text-gray-800">{{ selectedItem.tanggal }}</p>
                   </div>
                   <div>
-                    <p class="text-gray-500 text-xs mb-1 uppercase tracking-wider font-bold">Urgensi</p>
-                    <span class="inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getUrgensiClass(selectedItem.urgensi)">
-                      {{ selectedItem.urgensi }}
+                    <p class="text-gray-500 text-xs mb-1 uppercase tracking-wider font-bold">Prioritas</p>
+                    <span class="inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getPriorityClass(displayPriority(selectedItem))">
+                      {{ displayPriority(selectedItem) }}
                     </span>
                   </div>
                 </div>
@@ -616,9 +616,13 @@ const confirmSubmit = async () => {
 const fileName = (path) => path.split(/[\\/]/).pop() || path;
 
 
-const getUrgensiClass = (urgensi) => {
-  switch (urgensi) {
+const displayPriority = (item) => item?.prioritas || item?.urgensi || 'Rendah';
+
+const getPriorityClass = (priority) => {
+  switch (priority) {
+    case 'Tinggi':
     case 'Mendesak': return 'bg-rose-50 text-rose-700 border border-rose-200';
+    case 'Sedang':
     case 'Normal': return 'bg-blue-50 text-blue-700 border border-blue-200';
     case 'Rendah': return 'bg-gray-50 text-gray-700 border border-gray-200';
     default: return 'bg-gray-50 text-gray-700 border border-gray-200';

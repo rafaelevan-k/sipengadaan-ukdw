@@ -177,7 +177,7 @@ class KepalaBiro2DemoSeeder extends Seeder
                 'description' => 'Scanner sempat mengalami error saat menarik kertas dan sudah diperiksa oleh teknisi.',
                 'days_ago' => 14,
                 'urgency' => 'rendah',
-                'status' => 'ditutup',
+                'status' => 'tidak_rusak',
                 'request' => null,
                 'verification' => ['result' => 'tidak_rusak', 'note' => 'Roller dibersihkan dan sensor dikalibrasi. Perangkat kembali beroperasi normal.', 'days_ago' => 12],
             ],

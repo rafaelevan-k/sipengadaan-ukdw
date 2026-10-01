@@ -2,6 +2,7 @@
 
 namespace App\Services\Procurement;
 
+use App\Models\DetailBarangPengadaan;
 use App\Models\LaporanKerusakan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -35,7 +36,6 @@ class DamageReportService
         ],
         'terverifikasi_rusak' => ['terverifikasi_rusak', 'Terverifikasi Rusak', 'rusak'],
         'tidak_rusak' => ['tidak_rusak', 'Tidak Rusak'],
-        'ditutup' => ['ditutup', 'Ditutup'],
     ];
 
     /**
@@ -46,7 +46,6 @@ class DamageReportService
         'perlu_pengecekan_ulang' => 'Perlu Pengecekan Ulang',
         'terverifikasi_rusak' => 'Terverifikasi Rusak',
         'tidak_rusak' => 'Tidak Rusak',
-        'ditutup' => 'Ditutup',
     ];
 
     /**
@@ -111,10 +110,10 @@ class DamageReportService
     /**
      * Return the reports that are visible in the Unit KRT incoming queue.
      *
-     * A report is only an incoming KRT report after Biro 2 has forwarded it
-     * and before it has been converted into a procurement request.
-     * Keeping this constraint in the service prevents callers from having to
-     * reproduce the queue rules in the frontend.
+     * A report is an incoming KRT report after Biro 2 has forwarded it and
+     * while its verification is still active. Damage reports created from a
+     * procurement request remain in this queue because KRT's result is a
+     * prerequisite for that request's Biro 2 approval.
      *
      * @param  array<string, mixed>  $filters
      * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
@@ -126,8 +125,7 @@ class DamageReportService
             ? $requestedStatus
             : 'aktif';
         $query = $this->reportQuery($filters)
-            ->whereNotNull('diteruskan_ke_krt_at')
-            ->whereNull('permohonan_id');
+            ->whereNotNull('diteruskan_ke_krt_at');
         $page = max((int) ($filters['page'] ?? 1), 1);
         $limit = min(max((int) ($filters['limit'] ?? 10), 1), 100);
         $total = (clone $query)->count();
@@ -170,8 +168,7 @@ class DamageReportService
     public function isVisibleInKrtQueue(LaporanKerusakan $report): bool
     {
         return $this->isForwardedToKrt($report)
-            && in_array($report->statusNormal(), LaporanKerusakan::STATUS_AKTIF, true)
-            && $report->permohonan_id === null;
+            && in_array($report->statusNormal(), LaporanKerusakan::STATUS_AKTIF, true);
     }
 
     /**
@@ -283,6 +280,12 @@ class DamageReportService
 
                     if (blank($linkedRequest->unit_pemohon)) {
                         throw new DomainException('Permohonan belum memiliki unit pemohon.');
+                    }
+
+                    if (! $linkedRequest->requiresKrtDamageVerification()) {
+                        throw new DomainException(
+                            'Laporan kerusakan hanya dapat ditautkan ke permohonan penggantian barang rusak.'
+                        );
                     }
                 }
 
@@ -406,6 +409,35 @@ class DamageReportService
                 },
             ]);
 
+            if ($result === LaporanKerusakan::HASIL_TIDAK_RUSAK
+                && $lockedReport->permohonan_id !== null) {
+                $linkedRequest = PermohonanPengadaan::query()
+                    ->lockForUpdate()
+                    ->find($lockedReport->permohonan_id);
+
+                if ($linkedRequest instanceof PermohonanPengadaan
+                    && $linkedRequest->requiresKrtDamageVerification()
+                    && in_array($linkedRequest->statusNormal(), [
+                        'diajukan',
+                        'menunggu_verifikasi_biro_2',
+                        'menunggu_approval_kepala_biro_2',
+                    ], true)) {
+                    $linkedRequest->update(['permohonan_status' => 'ditolak']);
+
+                    $this->auditLog->record([
+                        'user_id' => $actorId,
+                        'actor_name' => auth()->user()?->email ?? 'Unit KRT',
+                        'actor_role' => auth()->user()?->role?->role_name ?? 'Unit KRT',
+                        'module' => 'permohonan',
+                        'action' => 'reject',
+                        'action_label' => 'menolak permohonan otomatis berdasarkan verifikasi KRT',
+                        'reference' => $linkedRequest->kodePermohonan(),
+                        'description' => $linkedRequest->kodePermohonan()
+                            .' â†’ ditolak karena KRT menyatakan barang tidak rusak',
+                    ]);
+                }
+            }
+
             $resultLabel = match ($result) {
                 'rusak' => 'rusak',
                 'tidak_rusak' => 'tidak rusak',
@@ -432,6 +464,109 @@ class DamageReportService
     }
 
     /**
+     * Convert a KRT-verified damage report into a procurement request that is
+     * ready to enter the normal Biro 2 approval flow.
+     */
+    public function convertToProcurementRequest(LaporanKerusakan $report): PermohonanPengadaan
+    {
+        return DB::transaction(function () use ($report): PermohonanPengadaan {
+            $lockedReport = LaporanKerusakan::query()
+                ->with(['user.role', 'verifikasiKerusakan.user'])
+                ->lockForUpdate()
+                ->findOrFail($report->laporan_id);
+
+            if ($lockedReport->permohonan_id !== null) {
+                throw new DomainException('Laporan kerusakan ini sudah dikonversi menjadi permohonan pengadaan.');
+            }
+
+            if ($lockedReport->statusNormal() !== LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK) {
+                throw new DomainException('Hanya laporan yang telah diverifikasi rusak oleh KRT yang dapat dikonversi.');
+            }
+
+            $verification = $lockedReport->verifikasiKerusakan
+                ->sortByDesc('verifikasi_id')
+                ->first(fn (VerifikasiKerusakan $item): bool => $item->hasilNormal() === LaporanKerusakan::HASIL_RUSAK);
+
+            if (! $verification instanceof VerifikasiKerusakan) {
+                throw new DomainException('Hasil verifikasi KRT untuk laporan kerusakan ini tidak ditemukan.');
+            }
+
+            $reporter = $lockedReport->user;
+
+            if (! $reporter instanceof User) {
+                throw new DomainException('Pelapor laporan kerusakan tidak ditemukan.');
+            }
+
+            $unit = trim((string) $lockedReport->unit_pelapor);
+            $unit = $unit !== '' ? $unit : $reporter->email;
+            $reportCode = $this->reportCode($lockedReport);
+            $verificationNote = trim((string) $verification->catatan);
+            $priority = match ($lockedReport->urgensiNormal()) {
+                LaporanKerusakan::URGENSI_MENDESAK => PermohonanPengadaan::PRIORITAS_TINGGI,
+                LaporanKerusakan::URGENSI_RENDAH => PermohonanPengadaan::PRIORITAS_RENDAH,
+                default => PermohonanPengadaan::PRIORITAS_SEDANG,
+            };
+            $damageDescription = 'Penggantian '.$lockedReport->nama_barang.' berdasarkan laporan kerusakan '.$reportCode.'. '
+                .$lockedReport->deskripsi;
+            $note = $damageDescription.' Dikonversi dari '.$reportCode
+                .' setelah verifikasi KRT menyatakan barang rusak.';
+
+            if ($verificationNote !== '') {
+                $note .= ' Catatan KRT: '.$verificationNote;
+            }
+
+            $request = PermohonanPengadaan::query()->create([
+                'user_id' => $reporter->user_id,
+                'nama_pengaju' => Role::labelForUnit($unit)
+                    ?? $reporter->role?->role_name
+                    ?? 'Unit Pemohon',
+                'unit_pemohon' => $unit,
+                'tgl_pengajuan' => now()->toDateString(),
+                'alasan' => PermohonanPengadaan::ALASAN_PENGGANTIAN_BARANG_RUSAK,
+                'tanggal_tor_kas_bon_permintaan' => $lockedReport->tgl_lapor?->toDateString(),
+                'nama_kegiatan' => 'Penggantian barang rusak',
+                'tanggal_dibutuhkan' => now()->toDateString(),
+                'tujuan_pengiriman' => $lockedReport->lokasi,
+                'catatan' => $note,
+                'estimasi_anggaran' => 0,
+                'prioritas' => $priority,
+                'permohonan_status' => 'diajukan',
+            ]);
+
+            DetailBarangPengadaan::query()->create([
+                'permohonan_id' => $request->permohonan_id,
+                'nama_barang' => $lockedReport->nama_barang,
+                'detail_jumlah' => 1,
+                'unit_desc' => 'Unit',
+                'satuan' => 'Unit',
+                'harga_satuan' => 0,
+                'spesifikasi' => 'Lokasi: '.($lockedReport->lokasi ?: '-').'. '.$lockedReport->deskripsi,
+                'catatan' => $verificationNote !== '' ? $verificationNote : null,
+            ]);
+
+            $lockedReport->update(['permohonan_id' => $request->permohonan_id]);
+
+            $this->auditLog->record([
+                'user_id' => auth()->id(),
+                'actor_name' => auth()->user()?->email ?? 'Kepala Biro 2',
+                'actor_role' => auth()->user()?->role?->role_name ?? 'Kepala Biro 2',
+                'module' => 'kerusakan',
+                'action' => 'process',
+                'action_label' => 'mengonversi laporan kerusakan menjadi permohonan pengadaan',
+                'reference' => $request->kodePermohonan(),
+                'description' => $reportCode.' → '.$request->kodePermohonan(),
+            ]);
+
+            return $request->load([
+                'user.role',
+                'detailBarangPengadaan',
+                'approvalPengadaan.user',
+                'laporanKerusakan',
+            ]);
+        });
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function reportData(LaporanKerusakan $report): array
@@ -445,6 +580,8 @@ class DamageReportService
 
         $status = $report->statusNormal();
         $hasRequest = $report->permohonan_id !== null;
+        $linkedRequestStatus = $report->permohonanPengadaan?->statusNormal();
+        $priority = $this->priorityForReport($report);
         $latestVerification = $report->verifikasiKerusakan
             ->sortByDesc('verifikasi_id')
             ->first();
@@ -465,11 +602,18 @@ class DamageReportService
             'tanggal_iso' => $report->tgl_lapor?->toDateString(),
             'urgensi' => self::URGENCY_LABELS[$report->urgensiNormal()] ?? 'Normal',
             'urgensi_code' => $report->urgensiNormal(),
+            // Linked procurement requests are the canonical source for the
+            // priority shown by KRT, Logistik, and Kepala Biro 2. The report
+            // urgency remains available for standalone/legacy reports.
+            'prioritas' => ucfirst($priority),
+            'prioritas_code' => $priority,
             'laporan_status' => $status,
-            'status' => $hasRequest ? 'Jadi Permohonan' : (self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status))),
+            'status' => $hasRequest && $linkedRequestStatus === 'ditolak'
+                ? 'Permohonan Ditolak'
+                : (self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status))),
             'status_laporan' => self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status)),
             'status_code' => $status,
-            'convertible' => $status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK && ! $hasRequest,
+            'convertible' => $status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK,
             'permohonan_id' => $report->permohonan_id,
             'permohonan_code' => $report->permohonanPengadaan?->kodePermohonan(),
             'foto_file' => $report->foto_file,
@@ -513,6 +657,8 @@ class DamageReportService
             'tujuan_pengiriman' => $request->tujuan_pengiriman,
             'kode_budget_coa' => $request->kode_budget_coa,
             'estimasi_anggaran' => (int) $request->estimasi_anggaran,
+            'prioritas' => ucfirst($request->prioritasNormal()),
+            'prioritas_code' => $request->prioritasNormal(),
             'status' => $this->requestStatusLabel($status),
             'status_code' => $status,
             'detail_barang' => $request->detailBarangPengadaan
@@ -584,7 +730,6 @@ class DamageReportService
         return $this->buildSummary(LaporanKerusakan::query()
             ->whereNotNull('diteruskan_ke_krt_at')
             ->whereIn('laporan_status', $this->statusVariants(LaporanKerusakan::STATUS_AKTIF))
-            ->whereNull('permohonan_id')
             ->get(['laporan_status', 'permohonan_id']));
     }
 
@@ -600,7 +745,6 @@ class DamageReportService
             'perlu_pengecekan_ulang' => 0,
             'terverifikasi_rusak' => 0,
             'tidak_rusak' => 0,
-            'ditutup' => 0,
             'jadi_permohonan' => 0,
             'aktif' => 0,
             'total' => $reports->count(),
@@ -609,12 +753,14 @@ class DamageReportService
         foreach ($reports as $report) {
             $status = $this->normaliseStatus((string) $report->laporan_status);
 
-            if ($report->permohonan_id !== null) {
-                $summary['jadi_permohonan']++;
-            } elseif ($status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK) {
+            if ($status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK) {
                 $summary['terverifikasi_rusak']++;
             } elseif (array_key_exists($status, $summary)) {
                 $summary[$status]++;
+            }
+
+            if ($report->permohonan_id !== null) {
+                $summary['jadi_permohonan']++;
             }
 
             if (in_array($status, LaporanKerusakan::STATUS_AKTIF, true)) {
@@ -691,7 +837,6 @@ class DamageReportService
         return LaporanKerusakan::query()
             ->whereNotNull('diteruskan_ke_krt_at')
             ->whereIn('laporan_status', $this->statusVariants(LaporanKerusakan::STATUS_AKTIF))
-            ->whereNull('permohonan_id')
             ->whereNotNull('unit_pelapor')
             ->where('unit_pelapor', '<>', '')
             ->distinct()
@@ -706,6 +851,8 @@ class DamageReportService
      */
     private function reportQuery(array $filters): Builder
     {
+        $sortDirection = ($filters['sort'] ?? 'terbaru') === 'terlama' ? 'asc' : 'desc';
+
         $query = LaporanKerusakan::query()
             ->with([
                 'user.role',
@@ -713,8 +860,8 @@ class DamageReportService
                 'permohonanPengadaan',
                 'permohonanPengadaan.detailBarangPengadaan',
             ])
-            ->orderByDesc('tgl_lapor')
-            ->orderByDesc('laporan_id');
+            ->orderBy('tgl_lapor', $sortDirection)
+            ->orderBy('laporan_id', $sortDirection);
 
         if (! empty($filters['status'])) {
             $status = $this->normaliseStatus((string) $filters['status']);
@@ -804,9 +951,11 @@ class DamageReportService
         $authenticatedUser = auth()->user();
 
         if ($authenticatedUser instanceof User) {
-            $expectedRole = $actor === 'krt' ? Role::UNIT_KRT : Role::UNIT_PEMOHON;
+            $allowedRoles = $actor === 'krt'
+                ? [Role::UNIT_KRT]
+                : [Role::UNIT_PEMOHON, Role::WAKIL_REKTOR_2];
 
-            if ($authenticatedUser->role?->code() !== $expectedRole) {
+            if (! in_array($authenticatedUser->role?->code(), $allowedRoles, true)) {
                 throw new DomainException('Role akun tidak sesuai untuk aktivitas laporan kerusakan ini.');
             }
 
@@ -852,7 +1001,7 @@ class DamageReportService
             'perlu pengecekan ulang', 'perlu_pengecekan_ulang' => 'perlu_pengecekan_ulang',
             'terverifikasi rusak', 'terverifikasi_rusak', 'rusak' => 'terverifikasi_rusak',
             'tidak rusak', 'tidak_rusak' => 'tidak_rusak',
-            'ditutup' => 'ditutup',
+            'ditutup' => 'tidak_rusak',
             'aktif' => 'aktif',
             'riwayat' => 'riwayat',
             default => str_replace(' ', '_', $normalised),
@@ -954,6 +1103,19 @@ class DamageReportService
             PermohonanPengadaan::PRIORITAS_TINGGI => LaporanKerusakan::URGENSI_MENDESAK,
             PermohonanPengadaan::PRIORITAS_RENDAH => LaporanKerusakan::URGENSI_RENDAH,
             default => LaporanKerusakan::URGENSI_NORMAL,
+        };
+    }
+
+    private function priorityForReport(LaporanKerusakan $report): string
+    {
+        if ($report->permohonanPengadaan instanceof PermohonanPengadaan) {
+            return $report->permohonanPengadaan->prioritasNormal();
+        }
+
+        return match ($report->urgensiNormal()) {
+            LaporanKerusakan::URGENSI_MENDESAK => PermohonanPengadaan::PRIORITAS_TINGGI,
+            LaporanKerusakan::URGENSI_RENDAH => PermohonanPengadaan::PRIORITAS_RENDAH,
+            default => PermohonanPengadaan::PRIORITAS_SEDANG,
         };
     }
 

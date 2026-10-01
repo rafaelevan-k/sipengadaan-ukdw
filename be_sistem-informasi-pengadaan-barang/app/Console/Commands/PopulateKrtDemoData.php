@@ -55,10 +55,9 @@ class PopulateKrtDemoData extends Command
                     ? ($index % 5 === 0
                         ? LaporanKerusakan::STATUS_PERLU_PENGECEKAN_ULANG
                         : LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI)
-                    : match ($index % 3) {
+                    : match ($index % 2) {
                         0 => LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK,
-                        1 => LaporanKerusakan::STATUS_TIDAK_RUSAK,
-                        default => LaporanKerusakan::STATUS_DITUTUP,
+                        default => LaporanKerusakan::STATUS_TIDAK_RUSAK,
                     };
                 $request = null;
 
@@ -178,7 +177,7 @@ class PopulateKrtDemoData extends Command
                         'Barang dinyatakan rusak dan direkomendasikan untuk diproses melalui pengadaan pengganti.',
                         $reportDate->addDays(2)
                     );
-                } elseif (in_array($status, [LaporanKerusakan::STATUS_TIDAK_RUSAK, LaporanKerusakan::STATUS_DITUTUP], true)) {
+                } elseif ($status === LaporanKerusakan::STATUS_TIDAK_RUSAK) {
                     $this->upsertVerification(
                         $report,
                         $krt,

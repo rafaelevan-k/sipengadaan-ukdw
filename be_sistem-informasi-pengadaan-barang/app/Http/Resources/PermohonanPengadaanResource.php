@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ApprovalPengadaan;
+use App\Models\LaporanKerusakan;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -14,10 +15,13 @@ class PermohonanPengadaanResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $this->resource->loadMissing(['laporanKerusakan.verifikasiKerusakan']);
         $mainItem = $this->detailBarangPengadaan->first();
+        $damageReport = $this->laporanKerusakan;
         $sla = $this->ringkasanSla();
         $status = $this->statusNormal();
-        $decision = $this->decisionMetadata($request, $status);
+        $krtVerification = $this->krtVerificationMetadata();
+        $decision = $this->decisionMetadata($request, $status, $krtVerification);
 
         return [
             'permohonan_id' => $this->permohonan_id,
@@ -41,6 +45,10 @@ class PermohonanPengadaanResource extends JsonResource
             'anggaran' => 'Rp '.number_format((int) $this->estimasi_anggaran, 0, ',', '.'),
             'estimasi_anggaran' => (int) $this->estimasi_anggaran,
             'requires_wr2_approval' => $this->requiresWr2Approval(),
+            'requires_krt_verification' => $krtVerification['required'],
+            'krt_verification_status' => $krtVerification['status'],
+            'krt_verification_label' => $krtVerification['label'],
+            'krt_verification_note' => $krtVerification['note'],
             'lampiran_file' => $this->lampiran_file,
             'lampiran_url' => $this->lampiran_file
                 ? '/api/v1/permohonan-pengadaan/'.$this->permohonan_id.'/lampiran'
@@ -63,9 +71,19 @@ class PermohonanPengadaanResource extends JsonResource
             'can_decide' => $decision['can_decide'],
             'decision_role' => $decision['role'],
             'available_decisions' => $decision['decisions'],
+            'laporan_kerusakan' => $damageReport
+                ? [
+                    'laporan_id' => $damageReport->laporan_id,
+                    'nama_barang' => $damageReport->nama_barang,
+                    'lokasi' => $damageReport->lokasi,
+                    'deskripsi' => $damageReport->deskripsi,
+                    'tanggal' => $damageReport->tgl_lapor?->toDateString(),
+                ]
+                : null,
             'detail_barang' => $this->detailBarangPengadaan->map(fn ($detail): array => [
                 'detail_id' => $detail->detail_id,
                 'nama_barang' => $detail->nama_barang,
+                'kategori_barang' => $detail->kategori_barang,
                 'jumlah' => $detail->detail_jumlah,
                 'satuan' => $detail->satuan,
                 'unit_desc' => $detail->unit_desc,
@@ -97,7 +115,11 @@ class PermohonanPengadaanResource extends JsonResource
      *
      * @return array{can_decide: bool, role: string|null, decisions: array<int, string>}
      */
-    private function decisionMetadata(Request $request, string $status): array
+    /**
+     * @param  array{required: bool, verified: bool, status: string|null, label: string|null, note: string|null}  $krtVerification
+     * @return array{can_decide: bool, role: string|null, decisions: array<int, string>}
+     */
+    private function decisionMetadata(Request $request, string $status, array $krtVerification): array
     {
         $role = $request->user()?->role?->code();
         $decisionRole = match ($status) {
@@ -107,12 +129,52 @@ class PermohonanPengadaanResource extends JsonResource
             default => null,
         };
         $canDecide = $decisionRole !== null
-            && ($role === Role::ADMIN || $role === $decisionRole);
+            && ($role === Role::ADMIN || $role === $decisionRole)
+            && (! $krtVerification['required'] || $krtVerification['verified']);
 
         return [
             'can_decide' => $canDecide,
             'role' => $decisionRole,
             'decisions' => $canDecide ? ['approve', 'tolak', 'revisi'] : [],
+        ];
+    }
+
+    /**
+     * @return array{required: bool, verified: bool, status: string|null, label: string|null, note: string|null}
+     */
+    private function krtVerificationMetadata(): array
+    {
+        if (! $this->requiresKrtDamageVerification()) {
+            return [
+                'required' => false,
+                'verified' => true,
+                'status' => null,
+                'label' => null,
+                'note' => null,
+            ];
+        }
+
+        $report = $this->laporanKerusakan;
+        $status = $report?->statusNormal();
+        $latestVerification = $report?->verifikasiKerusakan
+            ?->sortByDesc('verifikasi_id')
+            ->first();
+        $verified = $status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK
+            && $latestVerification?->hasilNormal() === LaporanKerusakan::HASIL_RUSAK;
+
+        return [
+            'required' => true,
+            'verified' => $verified,
+            'status' => $status,
+            'label' => match ($status) {
+                LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK => 'Terverifikasi rusak oleh Unit KRT',
+                LaporanKerusakan::STATUS_TIDAK_RUSAK => 'Unit KRT menyatakan barang tidak rusak',
+                LaporanKerusakan::STATUS_PERLU_PENGECEKAN_ULANG => 'Perlu pengecekan ulang oleh Unit KRT',
+                LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI => 'Menunggu verifikasi Unit KRT',
+                null => 'Belum ada laporan kerusakan',
+                default => 'Menunggu verifikasi Unit KRT',
+            },
+            'note' => $latestVerification?->catatan,
         ];
     }
 

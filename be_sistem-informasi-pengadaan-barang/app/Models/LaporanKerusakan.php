@@ -16,8 +16,6 @@ class LaporanKerusakan extends Model
 
     public const STATUS_TIDAK_RUSAK = 'tidak_rusak';
 
-    public const STATUS_DITUTUP = 'ditutup';
-
     public const HASIL_RUSAK = 'rusak';
 
     public const HASIL_TIDAK_RUSAK = 'tidak_rusak';
@@ -88,7 +86,10 @@ class LaporanKerusakan extends Model
             'perlu pengecekan ulang', 'perlu_pengecekan_ulang' => self::STATUS_PERLU_PENGECEKAN_ULANG,
             'terverifikasi rusak', 'terverifikasi_rusak', 'rusak' => self::STATUS_TERVERIFIKASI_RUSAK,
             'tidak rusak', 'tidak_rusak' => self::STATUS_TIDAK_RUSAK,
-            'ditutup' => self::STATUS_DITUTUP,
+            // Data lama dengan status ini dinormalisasi melalui migrasi. Tetap
+            // dipetakan agar instalasi yang belum dimigrasikan tidak menampilkan
+            // status kelima kepada pengguna.
+            'ditutup' => self::STATUS_TIDAK_RUSAK,
             default => strtolower(trim((string) $this->laporan_status)),
         };
     }

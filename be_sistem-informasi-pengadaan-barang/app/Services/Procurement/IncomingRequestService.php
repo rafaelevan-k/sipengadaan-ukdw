@@ -3,6 +3,7 @@
 namespace App\Services\Procurement;
 
 use App\Models\ApprovalPengadaan;
+use App\Models\LaporanKerusakan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\User;
@@ -154,6 +155,10 @@ class IncomingRequestService
                     'Permohonan pada tahap ini tidak dapat diproses oleh %s.',
                     $this->decisionRoleLabel($decisionRole)
                 ));
+            }
+
+            if (! $legacyMode) {
+                $this->ensureKrtDamageVerificationIfRequired($lockedRequest);
             }
 
             if ($approvalLevel === ApprovalPengadaan::LEVEL_KEPALA_BIRO_2
@@ -427,12 +432,41 @@ class IncomingRequestService
             ->exists();
     }
 
+    private function ensureKrtDamageVerificationIfRequired(PermohonanPengadaan $request): void
+    {
+        if (! $request->requiresKrtDamageVerification()) {
+            return;
+        }
+
+        $hasVerifiedDamageReport = $request->laporanKerusakan()
+            ->whereIn('laporan_status', [
+                LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK,
+                'Terverifikasi Rusak',
+                'rusak',
+            ])
+            ->whereHas('verifikasiKerusakan', function (Builder $query): void {
+                $query->whereIn('hasil', [
+                    LaporanKerusakan::HASIL_RUSAK,
+                    'Terverifikasi Rusak',
+                    'terverifikasi_rusak',
+                ]);
+            })
+            ->exists();
+
+        if (! $hasVerifiedDamageReport) {
+            throw new DomainException(
+                'Permohonan penggantian barang rusak belum diverifikasi rusak oleh Unit KRT.'
+            );
+        }
+    }
+
     private function queryDenganRelasi(): Builder
     {
         return PermohonanPengadaan::query()->with([
             'user',
             'detailBarangPengadaan',
             'approvalPengadaan.user',
+            'laporanKerusakan.verifikasiKerusakan',
         ]);
     }
 

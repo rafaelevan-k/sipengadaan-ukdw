@@ -74,11 +74,42 @@ class KrtDashboardApiTest extends TestCase
             ->assertJsonPath('data.request_summary.selesai_verifikasi', 1);
     }
 
+    public function test_krt_priority_uses_the_linked_procurement_request_as_the_source_of_truth(): void
+    {
+        $krt = $this->createUser(Role::UNIT_KRT, 'Petugas Prioritas KRT');
+        $request = $this->createDamageRequest(
+            'Penggantian barang rusak',
+            'Monitor Prioritas Sedang',
+            LaporanKerusakan::STATUS_MENUNGGU_VERIFIKASI,
+            true,
+            PermohonanPengadaan::PRIORITAS_SEDANG,
+            LaporanKerusakan::URGENSI_RENDAH,
+        );
+
+        // The persisted report can contain an old urgency value. KRT must
+        // display the canonical priority from the linked procurement request.
+        $this->actingAs($krt)
+            ->getJson('/api/v1/krt/laporan-masuk')
+            ->assertOk()
+            ->assertJsonPath('data.0.permohonan_id', $request->permohonan_id)
+            ->assertJsonPath('data.0.prioritas', 'Sedang')
+            ->assertJsonPath('data.0.prioritas_code', PermohonanPengadaan::PRIORITAS_SEDANG);
+
+        $this->actingAs($krt)
+            ->getJson('/api/v1/dashboard/krt')
+            ->assertOk()
+            ->assertJsonPath('data.recent_requests.0.permohonan_id', $request->permohonan_id)
+            ->assertJsonPath('data.recent_requests.0.prioritas', 'Sedang')
+            ->assertJsonPath('data.recent_requests.0.prioritas_code', PermohonanPengadaan::PRIORITAS_SEDANG);
+    }
+
     private function createDamageRequest(
         string $reason,
         string $item,
         string $reportStatus,
         bool $forwarded,
+        string $priority = PermohonanPengadaan::PRIORITAS_SEDANG,
+        string $urgency = LaporanKerusakan::URGENSI_NORMAL,
     ): PermohonanPengadaan {
         $unit = 'Unit Dashboard KRT '.uniqid();
         $reporter = $this->createUser(Role::UNIT_PEMOHON, 'Pemohon '.uniqid(), $unit);
@@ -89,7 +120,7 @@ class KrtDashboardApiTest extends TestCase
             'tgl_pengajuan' => now()->toDateString(),
             'alasan' => $reason,
             'estimasi_anggaran' => 1000000,
-            'prioritas' => 'sedang',
+            'prioritas' => $priority,
             'permohonan_status' => 'diajukan',
         ]);
 
@@ -111,7 +142,7 @@ class KrtDashboardApiTest extends TestCase
             'lokasi' => 'Ruang Pengujian',
             'deskripsi' => 'Barang mengalami kerusakan.',
             'tgl_lapor' => now()->toDateString(),
-            'urgensi' => 'normal',
+            'urgensi' => $urgency,
             'laporan_status' => $reportStatus,
             'diteruskan_ke_krt_at' => $forwarded ? now() : null,
         ]);

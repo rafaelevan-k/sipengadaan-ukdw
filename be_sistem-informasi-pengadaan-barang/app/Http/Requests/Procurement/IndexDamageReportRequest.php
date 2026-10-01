@@ -21,6 +21,7 @@ class IndexDamageReportRequest extends FormRequest
             'status' => ['nullable', 'string', 'max:100'],
             'unit' => ['nullable', 'string', 'max:150'],
             'urgensi' => ['nullable', 'string', 'max:30'],
+            'sort' => ['nullable', 'string', 'in:terbaru,terlama'],
             'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];

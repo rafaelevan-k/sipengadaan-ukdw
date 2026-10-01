@@ -7,6 +7,7 @@ use App\Http\Requests\Procurement\IndexDamageReportRequest;
 use App\Http\Requests\Procurement\StoreDamageReportRequest;
 use App\Http\Requests\Procurement\VerifyDamageReportRequest;
 use App\Http\Resources\LaporanKerusakanResource;
+use App\Http\Resources\PermohonanPengadaanResource;
 use App\Models\LaporanKerusakan;
 use App\Services\Dashboard\KrtDashboardService;
 use App\Services\Procurement\DamageReportService;
@@ -86,6 +87,19 @@ class LaporanKerusakanController extends Controller
             return new LaporanKerusakanResource(
                 $service->reportData($service->verify($laporanKerusakan, $request->validated()))
             );
+        } catch (DomainException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
+    }
+
+    public function convertToProcurementRequest(
+        LaporanKerusakan $laporanKerusakan,
+        DamageReportService $service
+    ): JsonResponse {
+        try {
+            return (new PermohonanPengadaanResource(
+                $service->convertToProcurementRequest($laporanKerusakan)
+            ))->response()->setStatusCode(201);
         } catch (DomainException $exception) {
             return response()->json(['message' => $exception->getMessage()], 409);
         }
