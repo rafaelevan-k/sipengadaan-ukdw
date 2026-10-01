@@ -163,9 +163,6 @@
         <span class="h-1.5 w-2.5 bg-rose-500"></span
         ><span class="text-[11px] text-gray-500">Kritis (≥90%)</span>
       </div>
-      <span class="ml-auto text-[11px] text-gray-400"
-        >Penggunaan = realisasi ÷ total anggaran × 100%</span
-      >
     </footer>
 
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -281,7 +278,9 @@
                     >
                       <span class="min-w-0">
                         <span class="block truncate font-semibold">{{ unit.name }}</span>
-                        <span class="mt-0.5 block text-[10px] uppercase tracking-wider text-gray-400">
+                        <span
+                          class="mt-0.5 block text-[10px] uppercase tracking-wider text-gray-400"
+                        >
                           {{ unit.code }}
                         </span>
                       </span>
@@ -356,9 +355,7 @@
               </p>
             </div>
 
-            <div
-              class="sm:col-span-2 border border-emerald-100 bg-emerald-50/60 p-4"
-            >
+            <div class="sm:col-span-2 border border-emerald-100 bg-emerald-50/60 p-4">
               <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-700">
                 Perhitungan Otomatis
               </p>

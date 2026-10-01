@@ -5,9 +5,9 @@
       <div class="bg-white border-b border-gray-200 px-8 py-4">
         <div class="flex justify-between items-center">
           <div>
-            <h1 class="text-2xl font-light tracking-tight text-gray-900">Laporan Pengadaan</h1>
+            <h1 class="text-2xl font-light tracking-tight text-gray-900">Riwayat Pengadaan</h1>
             <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">
-              Laporan Seluruh Siklus Pengadaan yang Telah Selesai
+              Riwayat Seluruh Siklus Pengadaan yang Telah Selesai
             </p>
           </div>
           <div class="flex items-center gap-3">
@@ -347,18 +347,18 @@ const pagination = computed(
       to: null,
     },
 )
-const yearOptions = computed(
-  () => historyStore.meta?.filters.years?.length
+const yearOptions = computed(() =>
+  historyStore.meta?.filters.years?.length
     ? historyStore.meta.filters.years
     : [new Date().getFullYear(), new Date().getFullYear() - 1],
 )
-const categoryOptions = computed(
-  () => historyStore.meta?.filters.categories?.length
+const categoryOptions = computed(() =>
+  historyStore.meta?.filters.categories?.length
     ? historyStore.meta.filters.categories
     : fallbackCategories,
 )
-const statusOptions = computed(
-  () => historyStore.meta?.filters.statuses?.length
+const statusOptions = computed(() =>
+  historyStore.meta?.filters.statuses?.length
     ? historyStore.meta.filters.statuses
     : fallbackStatuses,
 )

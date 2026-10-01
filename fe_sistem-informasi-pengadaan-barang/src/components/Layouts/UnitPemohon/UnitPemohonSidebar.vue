@@ -37,33 +37,6 @@
       <div>
         <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 px-2">Utama</p>
         <nav class="space-y-0.5">
-          <router-link to="/unit-pemohon/dashboard" custom v-slot="{ isActive, navigate }">
-            <a
-              @click="navigate"
-              :class="[
-                'flex items-center px-2.5 py-2 border-l-2 text-xs font-medium transition-all cursor-pointer',
-                isActive
-                  ? 'border-[#F7C85C] bg-black/25 text-white'
-                  : 'border-transparent text-gray-400 hover:bg-black/10 hover:text-gray-200',
-              ]"
-            >
-              <svg
-                class="w-3.5 h-3.5 mr-2.5 shrink-0"
-                :class="isActive ? 'text-[#F7C85C]' : ''"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                />
-              </svg>
-              Home
-            </a>
-          </router-link>
           <router-link to="/unit-pemohon/ajukan-pengadaan" custom v-slot="{ isActive, navigate }">
             <a
               @click="navigate"

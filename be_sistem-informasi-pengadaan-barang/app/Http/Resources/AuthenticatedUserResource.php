@@ -36,9 +36,9 @@ class AuthenticatedUserResource extends JsonResource
     private function homePath(?string $roleCode): string
     {
         return match ($roleCode) {
-            Role::UNIT_PEMOHON => '/unit-pemohon/dashboard',
-            Role::UNIT_KRT => '/krt/dashboard',
-            Role::UNIT_LOGISTIK_INVENTARIS => '/biro2/logistik/dashboard',
+            Role::UNIT_PEMOHON => '/unit-pemohon/ajukan-pengadaan',
+            Role::UNIT_KRT => '/krt/laporan-masuk',
+            Role::UNIT_LOGISTIK_INVENTARIS => '/biro2/logistik/pengajuan-masuk',
             Role::UNIT_KASIR => '/biro2/kasir/dashboard',
             Role::WAKIL_REKTOR_2 => '/wr2/dashboard',
             default => '/biro2/kepala/dashboard',

@@ -241,7 +241,7 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 - Stage invoice menghitung invoice yang belum lunas berdasarkan total pembayaran berstatus `berhasil` dibandingkan dengan `invoice.total`. Stage pembayaran menghitung pembayaran berstatus `menunggu` atau `diproses`, sedangkan stage distribusi menghitung distribusi yang masih aktif.
 - Permohonan dengan status `selesai` mengisi stage selesai. `urgent` permohonan mengikuti SLA prioritas (jatuh tempo atau tersisa maksimal satu hari), invoice belum lunas ditandai perlu tindakan, dan distribusi terlambat ditandai urgent.
 - `progressPct` adalah proporsi jumlah stage terhadap stage dengan antrian terbesar pada response tersebut; nilainya 0 ketika tidak ada antrian. Properti `active` menandai delapan tahap operasional, sementara stage selesai tetap menjadi tahap historis.
-- Frontend `/biro2/kepala/proses-pengadaan` dan route bersama Logistik memakai store Pinia `biro2` untuk mengambil endpoint ini. Angka hardcoded pada komponen `Biro2Pipeline` telah diganti dengan data API tanpa mengubah desain final halaman.
+- Endpoint pipeline tetap tersedia untuk kebutuhan integrasi, tetapi tidak lagi memiliki halaman navigasi mandiri untuk Kepala Biro 2 maupun Unit Logistik.
 
 ### 5.10 Implementasi Pembelian & Supplier Kepala Biro 2
 
@@ -336,7 +336,7 @@ SistemInformasiPengadaanBarangBerbasisWeb/
 - `recent_requests` dibatasi lima permohonan terbaru milik user yang sama dan memuat ID publik, barang, kuantitas, tanggal, status visual, tahap mesin, pihak yang sedang menindaklanjuti, SLA, dan status pembelian/distribusi bila sudah tersedia.
 - Scope data menggunakan foreign key `permohonan_pengadaan.user_id`, bukan hanya snapshot `unit_pemohon`, sehingga permohonan Unit Pemohon mengalir ke antrean Biro 2 melalui record domain yang sama tanpa mencampur data unit lain.
 - Endpoint dashboard memakai identity akun yang sedang login dan otomatis membatasi data ke `users.user_id`. Fallback akun demo hanya tersedia pada pemanggilan service/fixture legacy, bukan pada route protected.
-- Frontend `/unit-pemohon/dashboard` memakai store Pinia `unitPemohon` untuk mengambil KPI, profil unit, dan tabel status melalui API tanpa mengubah desain final. Data demo dan pengujian tersedia pada `UnitPemohonDemoSeeder`, `KepalaBiro2DemoSeeder`, serta `UnitPemohonDashboardTest`.
+- Halaman Ajukan Pengadaan memakai store Pinia `unitPemohon` untuk memuat profil unit melalui API. Data demo dan pengujian tersedia pada `UnitPemohonDemoSeeder`, `KepalaBiro2DemoSeeder`, serta `UnitPemohonDashboardTest`.
 
 ### 5.19 Implementasi Ajukan Pengadaan Unit Pemohon
 
@@ -463,7 +463,6 @@ Catatan: NIK disimpan pada `users.nik` dengan unique index. Endpoint `GET /api/v
 
 | Route frontend | Data/tindakan | Model backend target | Endpoint target |
 |---|---|---|---|
-| `/unit-pemohon/dashboard` | Ringkasan pengajuan terbaru | `PermohonanPengadaan`, `DetailBarangPengadaan`, `ApprovalPengadaan`, `DistribusiBarang` | `GET /api/v1/dashboard/unit-pemohon` |
 | `/unit-pemohon/ajukan-pengadaan` | Membuat permohonan mengikuti field Surat Permintaan Pembelian dan detail barang; PDF dibuat otomatis; opsional laporan kerusakan | `PermohonanPengadaan`, `DetailBarangPengadaan`, `LaporanKerusakan` | `POST /api/v1/permohonan-pengadaan`; `GET /api/v1/permohonan-pengadaan/{id}/surat-permintaan-pembelian`; `POST /api/v1/laporan-kerusakan` bila alasan penggantian barang rusak |
 | `/unit-pemohon/status-pengajuan` | Status pengajuan aktif dan tahap proses | Seluruh agregat permohonan | `GET /api/v1/permohonan-pengadaan?scope=saya&status=aktif` |
 | `/unit-pemohon/riwayat-pengajuan` | Pengajuan selesai/ditolak/dibatalkan | `PermohonanPengadaan` dan turunannya | `GET /api/v1/permohonan-pengadaan?scope=saya&status=riwayat` |
@@ -486,7 +485,6 @@ Base route: `/biro2/kepala`. Route `/biro2`, `/biro2/dashboard`, dan `/biro2/kep
 | `/dashboard` | KPI dan pipeline seluruh pengadaan | Semua model domain | `GET /api/v1/dashboard/kepala-biro-2` |
 | `/pengajuan-masuk` | Melihat surat melalui aksi `Lihat Surat`, verifikasi, revisi, approval, atau penolakan | `PermohonanPengadaan`, `DetailBarangPengadaan`, `ApprovalPengadaan`, `User` | `GET /api/v1/permohonan-pengadaan`; `GET /api/v1/permohonan-pengadaan/{id}/surat-permintaan-pembelian`; `POST /api/v1/permohonan-pengadaan/{id}/approval` |
 | `/monitoring-anggaran` | Melihat, membuat, dan memperbarui anggaran per unit/tahun | `AnggaranUnit` | `GET /api/v1/anggaran`; `POST /api/v1/anggaran`; `PUT /api/v1/anggaran/{id}` |
-| `/proses-pengadaan` | Melihat pipeline lintas tahap | Agregat permohonan–approval–pembelian–pembayaran–distribusi | `GET /api/v1/permohonan-pengadaan/pipeline` |
 | `/pembelian-supplier` | Monitoring pembelian dan supplier | `Pembelian`, `Supplier`, `PermohonanPengadaan` | `/api/v1/pembelian`, `/api/v1/supplier` |
 | `/data-supplier` | CRUD supplier, kode publik otomatis, dan proteksi delete | `Supplier` | `GET`, `POST`, `PUT`, `DELETE /api/v1/supplier` |
 | `/invoice-pembayaran` | Monitoring invoice dan pembayaran | `Invoice`, `Pembayaran`, `Pembelian`, `Supplier` | `/api/v1/invoice`, `/api/v1/pembayaran` |
@@ -502,9 +500,7 @@ Base route: `/biro2/logistik`.
 
 | Route frontend | Model backend target |
 |---|---|
-| `/dashboard` | Agregat `PermohonanPengadaan`, `Pembelian`, `Invoice`, `DistribusiBarang` |
 | `/pengajuan-masuk` | `PermohonanPengadaan`, `DetailBarangPengadaan`, `ApprovalPengadaan`; melihat PDF Surat PP |
-| `/proses-pengadaan` | Agregat pipeline pengadaan |
 | `/pembelian-supplier` | `Pembelian`, `Supplier` |
 | `/data-supplier` | `Supplier` |
 | `/distribusi-barang` | `DistribusiBarang`, `Pembelian` |

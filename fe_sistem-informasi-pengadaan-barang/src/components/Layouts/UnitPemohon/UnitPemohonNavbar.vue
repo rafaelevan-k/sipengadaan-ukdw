@@ -4,7 +4,7 @@
       <!-- Left side (breadcrumbs) -->
       <div class="flex-1 flex items-center">
         <nav class="flex text-sm font-medium text-gray-500 tracking-tight">
-          <router-link to="/unit-pemohon/dashboard" class="text-[#2F6B3F] hover:underline cursor-pointer">Unit Pemohon</router-link>
+          <router-link to="/unit-pemohon/ajukan-pengadaan" class="text-[#2F6B3F] hover:underline cursor-pointer">Unit Pemohon</router-link>
           <span class="mx-2 text-gray-400">/</span>
           <span class="text-[#2F6B3F] cursor-default">{{ route.meta?.title || 'Utama' }}</span>
           <span class="mx-2 text-gray-400">/</span>

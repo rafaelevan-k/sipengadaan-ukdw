@@ -5,13 +5,11 @@ export default [
     children: [
       {
         path: '',
-        redirect: '/unit-pemohon/dashboard'
+        redirect: { name: 'UnitPemohonAjukanPengadaan' }
       },
       {
         path: 'dashboard',
-        name: 'UnitPemohonDashboard',
-        component: () => import('../pages/UnitPemohon/Dashboard.vue'),
-        meta: { title: 'Utama', subtitle: 'Dashboard', allowedRoles: ['unit_pemohon'] }
+        redirect: { name: 'UnitPemohonAjukanPengadaan' }
       },
       {
         path: 'ajukan-pengadaan',

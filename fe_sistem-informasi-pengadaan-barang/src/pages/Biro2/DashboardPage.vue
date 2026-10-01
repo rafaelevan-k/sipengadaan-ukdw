@@ -44,7 +44,7 @@
               >
                 <div>
                   <h2 class="text-xs font-bold uppercase tracking-widest text-gray-800">
-                    Pengadaan Berdasarkan Unit
+                    Pengeluaran Berdasarkan Unit
                   </h2>
                   <p class="mt-1 text-xs text-gray-400">
                     3 Unit dengan Progres anggaran terpakai terbanyak.

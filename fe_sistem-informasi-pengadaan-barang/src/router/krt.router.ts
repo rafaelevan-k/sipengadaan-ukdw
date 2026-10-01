@@ -5,25 +5,23 @@ export default [
     children: [
       {
         path: '',
-        redirect: '/krt/dashboard'
+        redirect: '/krt/laporan-masuk'
       },
       {
         path: 'dashboard',
-        name: 'KRTDashboard',
-        component: () => import('../pages/KRT/DashboardPage.vue'),
-        meta: { title: 'Utama', subtitle: 'Dashboard', allowedRoles: ['unit_krt'] }
+        redirect: '/krt/laporan-masuk'
       },
       {
         path: 'laporan-masuk',
         name: 'KRTLaporanMasuk',
         component: () => import('../pages/KRT/LaporanMasukPage.vue'),
-        meta: { title: 'Verifikasi Kerusakan', subtitle: 'Laporan Masuk', allowedRoles: ['unit_krt'] }
+        meta: { title: 'Utama', subtitle: 'Laporan Masuk', allowedRoles: ['unit_krt'] }
       },
       {
         path: 'riwayat-verifikasi',
         name: 'KRTRiwayatVerifikasi',
         component: () => import('../pages/KRT/RiwayatVerifikasiPage.vue'),
-        meta: { title: 'Verifikasi Kerusakan', subtitle: 'Riwayat Verifikasi', allowedRoles: ['unit_krt'] }
+        meta: { title: 'Utama', subtitle: 'Riwayat Verifikasi', allowedRoles: ['unit_krt'] }
       }
     ]
   }
