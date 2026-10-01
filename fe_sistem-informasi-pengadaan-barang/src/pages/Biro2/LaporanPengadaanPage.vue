@@ -5,8 +5,7 @@
       <div class="bg-white border-b border-gray-200 px-8 py-4">
         <div class="flex justify-between items-center">
           <div>
-            <h1 class="text-2xl font-light tracking-tight text-gray-900">Arsip Pengadaan</h1>
-            <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">
+            <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
               Arsip Komprehensif dan Analitik Pengadaan UKDW
             </p>
           </div>

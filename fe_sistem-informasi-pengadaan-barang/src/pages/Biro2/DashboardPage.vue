@@ -4,8 +4,7 @@
       <div class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 class="text-2xl font-light tracking-tight text-gray-900">Dashboard</h1>
-            <p class="mt-1 text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
+            <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
               Pusat Kendali Operasional Pengadaan - Biro 2 UKDW
             </p>
           </div>

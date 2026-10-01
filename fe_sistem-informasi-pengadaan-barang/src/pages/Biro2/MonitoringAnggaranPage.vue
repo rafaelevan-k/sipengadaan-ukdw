@@ -2,8 +2,7 @@
   <Biro2Layout>
     <div class="min-h-full bg-gray-50">
       <div class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
-        <h1 class="text-xl font-light tracking-tight text-gray-900">Monitoring Anggaran</h1>
-        <p class="mt-1 text-sm uppercase tracking-widest text-gray-400">
+        <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
           Realisasi anggaran per unit
         </p>
       </div>

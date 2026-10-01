@@ -3,31 +3,18 @@
     <div class="bg-gray-50 min-h-full">
       <!-- Page Header -->
       <div class="bg-white border-b border-gray-200 px-8 py-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h1 class="text-2xl font-light tracking-tight text-gray-900">Pengajuan Masuk</h1>
-            <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">
-              Kelola Permohonan & Approval Pengadaan
-            </p>
-          </div>
-          <div class="flex items-center gap-3">
-            <button
-              :disabled="loading"
-              class="text-sm font-bold text-white bg-[#2F6B3F] hover:bg-[#245230] px-4 py-2 transition-colors flex items-center gap-2"
-              @click="refreshData"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                />
-              </svg>
-              Refresh Data
-            </button>
-          </div>
-        </div>
+        <h1 v-if="!isKepalaPage" class="text-2xl font-light tracking-tight text-gray-900">
+          Pengajuan Masuk
+        </h1>
+        <p
+          :class="
+            isKepalaPage
+              ? 'text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm'
+              : 'mt-1 text-sm font-medium uppercase tracking-widest text-gray-400'
+          "
+        >
+          Kelola Permohonan & Approval Pengadaan
+        </p>
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-5">
@@ -931,6 +918,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import AppPagination from '../../components/common/AppPagination.vue'
 import { useAlert } from '../../composables/useAlert'
@@ -938,6 +926,8 @@ import { getJson } from '../../services/api'
 import { useIncomingRequestStore } from '../../stores/incoming-request.store'
 
 const store = useIncomingRequestStore()
+const route = useRoute()
+const isKepalaPage = computed(() => route.path.startsWith('/biro2/kepala/'))
 const { items, meta, loading, deciding, error } = storeToRefs(store)
 const { showConfirm, showConfirmInput, showSuccess, showError } = useAlert()
 const searchQuery = ref('')
@@ -984,7 +974,6 @@ const fetchData = async (showFailure = false, page = currentPage.value) => {
   }
 }
 
-const refreshData = () => fetchData(true)
 const resetFilters = () => {
   searchQuery.value = ''
   filterStatus.value = ''
