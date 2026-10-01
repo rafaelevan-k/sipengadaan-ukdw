@@ -29,6 +29,8 @@ class User extends Authenticatable
         'unit_pemohon',
         'email',
         'password',
+        'tanda_tangan_file',
+        'tanda_tangan_diperbarui_pada',
     ];
 
     /**
@@ -50,6 +52,7 @@ class User extends Authenticatable
         return [
             'created_at' => 'datetime',
             'password' => 'hashed',
+            'tanda_tangan_diperbarui_pada' => 'datetime',
         ];
     }
 

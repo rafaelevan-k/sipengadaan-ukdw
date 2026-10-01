@@ -231,14 +231,20 @@
           Sistem
         </p>
         <nav class="space-y-0.5">
+          <router-link to="/wr2/pengaturan" custom v-slot="{ href, isActive, navigate }">
           <a
-            href="#"
+            :href="href"
             :class="[
-              'flex items-center px-2.5 py-2 border-l-2 text-xs font-medium transition-all cursor-pointer border-transparent text-slate-400 hover:bg-black/10 hover:text-slate-200',
+              'flex items-center px-2.5 py-2 border-l-2 text-xs font-medium transition-all cursor-pointer',
+              isActive
+                ? 'border-[#F7C85C] bg-black/25 text-white'
+                : 'border-transparent text-slate-400 hover:bg-black/10 hover:text-slate-200',
             ]"
+            @click="navigate"
           >
             <svg
               class="w-3.5 h-3.5 mr-2.5 shrink-0"
+              :class="isActive ? 'text-[#F7C85C]' : ''"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -258,6 +264,7 @@
             </svg>
             Pengaturan
           </a>
+          </router-link>
         </nav>
       </div>
     </div>

@@ -37,6 +37,17 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout'])
                 ->name('api.v1.auth.logout');
         });
+
+        Route::middleware(['auth', 'role:kepala_biro_2,wakil_rektor_2'])->group(function (): void {
+            Route::put('/password', [AuthController::class, 'updatePassword'])
+                ->name('api.v1.auth.password.update');
+            Route::get('/signature', [AuthController::class, 'signature'])
+                ->name('api.v1.auth.signature.show');
+            Route::post('/signature', [AuthController::class, 'updateSignature'])
+                ->name('api.v1.auth.signature.update');
+            Route::delete('/signature', [AuthController::class, 'destroySignature'])
+                ->name('api.v1.auth.signature.destroy');
+        });
     });
 
     Route::middleware(['web', 'auth'])->group(function (): void {

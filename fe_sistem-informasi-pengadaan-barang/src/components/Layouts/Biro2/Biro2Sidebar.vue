@@ -362,7 +362,10 @@ const filteredMenu = computed(() => {
     keuangan: [],
     verifikasi: [],
     pelaporan: [],
-    sistem: [{ to: `${prefix}/pengaturan`, label: 'Pengaturan', icon: ICONS.pengaturan }],
+    sistem:
+      role === 'kepala'
+        ? [{ to: `${prefix}/pengaturan`, label: 'Pengaturan', icon: ICONS.pengaturan }]
+        : [],
   }
 
   if (role === 'kepala') {

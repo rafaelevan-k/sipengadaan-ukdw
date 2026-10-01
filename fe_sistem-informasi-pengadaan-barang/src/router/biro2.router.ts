@@ -13,6 +13,7 @@ import LaporanKerusakanPage from '../pages/Biro2/LaporanKerusakanPage.vue'
 import AuditAktivitasPage from '../pages/Biro2/AuditAktivitasPage.vue'
 import LaporanPengadaanPage from '../pages/Biro2/LaporanPengadaanPage.vue'
 import RiwayatPengadaanPage from '../pages/Biro2/RiwayatPengadaanPage.vue'
+import PengaturanPage from '../pages/Biro2/PengaturanPage.vue'
 import AccessDeniedPage from '../pages/Biro2/AccessDeniedPage.vue'
 
 // Role definitions
@@ -38,6 +39,7 @@ export default [
   { path: '/biro2/kepala/distribusi-barang', name: 'KepalaDistribusiBarang', component: DistribusiBarangPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/laporan-kerusakan', name: 'KepalaLaporanKerusakan', component: LaporanKerusakanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/log-aktivitas', name: 'KepalaLogAktivitas', component: AuditAktivitasPage, meta: { allowedRoles: [ROLE_KEPALA] } },
+  { path: '/biro2/kepala/pengaturan', name: 'KepalaPengaturan', component: PengaturanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/laporan-pengadaan', name: 'KepalaLaporanPengadaan', component: LaporanPengadaanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
   { path: '/biro2/kepala/riwayat-pengadaan', name: 'KepalaRiwayatPengadaan', component: RiwayatPengadaanPage, meta: { allowedRoles: [ROLE_KEPALA] } },
 

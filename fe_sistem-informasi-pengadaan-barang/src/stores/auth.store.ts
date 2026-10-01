@@ -20,6 +20,9 @@ export interface AuthenticatedUser {
   role_code: RoleCode | string | null
   permissions: string[]
   home_path: string
+  has_signature?: boolean
+  signature_url?: string | null
+  signature_updated_at?: string | null
 }
 
 interface AuthResponse {

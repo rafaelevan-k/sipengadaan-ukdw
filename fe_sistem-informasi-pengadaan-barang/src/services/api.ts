@@ -15,6 +15,11 @@ export class ApiError extends Error {
   }
 }
 
+export interface DownloadedFile {
+  blob: Blob
+  filename: string | null
+}
+
 async function ensureCsrfToken(): Promise<void> {
   if (csrfToken) {
     return
@@ -104,7 +109,50 @@ async function requestJson<T>(path: string, init: RequestInit = {}, retryOnCsrfF
 }
 
 export function getJson<T>(path: string): Promise<T> {
-  return requestJson<T>(path)
+  // Procurement data changes as soon as a requester resubmits a revision.
+  // Never reuse an HTTP cache entry for authenticated API reads, otherwise a
+  // newly opened detail modal can still show the pre-revision request.
+  return requestJson<T>(path, { cache: 'no-store' })
+}
+
+export async function getFile(path: string): Promise<DownloadedFile> {
+  let response: Response
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { Accept: 'text/csv, application/octet-stream' },
+      credentials: 'include',
+      cache: 'no-store',
+    })
+  } catch {
+    throw new ApiError('Backend tidak dapat dihubungi. Pastikan server Laravel sedang berjalan.', 0)
+  }
+
+  if (!response.ok) {
+    let message = `Permintaan gagal dengan status ${response.status}.`
+    let errors: Record<string, string[]> = {}
+
+    try {
+      const body = (await response.json()) as {
+        message?: string
+        errors?: Record<string, string[]>
+      }
+      message = body.message || message
+      errors = body.errors || {}
+    } catch {
+      // Respons error non-JSON tetap menggunakan pesan status di atas.
+    }
+
+    throw new ApiError(message, response.status, errors)
+  }
+
+  const contentDisposition = response.headers.get('content-disposition')
+  const filenameMatch = contentDisposition?.match(/filename="?([^";]+)"?/i)
+
+  return {
+    blob: await response.blob(),
+    filename: filenameMatch?.[1] ?? null,
+  }
 }
 
 export function postJson<T>(path: string, payload: unknown): Promise<T> {

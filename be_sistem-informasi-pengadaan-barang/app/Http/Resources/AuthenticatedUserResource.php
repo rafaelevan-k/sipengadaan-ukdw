@@ -25,6 +25,11 @@ class AuthenticatedUserResource extends JsonResource
             'role_code' => $roleCode,
             'permissions' => $role?->permissions() ?? [],
             'home_path' => $this->homePath($roleCode),
+            'has_signature' => $this->tanda_tangan_file !== null,
+            'signature_url' => $this->tanda_tangan_file !== null
+                ? '/api/v1/auth/signature'
+                : null,
+            'signature_updated_at' => $this->tanda_tangan_diperbarui_pada?->toIso8601String(),
         ];
     }
 
