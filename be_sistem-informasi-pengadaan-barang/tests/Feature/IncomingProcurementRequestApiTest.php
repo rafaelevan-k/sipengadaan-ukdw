@@ -363,9 +363,19 @@ class IncomingProcurementRequestApiTest extends TestCase
 
         $this->postJson("/api/v1/permohonan-pengadaan/{$revision->permohonan_id}/approval", [
             'keputusan' => 'revisi',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['catatan']);
+
+        $this->postJson("/api/v1/permohonan-pengadaan/{$revision->permohonan_id}/approval", [
+            'keputusan' => 'revisi',
+            'catatan' => 'Mohon lengkapi spesifikasi teknis barang dan justifikasi kebutuhan.',
         ])->assertOk()
             ->assertJsonPath('data.status_code', 'revisi_unit_pemohon')
-            ->assertJsonPath('data.sla', 'Menunggu revisi');
+            ->assertJsonPath('data.sla', 'Menunggu revisi')
+            ->assertJsonPath(
+                'data.approval.0.catatan',
+                'Mohon lengkapi spesifikasi teknis barang dan justifikasi kebutuhan.'
+            );
     }
 
     public function test_wr2_requirement_is_derived_from_budget_and_ignores_client_flag(): void

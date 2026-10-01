@@ -22,6 +22,8 @@ class IndexIncomingRequest extends FormRequest
             'scope' => ['sometimes', Rule::in(['saya', 'approval_wr2'])],
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:100'],
+            'kategori' => ['nullable', 'string', 'max:100'],
+            'tahun' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'unit' => ['nullable', 'string', 'max:150'],
             'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,user_id'],
             'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
@@ -39,6 +41,12 @@ class IndexIncomingRequest extends FormRequest
         if ($this->filled('prioritas')) {
             $this->merge([
                 'prioritas' => strtolower(trim((string) $this->input('prioritas'))),
+            ]);
+        }
+
+        if ($this->filled('kategori')) {
+            $this->merge([
+                'kategori' => strtolower(trim((string) $this->input('kategori'))),
             ]);
         }
     }

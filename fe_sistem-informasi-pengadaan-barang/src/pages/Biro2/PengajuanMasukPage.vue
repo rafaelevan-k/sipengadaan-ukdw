@@ -459,6 +459,31 @@
                 </div>
                 </section>
 
+                <section v-if="selectedRequest.requires_krt_verification">
+                <h3
+                  class="mb-3 border-b border-gray-200 pb-2 text-sm font-bold uppercase tracking-wider text-gray-800"
+                >
+                  Verifikasi Unit KRT
+                </h3>
+                <div
+                  class="border p-3 text-sm"
+                  :class="
+                    selectedRequest.krt_verification_status === 'terverifikasi_rusak'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : selectedRequest.krt_verification_status === 'tidak_rusak'
+                        ? 'border-rose-200 bg-rose-50 text-rose-900'
+                        : 'border-amber-200 bg-amber-50 text-amber-900'
+                  "
+                >
+                  <p class="font-bold">
+                    {{ selectedRequest.krt_verification_label || 'Menunggu verifikasi Unit KRT' }}
+                  </p>
+                  <p v-if="selectedRequest.krt_verification_note" class="mt-2 leading-relaxed">
+                    Catatan KRT: {{ selectedRequest.krt_verification_note }}
+                  </p>
+                </div>
+                </section>
+
                 <section>
                 <h3
                   class="mb-3 border-b border-gray-200 pb-2 text-sm font-bold uppercase tracking-wider text-gray-800"
@@ -882,33 +907,41 @@
 
         <!-- Modal Footer -->
         <div
-          class="flex shrink-0 flex-wrap gap-3 border-t border-gray-200 bg-white px-4 py-4 md:px-6"
+          class="flex shrink-0 flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5"
         >
           <button
             type="button"
-            class="flex-1 border border-gray-300 px-4 py-3 text-xs font-bold uppercase tracking-widest text-gray-700 transition-colors hover:bg-gray-50"
+            class="border border-transparent px-4 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-200"
             @click="closeDetail"
           >
             Tutup
           </button>
-          <template v-if="selectedRequest.can_decide">
+          <div v-if="selectedRequest.can_decide" class="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               :disabled="detailLoading || deciding"
-              class="flex-1 border border-[#2F6B3F] bg-[#2F6B3F] px-4 py-3 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-60"
-              @click="handleAction('Approve', selectedRequest)"
-            >
-              {{ deciding ? 'Memproses...' : 'Approve' }}
-            </button>
-            <button
-              type="button"
-              :disabled="detailLoading || deciding"
-              class="flex-1 border border-rose-700 bg-rose-700 px-4 py-3 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
+              class="border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
               @click="handleAction('Tolak', selectedRequest)"
             >
               Tolak
             </button>
-          </template>
+            <button
+              type="button"
+              :disabled="detailLoading || deciding"
+              class="border border-amber-200 bg-white px-4 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
+              @click="handleAction('Revisi', selectedRequest)"
+            >
+              Minta revisi
+            </button>
+            <button
+              type="button"
+              :disabled="detailLoading || deciding"
+              class="border border-[#2F6B3F] bg-[#2F6B3F] px-5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-60"
+              @click="handleAction('Approve', selectedRequest)"
+            >
+              {{ deciding ? 'Menyimpan...' : 'Setujui' }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -954,6 +987,7 @@ const decisionFilterOptions = [
 ]
 const completedProcurementStatuses = new Set(['selesai', 'arsip'])
 let detailSequence = 0
+let focusedRequestId = null
 let decisionContextSequence = 0
 let filterTimer = null
 
@@ -1088,15 +1122,15 @@ const toggleDecisionHistory = async () => {
   }
 }
 
-const openDetail = async (request) => {
+const loadDetail = async (permohonanId, initialRequest = null) => {
   const sequence = ++detailSequence
   resetDecisionContext()
-  selectedRequest.value = request
+  selectedRequest.value = initialRequest
   detailLoading.value = true
   detailError.value = ''
   document.body.style.overflow = 'hidden'
 
-  const detail = await store.fetchDetail(request.permohonan_id)
+  const detail = await store.fetchDetail(permohonanId)
 
   if (sequence !== detailSequence) return
 
@@ -1107,6 +1141,19 @@ const openDetail = async (request) => {
   }
 
   detailLoading.value = false
+}
+
+const openDetail = (request) => loadDetail(request.permohonan_id, request)
+
+const openDetailFromRoute = async (rawRequestId) => {
+  const queryValue = Array.isArray(rawRequestId) ? rawRequestId[0] : rawRequestId
+  const requestId = Number(queryValue)
+
+  if (!Number.isInteger(requestId) || requestId < 1) return
+  if (focusedRequestId === requestId && selectedRequest.value?.permohonan_id === requestId) return
+
+  focusedRequestId = requestId
+  await loadDetail(requestId)
 }
 
 const closeDetail = () => {
@@ -1121,9 +1168,10 @@ const closeDetail = () => {
 const handleAction = async (action, req) => {
   if (!req) return
 
-  const decision = action === 'Approve' ? 'approve' : 'tolak'
+  const decision = action === 'Approve' ? 'approve' : action === 'Revisi' ? 'revisi' : 'tolak'
   const isApproval = decision === 'approve'
-  let rejectionReason = ''
+  const isRevision = decision === 'revisi'
+  let note = ''
 
   if (isApproval) {
     const confirmed = await showConfirm({
@@ -1137,24 +1185,30 @@ const handleAction = async (action, req) => {
 
     if (!confirmed) return
   } else {
-    const rejection = await showConfirmInput({
-      title: 'Tolak Pengajuan?',
-      message: `Pengajuan ${req.id} untuk ${req.barang} akan ditolak. Masukkan alasan penolakan agar dapat dibaca Unit Pemohon dan tercatat di riwayat pengajuan.`,
-      confirmText: 'Ya, Tolak',
+    const result = await showConfirmInput({
+      title: isRevision ? 'Minta Revisi Pengajuan?' : 'Tolak Pengajuan?',
+      message: isRevision
+        ? `Pengajuan ${req.id} akan dikembalikan ke Unit Pemohon untuk diperbaiki, tanpa ditolak.`
+        : `Pengajuan ${req.id} untuk ${req.barang} akan ditolak. Masukkan alasan penolakan agar dapat dibaca Unit Pemohon dan tercatat di riwayat pengajuan.`,
+      confirmText: isRevision ? 'Kirim Permintaan Revisi' : 'Ya, Tolak',
       cancelText: 'Batal',
       type: 'confirm',
-      confirmButtonClass: 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600',
-      inputLabel: 'Alasan penolakan',
-      inputPlaceholder: 'Tuliskan alasan penolakan secara jelas...',
+      confirmButtonClass: isRevision
+        ? 'bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-500'
+        : 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600',
+      inputLabel: isRevision ? 'Catatan revisi' : 'Alasan penolakan',
+      inputPlaceholder: isRevision
+        ? 'Tuliskan bagian yang perlu diperbaiki secara jelas...'
+        : 'Tuliskan alasan penolakan secara jelas...',
       inputRequired: true,
     })
 
-    if (!rejection.confirmed) return
+    if (!result.confirmed) return
 
-    rejectionReason = rejection.value
+    note = result.value
   }
 
-  const decided = await store.decide(req.permohonan_id, decision, rejectionReason)
+  const decided = await store.decide(req.permohonan_id, decision, note)
   if (!decided) {
     await showError('Aksi Gagal', error.value || `${action} gagal diproses untuk ${req.id}.`)
     return
@@ -1230,6 +1284,14 @@ watch(
     kpiCards.value.forEach((card) => {
       card.value = values[card.key] ?? 0
     })
+  },
+  { immediate: true },
+)
+
+watch(
+  () => route.query.permohonan_id,
+  (requestId) => {
+    void openDetailFromRoute(requestId)
   },
   { immediate: true },
 )

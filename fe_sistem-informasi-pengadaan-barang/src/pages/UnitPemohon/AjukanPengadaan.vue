@@ -3,13 +3,46 @@
     <!-- Header -->
     <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm">
       <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight mb-2">
-        Form Permohonan Pengadaan Barang
+        {{ isRevision ? 'Revisi Permohonan Pengadaan Barang' : 'Form Permohonan Pengadaan Barang' }}
       </h1>
       <p class="text-sm text-gray-500">
-        Isi formulir di bawah ini untuk mengajukan permohonan pengadaan barang. Pastikan data yang
-        dimasukkan akurat dan lengkap.
+        {{
+          isRevision
+            ? 'Perbarui data sesuai catatan revisi, lalu kirim ulang permohonan ke tahap approval yang meminta revisi.'
+            : 'Isi formulir di bawah ini untuk mengajukan permohonan pengadaan barang. Pastikan data yang dimasukkan akurat dan lengkap.'
+        }}
       </p>
     </div>
+
+    <div v-if="revisionLoading" class="border border-blue-100 bg-blue-50 px-5 py-3 text-sm text-blue-700">
+      Memuat data permohonan untuk direvisi...
+    </div>
+
+    <section
+      v-if="isRevision"
+      class="border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900"
+      aria-label="Informasi revisi permohonan"
+    >
+      <p class="text-xs font-bold uppercase tracking-widest text-amber-800">
+        Revisi untuk {{ revisionRequestCode }}
+      </p>
+      <p class="mt-1 text-sm leading-relaxed">
+        Perbaiki data yang diminta, kemudian kirim ulang.
+        <template v-if="revisionDestination === 'Kepala Biro 2'">
+          Permohonan akan langsung kembali ke antrean approval Kepala Biro 2 tanpa verifikasi
+          ulang Unit Logistik.
+        </template>
+        <template v-else>
+          Permohonan akan kembali ke antrean {{ revisionDestination }}.
+        </template>
+      </p>
+      <div v-if="revisionNote" class="mt-3 border-t border-amber-200 pt-3">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+          Catatan revisi
+        </p>
+        <p class="mt-1 text-sm leading-relaxed">{{ revisionNote }}</p>
+      </div>
+    </section>
 
     <!-- Form Wizard Steps (Mobile friendly) -->
     <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
@@ -224,7 +257,9 @@
                       class="hidden"
                       accept="image/jpeg, image/png, image/jpg"
                       @change="handleFileUpload"
-                      :required="form.alasan === 'Penggantian barang rusak' && !photoPreview"
+                      :required="
+                        form.alasan === 'Penggantian barang rusak' && !photoPreview && !isRevision
+                      "
                     />
                     <div v-if="!photoPreview" class="flex flex-col items-center">
                       <svg
@@ -304,7 +339,7 @@
               </button>
 
               <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                <div class="space-y-2 md:col-span-6">
+                <div class="space-y-2 md:col-span-4">
                   <label class="block text-sm font-bold text-gray-700"
                     >Nama Barang <span class="text-rose-500">*</span></label
                   >
@@ -315,19 +350,22 @@
                     required
                   />
                 </div>
-                <div class="space-y-2 md:col-span-3">
+                <div class="space-y-2 md:col-span-2">
                   <label class="block text-sm font-bold text-gray-700"
                     >Jumlah <span class="text-rose-500">*</span></label
                   >
                   <input
                     type="number"
                     min="1"
-                    v-model="item.jumlah"
+                    max="1000000"
+                    step="1"
+                    v-model.number="item.jumlah"
                     class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
                     required
+                    @input="sanitizePositiveInteger(item, 'jumlah', maxItemQuantity)"
                   />
                 </div>
-                <div class="space-y-2 md:col-span-3">
+                <div class="space-y-2 md:col-span-2">
                   <label class="block text-sm font-bold text-gray-700"
                     >Satuan <span class="text-rose-500">*</span></label
                   >
@@ -341,7 +379,21 @@
                     <option value="Set">Set</option>
                     <option value="Paket">Paket</option>
                     <option value="Rim">Rim</option>
-                    <option value="Lisensi">Lisensi</option>
+                  </select>
+                </div>
+                <div class="space-y-2 md:col-span-4">
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Kategori Barang <span class="text-rose-500">*</span></label
+                  >
+                  <select
+                    v-model="item.kategoriBarang"
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    required
+                  >
+                    <option value="" disabled>Pilih kategori barang</option>
+                    <option value="peralatan">Peralatan</option>
+                    <option value="perabotan">Perabotan</option>
+                    <option value="alat_tulis_kantor">Alat Tulis Kantor</option>
                   </select>
                 </div>
                 <div class="space-y-2 md:col-span-12">
@@ -370,24 +422,56 @@
                 </div>
                 <div class="space-y-2 md:col-span-6">
                   <label class="block text-sm font-bold text-gray-700"
-                    >Vendor Rekomendasi User</label
+                    >Vendor Rekomendasi User <span class="text-rose-500">*</span></label
+                  >
+                  <select
+                    v-model="item.vendorSelection"
+                    required
+                    class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    @change="syncVendorRecommendation(item)"
+                  >
+                    <option value="" disabled>
+                      {{ supplierOptionsLoading ? 'Memuat data supplier...' : 'Pilih vendor rekomendasi' }}
+                    </option>
+                    <option
+                      v-for="supplier in supplierOptions"
+                      :key="supplier.supplier_id"
+                      :value="String(supplier.supplier_id)"
+                    >
+                      {{ supplier.supplier_name }}{{ supplier.jenis_barang ? ` — ${supplier.jenis_barang}` : '' }}
+                    </option>
+                    <option :value="otherVendorOption">Lainnya</option>
+                  </select>
+                  <p v-if="supplierOptionsError" class="text-xs text-amber-700">
+                    Daftar supplier belum dapat dimuat. Pilih Lainnya untuk mengisi vendor secara manual.
+                  </p>
+                </div>
+                <div v-if="item.vendorSelection === otherVendorOption" class="space-y-2 md:col-span-6">
+                  <label class="block text-sm font-bold text-gray-700"
+                    >Nama Vendor Lainnya <span class="text-rose-500">*</span></label
                   >
                   <input
                     type="text"
-                    v-model="item.vendorRekomendasiUser"
-                    placeholder="Opsional"
+                    v-model.trim="item.vendorRekomendasiUser"
+                    required
+                    maxlength="255"
+                    placeholder="Masukkan nama vendor"
                     class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
                   />
                 </div>
                 <div class="space-y-2 md:col-span-6">
                   <label class="block text-sm font-bold text-gray-700"
-                    >Estimasi Harga Satuan (Rp)</label
+                    >Estimasi Harga Satuan (Rp) <span class="text-rose-500">*</span></label
                   >
                   <input
                     type="number"
-                    min="0"
-                    v-model="item.harga"
+                    min="1"
+                    max="999999999999"
+                    step="1"
+                    v-model.number="item.harga"
+                    required
                     class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
+                    @input="sanitizePositiveInteger(item, 'harga', maxUnitPrice)"
                   />
                 </div>
                 <div class="space-y-2 md:col-span-6">
@@ -625,7 +709,13 @@
                   d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                 />
               </svg>
-              <p class="text-sm">
+              <p v-if="isRevision" class="text-sm">
+                Perubahan akan dikirim ulang ke antrean {{ revisionDestination }}.
+                <template v-if="revisionDestination === 'Kepala Biro 2'">
+                  Unit Logistik tidak perlu melakukan verifikasi ulang.
+                </template>
+              </p>
+              <p v-else class="text-sm">
                 Pastikan semua data di atas sudah benar. Pengajuan yang telah dikirim tidak dapat
                 diubah kembali kecuali diminta revisi oleh Biro 2.
               </p>
@@ -668,7 +758,7 @@
                     d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
                   />
                 </svg>
-                Kirim Pengajuan
+                {{ isRevision ? 'Kirim Revisi' : 'Kirim Pengajuan' }}
               </button>
             </div>
           </div>
@@ -679,19 +769,30 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useAlert } from '../../composables/useAlert'
 import { useKrtStore } from '../../stores/krt.store'
+import { useSupplierStore } from '../../stores/supplier.store'
 import { useUnitPemohonStore } from '../../stores/unitPemohon.store'
+import { getJson } from '../../services/api'
 
 const router = useRouter()
 const route = useRoute()
 const { showWarning, showSuccess, showError } = useAlert()
 const krtStore = useKrtStore()
+const supplierStore = useSupplierStore()
 const unitPemohonStore = useUnitPemohonStore()
 const { profile } = storeToRefs(unitPemohonStore)
+const {
+  options: supplierOptions,
+  optionsLoading: supplierOptionsLoading,
+  optionsError: supplierOptionsError,
+} = storeToRefs(supplierStore)
+const otherVendorOption = '__lainnya__'
+const maxItemQuantity = 1_000_000
+const maxUnitPrice = 999_999_999_999
 
 const currentStep = ref(1)
 const totalSteps = 5
@@ -707,6 +808,12 @@ const photoPreview = ref(null)
 const fileInput = ref(null)
 const attachmentInput = ref(null)
 const additionalAttachment = ref(null)
+const revisionRequestId = ref(null)
+const revisionRequestCode = ref('')
+const revisionNote = ref('')
+const revisionDestination = ref('tahap approval terkait')
+const revisionLoading = ref(false)
+const isRevision = computed(() => revisionRequestId.value !== null)
 const formatDateForInput = (date = new Date()) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -737,7 +844,9 @@ const form = reactive({
       nama: '',
       jumlah: 1,
       satuan: 'Unit',
+      kategoriBarang: '',
       unitDesc: '',
+      vendorSelection: '',
       vendorRekomendasiUser: '',
       spesifikasi: '',
       harga: 0,
@@ -746,6 +855,41 @@ const form = reactive({
   ],
   catatanUmum: '',
 })
+
+const vendorSelectionFor = (vendorName) => {
+  const supplier = supplierOptions.value.find(
+    (option) => option.supplier_name.toLocaleLowerCase() === String(vendorName).toLocaleLowerCase(),
+  )
+
+  return supplier ? String(supplier.supplier_id) : vendorName ? otherVendorOption : ''
+}
+
+const sanitizePositiveInteger = (item, field, maximum) => {
+  if (item[field] === '') {
+    return
+  }
+
+  const value = Number(item[field])
+
+  if (!Number.isFinite(value)) {
+    item[field] = ''
+    return
+  }
+
+  item[field] = Math.min(Math.max(Math.trunc(value), 1), maximum)
+}
+
+const syncVendorRecommendation = (item) => {
+  if (item.vendorSelection === otherVendorOption) {
+    item.vendorRekomendasiUser = ''
+    return
+  }
+
+  const supplier = supplierOptions.value.find(
+    (option) => String(option.supplier_id) === item.vendorSelection,
+  )
+  item.vendorRekomendasiUser = supplier?.supplier_name || ''
+}
 
 const routeIdentity = () => {
   const userId = String(route.query.user_id ?? '')
@@ -759,12 +903,97 @@ const routeIdentity = () => {
 }
 
 onMounted(async () => {
-  await unitPemohonStore.fetchDashboard(routeIdentity())
+  await Promise.all([
+    unitPemohonStore.fetchDashboard(routeIdentity()),
+    supplierStore.fetchOptions(),
+  ])
 
   if (profile.value) {
     form.unit = profile.value.unit
   }
+
+  await loadRevisionRequest()
 })
+
+const revisionIdFromRoute = () => {
+  const queryValue = Array.isArray(route.query.revisi_id)
+    ? route.query.revisi_id[0]
+    : route.query.revisi_id
+  const requestId = Number(queryValue)
+
+  return Number.isInteger(requestId) && requestId > 0 ? requestId : null
+}
+
+const loadRevisionRequest = async () => {
+  const requestId = revisionIdFromRoute()
+  if (requestId === null) return
+
+  revisionLoading.value = true
+
+  try {
+    const response = await getJson(`/api/v1/permohonan-pengadaan/${requestId}`)
+    const request = response?.data
+
+    if (!request || request.status_code !== 'revisi_unit_pemohon') {
+      throw new Error('Permohonan ini tidak sedang menunggu revisi dari Unit Pemohon.')
+    }
+
+    const details = Array.isArray(request.detail_barang) ? request.detail_barang : []
+    if (details.length === 0) {
+      throw new Error('Detail barang permohonan tidak tersedia untuk direvisi.')
+    }
+
+    revisionRequestId.value = request.permohonan_id
+    revisionRequestCode.value = request.id || `PRM-${request.permohonan_id}`
+    const revisionApproval = [...(request.approval || [])]
+      .filter((approval) => String(approval.status || '').toLowerCase() === 'revisi')
+      .sort((left, right) => Number(right.approval_id || 0) - Number(left.approval_id || 0))[0]
+    revisionNote.value = revisionApproval?.catatan || ''
+    revisionDestination.value = {
+      verifikasi_biro_2: 'Unit Logistik',
+      approval_kepala_biro_2: 'Kepala Biro 2',
+      approval_wr2: 'Wakil Rektor 2',
+    }[revisionApproval?.level_code] || 'tahap approval terkait'
+
+    form.nomorTorKasBonPermintaan = request.nomor_tor_kas_bon_permintaan || ''
+    form.tanggalTorKasBonPermintaan = request.tanggal_tor_kas_bon_permintaan || today
+    form.kodeBudgetCoa = request.kode_budget_coa || ''
+    form.namaKegiatan = request.nama_kegiatan || ''
+    form.tanggalDibutuhkan = request.tanggal_dibutuhkan || ''
+    form.tujuanPengiriman = request.tujuan_pengiriman || ''
+    form.alasan = request.alasan || ''
+    form.catatanUmum = request.catatan || ''
+    form.items.splice(
+      0,
+      form.items.length,
+      ...details.map((detail) => ({
+        nama: detail.nama_barang || '',
+        jumlah: Number(detail.jumlah || 1),
+        satuan: detail.satuan || 'Unit',
+        kategoriBarang: detail.kategori_barang || '',
+        unitDesc: detail.unit_desc || '',
+        vendorSelection: vendorSelectionFor(detail.vendor_rekomendasi_user || ''),
+        vendorRekomendasiUser: detail.vendor_rekomendasi_user || '',
+        spesifikasi: detail.spesifikasi || '',
+        harga: Number(detail.harga_satuan || 0),
+        catatan: detail.catatan || '',
+      })),
+    )
+
+    if (request.laporan_kerusakan) {
+      form.barangRusak.nama = request.laporan_kerusakan.nama_barang || ''
+      form.barangRusak.tanggal = request.laporan_kerusakan.tanggal || ''
+      form.barangRusak.lokasi = request.laporan_kerusakan.lokasi || ''
+      form.barangRusak.deskripsi = request.laporan_kerusakan.deskripsi || ''
+    }
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : 'Data revisi gagal dimuat.'
+    await showError('Revisi Tidak Dapat Dibuka', message)
+    await router.replace({ name: 'UnitPemohonStatusPengajuan' })
+  } finally {
+    revisionLoading.value = false
+  }
+}
 
 const handleFileUpload = (event) => {
   const file = event.target.files[0]
@@ -821,7 +1050,9 @@ const addItem = () => {
     nama: '',
     jumlah: 1,
     satuan: 'Unit',
+    kategoriBarang: '',
     unitDesc: '',
+    vendorSelection: '',
     vendorRekomendasiUser: '',
     spesifikasi: '',
     harga: 0,
@@ -836,7 +1067,11 @@ const removeItem = (index) => {
 }
 
 const calculateTotal = () => {
-  return form.items.reduce((total, item) => total + item.jumlah * (item.harga || 0), 0)
+  return form.items.reduce(
+    (total, item) => total
+      + Math.max(Number(item.jumlah) || 0, 0) * Math.max(Number(item.harga) || 0, 0),
+    0,
+  )
 }
 
 const validateStep = async () => {
@@ -875,7 +1110,7 @@ const validateStep = async () => {
       await showWarning('Data Tidak Lengkap', 'Harap pilih alasan pengadaan.')
       return false
     }
-    if (form.alasan === 'Penggantian barang rusak') {
+    if (form.alasan === 'Penggantian barang rusak' && !isRevision.value) {
       if (
         !form.barangRusak.nama ||
         !form.barangRusak.tanggal ||
@@ -896,8 +1131,12 @@ const validateStep = async () => {
         !form.items[i].nama ||
         !form.items[i].jumlah ||
         !form.items[i].satuan ||
+        !form.items[i].kategoriBarang ||
         !form.items[i].unitDesc ||
-        !form.items[i].spesifikasi
+        !form.items[i].vendorSelection ||
+        !form.items[i].vendorRekomendasiUser ||
+        !form.items[i].spesifikasi ||
+        Number(form.items[i].harga) < 1
       ) {
         await showWarning('Data Tidak Lengkap', `Harap lengkapi informasi Barang #${i + 1}`)
         return false
@@ -916,7 +1155,7 @@ const nextStep = async () => {
 
 const submitForm = async () => {
   if (await validateStep()) {
-    const request = await unitPemohonStore.createRequest({
+    const payload = {
       user_id: profile.value?.user_id ?? undefined,
       nomor_tor_kas_bon_permintaan: form.nomorTorKasBonPermintaan,
       tanggal_tor_kas_bon_permintaan: form.tanggalTorKasBonPermintaan,
@@ -931,13 +1170,17 @@ const submitForm = async () => {
         nama_barang: item.nama,
         jumlah: Number(item.jumlah),
         satuan: item.satuan,
+        kategori_barang: item.kategoriBarang,
         unit_desc: item.unitDesc,
         vendor_rekomendasi_user: item.vendorRekomendasiUser,
         spesifikasi: item.spesifikasi,
-        harga_satuan: Number(item.harga || 0),
+        harga_satuan: Number(item.harga),
         catatan: item.catatan,
       })),
-    })
+    }
+    const request = isRevision.value
+      ? await unitPemohonStore.resubmitRevision(revisionRequestId.value, payload)
+      : await unitPemohonStore.createRequest(payload)
 
     if (!request) {
       await showError(
@@ -947,7 +1190,7 @@ const submitForm = async () => {
       return
     }
 
-    if (form.alasan === 'Penggantian barang rusak') {
+    if (form.alasan === 'Penggantian barang rusak' && !isRevision.value) {
       const report = await krtStore.createReport({
         user_id: request.user_id,
         permohonan_id: request.permohonan_id,
@@ -970,6 +1213,11 @@ const submitForm = async () => {
       await showSuccess(
         'Laporan Diteruskan ke KRT',
         'Laporan kerusakan berhasil disimpan dan masuk ke antrean verifikasi Unit KRT.',
+      )
+    } else if (isRevision.value) {
+      await showSuccess(
+        'Revisi Berhasil Dikirim',
+        `Permohonan ${request.id} sudah dikirim ke antrean ${request.pendingDi || revisionDestination.value}.`,
       )
     } else {
       await showSuccess(

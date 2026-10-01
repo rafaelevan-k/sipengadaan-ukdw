@@ -44,7 +44,12 @@ class UnitPemohonStatusApiTest extends TestCase
             'tgl_pengajuan' => '2035-08-23',
             'permohonan_status' => 'revisi_unit_pemohon',
         ], [
-            ['nama_barang' => 'Monitor Status', 'jumlah' => 2, 'harga_satuan' => 2_500_000],
+            [
+                'nama_barang' => 'Monitor Status',
+                'kategori_barang' => 'perabotan',
+                'jumlah' => 2,
+                'harga_satuan' => 2_500_000,
+            ],
             ['nama_barang' => 'Kabel HDMI Status', 'jumlah' => 3, 'harga_satuan' => 50_000],
         ]);
         ApprovalPengadaan::query()->create([
@@ -178,6 +183,7 @@ class UnitPemohonStatusApiTest extends TestCase
         $this->assertSame(2, $items[$revision->permohonan_id]['total_item']);
         $this->assertSame(5, $items[$revision->permohonan_id]['total_quantity']);
         $this->assertSame('Monitor Status', $items[$revision->permohonan_id]['detail_barang'][0]['nama_barang']);
+        $this->assertSame('perabotan', $items[$revision->permohonan_id]['detail_barang'][0]['kategori_barang']);
         $this->assertSame('Siap Distribusi', $items[$ready->permohonan_id]['status']);
         $this->assertSame('Gudang / Biro 2', $items[$ready->permohonan_id]['pendingDi']);
         $this->assertSame('siap_distribusi', $items[$ready->permohonan_id]['distribution_status']);
@@ -187,6 +193,18 @@ class UnitPemohonStatusApiTest extends TestCase
         $this->assertCount(1, $items[$ready->permohonan_id]['pembelian'][0]['invoice']);
         $this->assertSame('dp', $items[$ready->permohonan_id]['pembelian'][0]['invoice'][0]['pembayaran'][0]['jenis']);
         $this->assertNotContains('Jangan Tampil Status', collect($items)->pluck('barang')->all());
+
+        $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&kategori=peralatan&user_id='.$user->user_id)
+            ->assertOk()
+            ->assertJsonPath('meta.query.kategori', 'peralatan')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.permohonan_id', $ready->permohonan_id);
+
+        $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&kategori=perabotan&user_id='.$user->user_id)
+            ->assertOk()
+            ->assertJsonPath('meta.query.kategori', 'perabotan')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.permohonan_id', $revision->permohonan_id);
     }
 
     public function test_it_supports_riwayat_filter_and_server_side_search_for_the_same_account(): void
@@ -225,6 +243,13 @@ class UnitPemohonStatusApiTest extends TestCase
         ], [
             ['nama_barang' => 'Laptop Dibatalkan Status', 'jumlah' => 1],
         ]);
+        $this->createRequest($user, [
+            'unit_pemohon' => $user->unit_pemohon,
+            'tgl_pengajuan' => '2034-08-09',
+            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+        ], [
+            ['nama_barang' => 'Laptop Periode Sebelumnya', 'jumlah' => 1],
+        ]);
 
         $historyResponse = $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=riwayat&user_id='.$user->user_id)
             ->assertOk()
@@ -244,6 +269,79 @@ class UnitPemohonStatusApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.permohonan_id', $active->permohonan_id);
+
+        $this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=semua&tahun=2035&user_id='.$user->user_id)
+            ->assertOk()
+            ->assertJsonPath('meta.query.tahun', 2035)
+            ->assertJsonPath('meta.filters.years.0', 2035)
+            ->assertJsonPath('meta.filters.years.1', 2034)
+            ->assertJsonPath('meta.total', 3);
+    }
+
+    public function test_wr2_only_receives_its_own_paginated_submissions(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $suffix = Str::lower(Str::random(8));
+        $role = Role::query()->firstOrCreate(['role_name' => 'Wakil Rektor 2']);
+        $wr2 = $this->createUser($role, 'WR2 Pengajuan '.$suffix, 'wr2-pengajuan-'.$suffix.'@example.test');
+        $otherWr2 = $this->createUser($role, 'WR2 Lain '.$suffix, 'wr2-lain-'.$suffix.'@example.test');
+
+        $olderRequest = $this->createRequest($wr2, [
+            'tgl_pengajuan' => '2035-08-23',
+            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+        ], [
+            ['nama_barang' => 'Laptop Pengajuan WR2 Lama', 'jumlah' => 1],
+        ]);
+        $this->createRequest($wr2, [
+            'tgl_pengajuan' => '2035-08-24',
+            'permohonan_status' => 'menunggu_approval_kepala_biro_2',
+        ], [
+            ['nama_barang' => 'Laptop Pengajuan WR2 Baru', 'jumlah' => 1],
+        ]);
+        $foreignRequest = $this->createRequest($otherWr2, [
+            'tgl_pengajuan' => '2035-08-25',
+            'permohonan_status' => 'menunggu_verifikasi_biro_2',
+        ], [
+            ['nama_barang' => 'Laptop Pengajuan WR2 Bukan Milik Saya', 'jumlah' => 1],
+        ]);
+
+        $response = $this->actingAs($wr2)
+            ->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=semua&q=Pengajuan%20WR2&page=2&limit=1')
+            ->assertOk()
+            ->assertJsonPath('meta.profile.user_id', $wr2->user_id)
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.pagination.current_page', 2)
+            ->assertJsonPath('meta.pagination.last_page', 2)
+            ->assertJsonPath('meta.pagination.per_page', 1)
+            ->assertJsonPath('meta.pagination.from', 2)
+            ->assertJsonPath('meta.pagination.to', 2)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.permohonan_id', $olderRequest->permohonan_id);
+
+        $this->assertNotSame($foreignRequest->permohonan_id, $response->json('data.0.permohonan_id'));
+    }
+
+    public function test_wr2_revision_is_pending_at_wr2(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $suffix = Str::lower(Str::random(8));
+        $role = Role::query()->firstOrCreate(['role_name' => 'Wakil Rektor 2']);
+        $wr2 = $this->createUser($role, 'WR2 Revisi '.$suffix, 'wr2-revisi-'.$suffix.'@example.test');
+        $revision = $this->createRequest($wr2, [
+            'unit_pemohon' => 'Wakil Rektor 2',
+            'tgl_pengajuan' => '2035-08-25',
+            'permohonan_status' => 'revisi_unit_pemohon',
+        ], [
+            ['nama_barang' => 'Layar Presentasi Revisi WR2', 'jumlah' => 1],
+        ]);
+
+        $this->actingAs($wr2)
+            ->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=semua')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.permohonan_id', $revision->permohonan_id)
+            ->assertJsonPath('data.0.pendingDi', 'Wakil Rektor 2')
+            ->assertJsonPath('data.0.pending_at', 'Wakil Rektor 2');
     }
 
     public function test_it_rejects_a_scoped_account_that_is_not_a_unit_pemohon(): void
@@ -289,6 +387,7 @@ class UnitPemohonStatusApiTest extends TestCase
             DetailBarangPengadaan::query()->create([
                 'permohonan_id' => $request->permohonan_id,
                 'nama_barang' => $item['nama_barang'],
+                'kategori_barang' => $item['kategori_barang'] ?? null,
                 'detail_jumlah' => $item['jumlah'] ?? 1,
                 'satuan' => $item['satuan'] ?? 'Unit',
                 'harga_satuan' => $item['harga_satuan'] ?? 0,

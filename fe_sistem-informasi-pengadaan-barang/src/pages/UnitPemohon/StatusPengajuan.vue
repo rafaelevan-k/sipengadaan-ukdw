@@ -47,9 +47,18 @@
               <td class="px-6 py-4 text-gray-600 font-medium">{{ item.pendingDi }}</td>
               <td class="px-6 py-4 text-right font-medium text-gray-800">Rp {{ item.estimasi.toLocaleString('id-ID') }}</td>
               <td class="px-6 py-4 text-center">
-                <button @click="openDetail(item)" class="text-gray-600 border border-gray-300 font-bold text-xs px-3 py-1.5 rounded-sm hover:bg-gray-100 transition-colors">
-                  Detail
-                </button>
+                <div class="flex justify-center gap-2">
+                  <button @click="openDetail(item)" class="text-gray-600 border border-gray-300 font-bold text-xs px-3 py-1.5 rounded-sm hover:bg-gray-100 transition-colors">
+                    Detail
+                  </button>
+                  <button
+                    v-if="canRevise(item)"
+                    @click="openRevision(item)"
+                    class="border border-amber-200 bg-white px-3 py-1.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-50"
+                  >
+                    Revisi
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -94,131 +103,13 @@
       </div>
     </div>
 
-    <!-- Detail Modal -->
-    <div v-if="selectedItem" class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" @click.self="closeDetail">
-      <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" @click="closeDetail"></div>
-      
-      <div class="relative bg-white rounded-sm shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up border border-gray-200">
-        
-        <!-- Modal Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-gray-50">
-          <div>
-            <h2 class="text-lg font-light text-gray-900">Detail Pengajuan</h2>
-            <p class="text-xs text-gray-500 font-bold tracking-widest uppercase mt-1">{{ selectedItem.id }}</p>
-          </div>
-          <button @click="closeDetail" class="p-2 text-gray-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
-        </div>
-        
-        <!-- Modal Body -->
-        <div class="flex-1 overflow-y-auto p-6 custom-scrollbar">
-          
-          <!-- Status Banner -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-sm mb-6 border" :class="getBannerClass(selectedItem.status)">
-            <div class="flex items-center gap-3 mb-2 sm:mb-0">
-              <div class="w-10 h-10 rounded-full bg-white/50 flex items-center justify-center shadow-sm">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path v-if="selectedItem.status === 'Disetujui'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                  <path v-else-if="selectedItem.status === 'Revisi Diminta'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <p class="text-xs font-bold uppercase tracking-wider opacity-80">Status Saat Ini</p>
-                <p class="text-lg font-bold leading-tight">{{ selectedItem.status }}</p>
-              </div>
-            </div>
-            <div class="sm:text-right bg-white/40 px-3 py-1.5 rounded-lg inline-block self-start sm:self-auto">
-              <p class="text-[10px] font-bold uppercase tracking-wider opacity-80">Pending Di</p>
-              <p class="text-sm font-bold">{{ selectedItem.pendingDi }}</p>
-            </div>
-          </div>
-          
-          <!-- Catatan / Note if available -->
-          <div v-if="selectedItem.catatanBiro" class="mb-6 flex gap-3 rounded-sm border p-4" :class="selectedItem.status === 'Ditolak' ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'">
-            <svg class="w-5 h-5 shrink-0 mt-0.5" :class="selectedItem.status === 'Ditolak' ? 'text-rose-600' : 'text-amber-600'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
-            <div>
-              <p class="mb-1 text-[10px] font-bold uppercase tracking-widest" :class="selectedItem.status === 'Ditolak' ? 'text-rose-800' : 'text-amber-800'">
-                {{ selectedItem.status === 'Ditolak' ? 'Alasan Penolakan' : 'Catatan dari Biro 2' }}
-              </p>
-              <p class="text-sm" :class="selectedItem.status === 'Ditolak' ? 'text-rose-900' : 'text-amber-900'">{{ selectedItem.catatanBiro }}</p>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-            <!-- Informasi Pengajuan -->
-            <div class="space-y-4">
-              <h3 class="font-bold text-gray-800 border-b border-gray-200 pb-2">Informasi Pengajuan</h3>
-              <div class="space-y-3 text-sm">
-                <div class="grid grid-cols-3 gap-2">
-                  <span class="text-gray-500">Unit Pemohon</span>
-                  <span class="col-span-2 font-medium text-gray-800">{{ selectedItem.unit }}</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                  <span class="text-gray-500">Role Unit Pemohon</span>
-                  <span class="col-span-2 font-medium text-gray-800">{{ selectedItem.pengaju }}</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                  <span class="text-gray-500">Tanggal</span>
-                  <span class="col-span-2 font-medium text-gray-800">{{ selectedItem.tanggal }}</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                  <span class="text-gray-500">Prioritas</span>
-                  <span class="col-span-2 font-medium text-gray-800">{{ selectedItem.prioritas }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Alasan Pengadaan -->
-            <div class="space-y-4">
-              <h3 class="font-bold text-gray-800 border-b border-gray-200 pb-2">Alasan Pengadaan</h3>
-              <div class="p-3 bg-gray-50 rounded-sm border border-gray-200">
-                <p class="font-semibold text-gray-800 text-sm">{{ selectedItem.alasan }}</p>
-                
-                <div v-if="selectedItem.alasan === 'Penggantian barang rusak'" class="mt-3 pt-3 border-t border-gray-200 text-sm space-y-2">
-                  <p><span class="text-gray-500">Barang Rusak:</span> <span class="font-medium text-gray-800">{{ selectedItem.laporanKerusakan?.nama_barang || '-' }}</span></p>
-                  <p><span class="text-gray-500">Lokasi:</span> <span class="font-medium text-gray-800">{{ selectedItem.laporanKerusakan?.lokasi || '-' }}</span></p>
-                  <a v-if="selectedItem.laporanKerusakan?.foto_url" :href="selectedItem.laporanKerusakan.foto_url" target="_blank" rel="noreferrer" class="mt-2 text-xs font-bold text-gray-600 hover:text-gray-800 flex items-center gap-1 uppercase tracking-widest">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                    Lihat Bukti Foto
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Detail Barang -->
-          <div class="space-y-4">
-            <div class="flex justify-between items-end border-b border-gray-200 pb-2">
-              <h3 class="font-bold text-gray-800">Detail Barang ({{ selectedItem.totalItem }})</h3>
-              <p class="text-sm font-bold text-[#2F6B3F]">Total Est: Rp {{ selectedItem.estimasi.toLocaleString('id-ID') }}</p>
-            </div>
-            
-            <div class="space-y-3">
-              <div v-for="(detail, index) in selectedItem.detailBarang" :key="detail.detail_id || index" class="bg-white border border-gray-200 rounded-sm p-3 sm:p-4 flex flex-col sm:flex-row justify-between gap-3 shadow-sm">
-                <div>
-                  <h4 class="font-bold text-gray-800 text-sm">{{ detail.nama_barang }}</h4>
-                  <p class="text-xs text-gray-500 mt-1 line-clamp-2">{{ detail.spesifikasi }}</p>
-                </div>
-                <div class="flex flex-row sm:flex-col justify-between sm:justify-center items-center sm:items-end sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-gray-100">
-                  <p class="font-bold text-gray-800 text-sm">{{ detail.jumlah }} {{ detail.satuan }}</p>
-                  <p class="text-[11px] text-gray-500">@ Rp {{ Number(detail.harga_satuan || 0).toLocaleString('id-ID') }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-        </div>
-        
-        <!-- Modal Footer -->
-        <div class="p-4 sm:p-6 border-t border-gray-200 bg-gray-50 flex justify-end">
-          <button @click="closeDetail" class="w-full sm:w-auto px-6 py-2.5 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 font-bold uppercase tracking-widest text-[10px] rounded-sm transition-colors">
-            Tutup
-          </button>
-        </div>
-      </div>
-    </div>
+    <ProcurementStatusDetailModal
+      v-if="selectedItem"
+      :request="selectedItem"
+      :can-revise="canRevise(selectedItem)"
+      @close="closeDetail"
+      @revise="openRevision(selectedItem)"
+    />
 
   </div>
 </template>
@@ -226,16 +117,20 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import ProcurementStatusDetailModal from '../../components/common/ProcurementStatusDetailModal.vue';
 import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
+import { getJson } from '../../services/api';
 
 const route = useRoute();
+const router = useRouter();
 const unitPemohonStore = useUnitPemohonStore();
 const { statusRequests } = storeToRefs(unitPemohonStore);
 
 const searchQuery = ref('');
 const selectedItem = ref(null);
 const requests = computed(() => statusRequests.value);
+let detailSequence = 0;
 
 const routeIdentity = () => {
   const userId = String(route.query.user_id ?? '');
@@ -261,14 +156,52 @@ const filteredRequests = computed(() => {
   );
 });
 
-const openDetail = (item) => {
+const openDetail = async (item) => {
+  const sequence = ++detailSequence;
   selectedItem.value = item;
   document.body.style.overflow = 'hidden';
+
+  try {
+    const response = await getJson('/api/v1/permohonan-pengadaan/' + item.permohonan_id);
+
+    if (sequence !== detailSequence || !response?.data) return;
+
+    // The status collection also contains delivery and approval metadata that
+    // is not part of the generic detail resource. Preserve that metadata while
+    // replacing every request field with the latest server-side revision.
+    const freshItem = { ...item, ...response.data };
+    selectedItem.value = freshItem;
+
+    const index = statusRequests.value.findIndex(
+      (request) => request.permohonan_id === item.permohonan_id,
+    );
+    if (index >= 0) statusRequests.value[index] = freshItem;
+  } catch {
+    // Keep the collection snapshot visible if the detail request cannot be
+    // loaded. The next open will retry the no-store request.
+  }
 };
 
 const closeDetail = () => {
+  detailSequence++;
   selectedItem.value = null;
   document.body.style.overflow = '';
+};
+
+const canRevise = (item) => item?.status_code === 'revisi_unit_pemohon';
+
+const openRevision = (item) => {
+  if (!canRevise(item)) return;
+
+  const query = { revisi_id: String(item.permohonan_id) };
+  const userId = route.query.user_id;
+  const email = route.query.email;
+
+  if (userId) query.user_id = String(Array.isArray(userId) ? userId[0] : userId);
+  if (email) query.email = String(Array.isArray(email) ? email[0] : email);
+
+  closeDetail();
+  router.push({ name: 'UnitPemohonAjukanPengadaan', query });
 };
 
 const getStatusClass = (status) => {
@@ -293,28 +226,4 @@ const getStatusDotClass = (status) => {
   return 'bg-slate-500';
 };
 
-const getBannerClass = (status) => {
-  if (status.includes('Menunggu Verifikasi') || status.includes('Pending')) return 'bg-amber-50 text-amber-800 border-amber-200';
-  if (status === 'Disetujui' || status === 'Selesai') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-  if (status === 'Revisi Diminta' || status === 'Ditolak') return 'bg-rose-50 text-rose-800 border-rose-200';
-  if (status === 'Diproses Pembelian' || status === 'Menunggu Pembayaran') return 'bg-blue-50 text-blue-800 border-blue-200';
-  if (status === 'Siap Distribusi' || status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
-  return 'bg-gray-50 text-gray-800 border-gray-200';
-};
 </script>
-
-<style scoped>
-.custom-scrollbar::-webkit-scrollbar { width: 6px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-
-.animate-slide-up {
-  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-</style>

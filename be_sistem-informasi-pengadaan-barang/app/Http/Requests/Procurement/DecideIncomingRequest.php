@@ -20,7 +20,7 @@ class DecideIncomingRequest extends FormRequest
         return [
             'keputusan' => ['required', Rule::in(['disetujui', 'ditolak', 'revisi'])],
             'user_id' => ['nullable', 'integer', 'exists:users,user_id'],
-            'catatan' => ['required_if:keputusan,ditolak', 'nullable', 'string', 'max:2000'],
+            'catatan' => ['required_if:keputusan,ditolak,revisi', 'nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -52,7 +52,7 @@ class DecideIncomingRequest extends FormRequest
         return [
             'keputusan.in' => 'Keputusan harus berupa approve, tolak, atau revisi.',
             'user_id.exists' => 'User pemberi keputusan tidak ditemukan.',
-            'catatan.required' => 'Alasan penolakan wajib diisi.',
+            'catatan.required' => 'Alasan penolakan atau catatan revisi wajib diisi.',
         ];
     }
 }

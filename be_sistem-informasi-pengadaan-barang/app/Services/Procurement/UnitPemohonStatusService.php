@@ -3,6 +3,7 @@
 namespace App\Services\Procurement;
 
 use App\Models\ApprovalPengadaan;
+use App\Models\LaporanKerusakan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -51,6 +52,21 @@ class UnitPemohonStatusService
         'ditutup' => ['ditutup', 'Ditutup'],
     ];
 
+    /**
+     * @var array<string, array<int, string>>
+     */
+    private const CATEGORY_SUPPLIER_VARIANTS = [
+        'peralatan' => [
+            'peralatan',
+            'peralatan ti',
+            'peralatan teknologi informasi',
+            'peralatan laboratorium',
+            'perlengkapan lab',
+        ],
+        'perabotan' => ['perabotan'],
+        'alat_tulis_kantor' => ['atk', 'alat tulis kantor'],
+    ];
+
     public function __construct(
         private readonly UnitPemohonIdentityService $identity,
     ) {}
@@ -66,19 +82,33 @@ class UnitPemohonStatusService
             ? $this->identity->requireRequester($filters)
             : $this->identity->requireUnitPemohon($filters);
         $statusFilter = $this->normaliseStatusFilter($filters['status'] ?? 'aktif');
+        $categoryFilter = $this->normaliseCategoryFilter($filters['kategori'] ?? null);
+        $yearFilter = $this->normaliseYearFilter($filters['tahun'] ?? null);
         $query = $this->baseQuery($user);
 
         $this->applyStatusFilter($query, $statusFilter);
         $this->applySearch($query, $filters['q'] ?? null);
+        $this->applyCategoryFilter($query, $categoryFilter);
 
-        $rows = $query
+        if ($yearFilter !== null) {
+            $query->whereYear('tgl_pengajuan', $yearFilter);
+        }
+
+        $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
+        $total = (clone $query)->count();
+        $lastPage = max(1, (int) ceil($total / $limit));
+        $page = min(max((int) ($filters['page'] ?? 1), 1), $lastPage);
+        $activeTotal = (clone $query)
+            ->whereNotIn('permohonan_status', self::FINAL_STATUS_VARIANTS)
+            ->count();
+        $rows = (clone $query)
+            ->forPage($page, $limit)
             ->get()
             ->map(fn (PermohonanPengadaan $request): array => $this->row($request))
             ->values();
-        $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
 
         return [
-            'items' => $rows->take($limit)->all(),
+            'items' => $rows->all(),
             'meta' => [
                 'profile' => [
                     'user_id' => $user->user_id,
@@ -87,13 +117,24 @@ class UnitPemohonStatusService
                     'unit_code' => $user->unit_pemohon,
                 ],
                 'summary' => [
-                    'total' => $rows->count(),
-                    'aktif' => $rows->filter(fn (array $row): bool => $row['is_active'])->count(),
+                    'total' => $total,
+                    'aktif' => $activeTotal,
                 ],
-                'total' => $rows->count(),
+                'total' => $total,
                 'limit' => $limit,
+                'pagination' => [
+                    'current_page' => $page,
+                    'last_page' => $lastPage,
+                    'per_page' => $limit,
+                    'total' => $total,
+                    'from' => $total === 0 ? null : (($page - 1) * $limit) + 1,
+                    'to' => $total === 0 ? null : min($page * $limit, $total),
+                ],
                 'scope' => 'saya',
                 'status' => $statusFilter,
+                'filters' => [
+                    'years' => $this->availableYears($user),
+                ],
                 'statuses' => [
                     'diajukan' => 'Menunggu Verifikasi',
                     'menunggu_approval_kepala_biro_2' => 'Pending Kepala Biro',
@@ -113,6 +154,9 @@ class UnitPemohonStatusService
                 'query' => [
                     'q' => (string) ($filters['q'] ?? ''),
                     'status' => $statusFilter,
+                    'kategori' => $categoryFilter ?? 'semua',
+                    'tahun' => $yearFilter,
+                    'page' => $page,
                 ],
                 'generated_at' => now()->toIso8601String(),
             ],
@@ -124,10 +168,10 @@ class UnitPemohonStatusService
         return PermohonanPengadaan::query()
             ->where('user_id', $user->user_id)
             ->with([
-                'user',
+                'user.role',
                 'detailBarangPengadaan',
                 'approvalPengadaan.user',
-                'laporanKerusakan',
+                'laporanKerusakan.verifikasiKerusakan',
                 'pembelian.supplier',
                 'pembelian.invoice.pembayaran',
                 'pembelian.distribusiBarang',
@@ -182,6 +226,29 @@ class UnitPemohonStatusService
         });
     }
 
+    private function applyCategoryFilter(Builder $query, ?string $category): void
+    {
+        if ($category === null) {
+            return;
+        }
+
+        $variants = self::CATEGORY_SUPPLIER_VARIANTS[$category];
+        $placeholders = implode(', ', array_fill(0, count($variants), '?'));
+
+        $query->where(function (Builder $request) use ($category, $placeholders, $variants): void {
+            $request
+                ->whereHas(
+                    'detailBarangPengadaan',
+                    fn (Builder $detail): Builder => $detail->where('kategori_barang', $category)
+                )
+                ->orWhereHas(
+                    'pembelian.supplier',
+                    fn (Builder $supplier): Builder => $supplier
+                        ->whereRaw("LOWER(TRIM(jenis_barang)) IN ({$placeholders})", $variants)
+                );
+        });
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -209,6 +276,19 @@ class UnitPemohonStatusService
         $approval = $request->approvalPengadaan
             ->sortByDesc(fn ($item): int => $item->diputuskan_pada?->getTimestamp() ?? $item->approval_id)
             ->first();
+        $damageReport = $request->laporanKerusakan;
+        $latestKrtVerification = $damageReport?->verifikasiKerusakan
+            ?->sortByDesc('verifikasi_id')
+            ->first();
+        $automaticRejectionNote = $statusCode === 'ditolak'
+            && $request->requiresKrtDamageVerification()
+            && $damageReport?->statusNormal() === LaporanKerusakan::STATUS_TIDAK_RUSAK
+            ? 'Permohonan ditolak otomatis karena Unit KRT menyatakan barang tidak rusak.'
+                .(filled($latestKrtVerification?->catatan)
+                    ? ' Catatan KRT: '.$latestKrtVerification->catatan
+                    : '')
+            : null;
+        $approvalNote = $approval?->catatan ?? $automaticRejectionNote;
         $unitCode = $request->unit_pemohon ?: $request->user?->unit_pemohon;
         $sla = $request->ringkasanSla();
         $isActive = ! in_array($statusCode, ['selesai', 'ditolak', 'dibatalkan', 'arsip', 'ditutup'], true);
@@ -246,8 +326,8 @@ class UnitPemohonStatusService
             'status' => $this->displayStatus($statusCode, $distributionStatus),
             'status_code' => $statusCode,
             'stage_code' => $distributionStatus ?: $statusCode,
-            'pendingDi' => $this->pendingAt($statusCode, $distributionStatus, $purchaseStatus),
-            'pending_at' => $this->pendingAt($statusCode, $distributionStatus, $purchaseStatus),
+            'pendingDi' => $this->pendingAt($request, $statusCode, $distributionStatus, $purchaseStatus),
+            'pending_at' => $this->pendingAt($request, $statusCode, $distributionStatus, $purchaseStatus),
             'sla' => $sla['label'],
             'slaOverdue' => $sla['overdue'],
             'sla_hari' => $request->slaHari(),
@@ -255,8 +335,8 @@ class UnitPemohonStatusService
             'sla_sisa_hari' => $sla['days_remaining'],
             'purchase_status' => $purchaseStatus,
             'distribution_status' => $distributionStatus,
-            'approval_note' => $approval?->catatan,
-            'catatan_biro' => $approval?->catatan,
+            'approval_note' => $approvalNote,
+            'catatan_biro' => $approvalNote,
             'is_active' => $isActive,
             'lampiran_file' => $request->lampiran_file,
             'lampiran_url' => $request->lampiran_file
@@ -270,6 +350,7 @@ class UnitPemohonStatusService
             'detail_barang' => $details->map(fn ($detail): array => [
                 'detail_id' => $detail->detail_id,
                 'nama_barang' => $detail->nama_barang,
+                'kategori_barang' => $detail->kategori_barang,
                 'jumlah' => (int) $detail->detail_jumlah,
                 'satuan' => $detail->satuan ?: 'Unit',
                 'unit_desc' => $detail->unit_desc,
@@ -379,6 +460,7 @@ class UnitPemohonStatusService
     }
 
     private function pendingAt(
+        PermohonanPengadaan $request,
         string $requestStatus,
         ?string $distributionStatus,
         ?string $purchaseStatus,
@@ -390,11 +472,18 @@ class UnitPemohonStatusService
             in_array($requestStatus, ['diajukan', 'menunggu_verifikasi_biro_2'], true) => 'Biro 2',
             $requestStatus === 'menunggu_approval_kepala_biro_2' => 'Kepala Biro 2',
             $requestStatus === 'menunggu_approval_wr2' => 'Wakil Rektor 2',
-            $requestStatus === 'revisi_unit_pemohon' => 'Unit Pemohon',
+            $requestStatus === 'revisi_unit_pemohon' => $this->revisionOwnerLabel($request),
             in_array($requestStatus, ['disetujui', 'diproses_pembelian'], true)
                 || filled($purchaseStatus) => 'Tim Pembelian',
             default => '—',
         };
+    }
+
+    private function revisionOwnerLabel(PermohonanPengadaan $request): string
+    {
+        return $request->user?->role?->code() === Role::WAKIL_REKTOR_2
+            ? 'Wakil Rektor 2'
+            : 'Unit Pemohon';
     }
 
     private function normalisePurchaseStatus(?string $status): string
@@ -423,6 +512,51 @@ class UnitPemohonStatusService
         $value = strtolower(trim((string) $status));
 
         return $value !== '' ? $value : 'aktif';
+    }
+
+    private function normaliseCategoryFilter(mixed $category): ?string
+    {
+        $value = strtolower(trim((string) $category));
+        $value = preg_replace('/[^a-z0-9]+/i', '_', $value) ?? '';
+        $value = trim($value, '_');
+
+        return match ($value) {
+            '', 'semua' => null,
+            'peralatan',
+            'peralatan_ti',
+            'peralatan_teknologi_informasi',
+            'peralatan_laboratorium',
+            'perlengkapan_lab' => 'peralatan',
+            'perabotan' => 'perabotan',
+            'atk', 'alat_tulis_kantor' => 'alat_tulis_kantor',
+            default => null,
+        };
+    }
+
+    private function normaliseYearFilter(mixed $year): ?int
+    {
+        $value = filter_var($year, FILTER_VALIDATE_INT);
+
+        return $value !== false && $value >= 2000 && $value <= 2100
+            ? (int) $value
+            : null;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function availableYears(User $user): array
+    {
+        return PermohonanPengadaan::query()
+            ->where('user_id', $user->user_id)
+            ->whereNotNull('tgl_pengajuan')
+            ->get(['permohonan_id', 'tgl_pengajuan'])
+            ->map(fn (PermohonanPengadaan $request): ?int => $request->tgl_pengajuan?->year)
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
     }
 
     /**

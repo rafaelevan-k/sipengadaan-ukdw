@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Procurement\DecideIncomingRequest;
 use App\Http\Requests\Procurement\IndexIncomingRequest;
+use App\Http\Requests\Procurement\ReviseProcurementRequest;
 use App\Http\Requests\Procurement\StoreProcurementRequest;
 use App\Http\Resources\PermohonanPengadaanResource;
 use App\Http\Resources\ProcurementPipelineResource;
@@ -88,6 +89,22 @@ class PermohonanPengadaanController extends Controller
         }
     }
 
+    public function revise(
+        ReviseProcurementRequest $request,
+        PermohonanPengadaan $permohonanPengadaan,
+        ProcurementRequestService $service,
+    ): PermohonanPengadaanResource|JsonResponse {
+        try {
+            return new PermohonanPengadaanResource(
+                $service->revise($permohonanPengadaan, $request->validated())
+            );
+        } catch (DomainException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 409);
+        }
+    }
+
     public function pipeline(ProcurementPipelineService $pipelineService): ProcurementPipelineResource
     {
         return new ProcurementPipelineResource($pipelineService->getPipeline());
@@ -144,6 +161,7 @@ class PermohonanPengadaanController extends Controller
         return response()->file($disk->path($permohonanPengadaan->surat_permintaan_pembelian_file), [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 

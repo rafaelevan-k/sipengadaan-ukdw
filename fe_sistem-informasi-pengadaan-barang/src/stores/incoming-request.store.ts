@@ -50,6 +50,10 @@ export interface IncomingRequest {
   anggaran: string
   estimasi_anggaran: number
   requires_wr2_approval?: boolean
+  requires_krt_verification: boolean
+  krt_verification_status: string | null
+  krt_verification_label: string | null
+  krt_verification_note: string | null
   lampiran_file: string | null
   lampiran_url: string | null
   prioritas: string

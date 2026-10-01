@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ApiError, getJson, postFormData } from '@/services/api'
+import { ApiError, getJson, postFormData, putFormData } from '@/services/api'
 
 export interface UnitPemohonProfile {
   user_id: number | null
@@ -72,6 +72,7 @@ export interface UnitPemohonRequest extends UnitPemohonRecentRequest {
   detail_barang: Array<{
     detail_id: number
     nama_barang: string
+    kategori_barang: string | null
     jumlah: number
     satuan: string
     unit_desc: string | null
@@ -80,6 +81,17 @@ export interface UnitPemohonRequest extends UnitPemohonRecentRequest {
     subtotal: number
     spesifikasi: string
     catatan: string | null
+  }>
+  approval: Array<{
+    approval_id: number
+    level: number
+    level_code: string
+    level_label: string
+    status: string
+    pemberi_keputusan: string | null
+    catatan: string | null
+    perlu_approval_wr2: boolean
+    diputuskan_pada: string | null
   }>
 }
 
@@ -135,12 +147,13 @@ export interface UnitPemohonStatusItem extends UnitPemohonRequest {
 
 export interface CreateProcurementItem {
   nama_barang: string
+  kategori_barang: string
   jumlah: number
   satuan: string
   unit_desc: string
-  vendor_rekomendasi_user?: string
+  vendor_rekomendasi_user: string
   spesifikasi: string
-  harga_satuan?: number
+  harga_satuan: number
   catatan?: string
 }
 
@@ -225,6 +238,36 @@ const mapStatusItem = (item: UnitPemohonStatusApiItem): UnitPemohonStatusItem =>
   pembelian: item.pembelian,
   laporanKerusakan: item.laporan_kerusakan,
 })
+
+const procurementFormData = (payload: CreateProcurementPayload): FormData => {
+  const formData = new FormData()
+  formData.append('nomor_tor_kas_bon_permintaan', payload.nomor_tor_kas_bon_permintaan)
+  formData.append('tanggal_tor_kas_bon_permintaan', payload.tanggal_tor_kas_bon_permintaan)
+  formData.append('kode_budget_coa', payload.kode_budget_coa)
+  formData.append('nama_kegiatan', payload.nama_kegiatan)
+  formData.append('tanggal_dibutuhkan', payload.tanggal_dibutuhkan)
+  formData.append('tujuan_pengiriman', payload.tujuan_pengiriman)
+  formData.append('alasan', payload.alasan)
+  formData.append('detail_barang', JSON.stringify(payload.detail_barang))
+
+  if (payload.user_id !== undefined) {
+    formData.append('user_id', String(payload.user_id))
+  }
+
+  if (payload.email) {
+    formData.append('email', payload.email)
+  }
+
+  if (payload.catatan) {
+    formData.append('catatan', payload.catatan)
+  }
+
+  if (payload.lampiran_file instanceof File) {
+    formData.append('lampiran_file', payload.lampiran_file)
+  }
+
+  return formData
+}
 
 export const useUnitPemohonStore = defineStore('unitPemohon', () => {
   const dashboard = ref<UnitPemohonDashboard | null>(null)
@@ -373,40 +416,36 @@ export const useUnitPemohonStore = defineStore('unitPemohon', () => {
     validationErrors.value = {}
 
     try {
-      const formData = new FormData()
-      formData.append('nomor_tor_kas_bon_permintaan', payload.nomor_tor_kas_bon_permintaan)
-      formData.append('tanggal_tor_kas_bon_permintaan', payload.tanggal_tor_kas_bon_permintaan)
-      formData.append('kode_budget_coa', payload.kode_budget_coa)
-      formData.append('nama_kegiatan', payload.nama_kegiatan)
-      formData.append('tanggal_dibutuhkan', payload.tanggal_dibutuhkan)
-      formData.append('tujuan_pengiriman', payload.tujuan_pengiriman)
-      formData.append('alasan', payload.alasan)
-      formData.append('detail_barang', JSON.stringify(payload.detail_barang))
-
-      if (payload.user_id !== undefined) {
-        formData.append('user_id', String(payload.user_id))
-      }
-
-      if (payload.email) {
-        formData.append('email', payload.email)
-      }
-
-      if (payload.catatan) {
-        formData.append('catatan', payload.catatan)
-      }
-
-      if (payload.lampiran_file instanceof File) {
-        formData.append('lampiran_file', payload.lampiran_file)
-      }
-
       const response = await postFormData<ItemResponse<UnitPemohonRequest>>(
         '/api/v1/permohonan-pengadaan',
-        formData,
+        procurementFormData(payload),
       )
       await fetchDashboard({ user_id: response.data.user_id })
       return response.data
     } catch (cause) {
       return handleMutationError(cause, 'Permohonan pengadaan gagal dibuat.')
+    } finally {
+      saving.value = false
+    }
+  }
+
+  const resubmitRevision = async (
+    requestId: number,
+    payload: CreateProcurementPayload,
+  ): Promise<UnitPemohonRequest | false> => {
+    saving.value = true
+    error.value = null
+    validationErrors.value = {}
+
+    try {
+      const response = await putFormData<ItemResponse<UnitPemohonRequest>>(
+        `/api/v1/permohonan-pengadaan/${requestId}/revisi`,
+        procurementFormData(payload),
+      )
+      await fetchDashboard({ user_id: response.data.user_id })
+      return response.data
+    } catch (cause) {
+      return handleMutationError(cause, 'Revisi permohonan gagal dikirim ulang.')
     } finally {
       saving.value = false
     }
@@ -434,5 +473,6 @@ export const useUnitPemohonStore = defineStore('unitPemohon', () => {
     fetchStatus,
     fetchHistory,
     createRequest,
+    resubmitRevision,
   }
 })

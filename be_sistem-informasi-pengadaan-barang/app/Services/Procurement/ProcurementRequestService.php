@@ -2,11 +2,13 @@
 
 namespace App\Services\Procurement;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\DetailBarangPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Services\Audit\AuditLogService;
 use App\Services\Identity\UnitPemohonIdentityService;
+use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -63,11 +65,12 @@ class ProcurementRequestService
                     DetailBarangPengadaan::query()->create([
                         'permohonan_id' => $request->permohonan_id,
                         'nama_barang' => $detail['nama_barang'],
+                        'kategori_barang' => $detail['kategori_barang'],
                         'detail_jumlah' => $detail['jumlah'],
                         'unit_desc' => $detail['unit_desc'],
-                        'vendor_rekomendasi_user' => $detail['vendor_rekomendasi_user'] ?? null,
+                        'vendor_rekomendasi_user' => $detail['vendor_rekomendasi_user'],
                         'satuan' => $detail['satuan'],
-                        'harga_satuan' => $detail['harga_satuan'] ?? 0,
+                        'harga_satuan' => $detail['harga_satuan'],
                         'spesifikasi' => $detail['spesifikasi'],
                         'catatan' => $detail['catatan'] ?? null,
                     ]);
@@ -108,6 +111,143 @@ class ProcurementRequestService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Update a request that has been returned to its owner for revision and
+     * resubmit it to the same stage that requested the revision. In
+     * particular, a revision requested by Kepala Biro 2 returns directly to
+     * the Kepala Biro 2 queue without repeating the Logistics verification.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function revise(PermohonanPengadaan $request, array $data): PermohonanPengadaan
+    {
+        $user = $this->identity->requireRequester($data);
+        $newAttachmentPath = $this->storeAttachment($data['lampiran_file'] ?? null);
+        $replacedAttachmentPath = null;
+
+        try {
+            $revised = DB::transaction(function () use (
+                $request,
+                $data,
+                $user,
+                $newAttachmentPath,
+                &$replacedAttachmentPath
+            ): PermohonanPengadaan {
+                $lockedRequest = PermohonanPengadaan::query()
+                    ->lockForUpdate()
+                    ->findOrFail($request->permohonan_id);
+
+                if ((int) $lockedRequest->user_id !== (int) $user->user_id) {
+                    throw new DomainException('Permohonan hanya dapat direvisi oleh akun pemiliknya.');
+                }
+
+                if ($lockedRequest->statusNormal() !== 'revisi_unit_pemohon') {
+                    throw new DomainException('Hanya permohonan berstatus revisi yang dapat dikirim ulang.');
+                }
+
+                $nextStatus = $this->revisionResubmissionStatus($lockedRequest);
+                $details = $data['detail_barang'];
+                $estimatedBudget = $this->estimatedBudget($details);
+                $replacedAttachmentPath = $lockedRequest->lampiran_file;
+
+                $lockedRequest->update([
+                    'tgl_pengajuan' => $data['tanggal_tor_kas_bon_permintaan'],
+                    'alasan' => $data['alasan'],
+                    'nomor_tor_kas_bon_permintaan' => $data['nomor_tor_kas_bon_permintaan'],
+                    'tanggal_tor_kas_bon_permintaan' => $data['tanggal_tor_kas_bon_permintaan'],
+                    'kode_budget_coa' => $data['kode_budget_coa'],
+                    'nama_kegiatan' => $data['nama_kegiatan'],
+                    'tanggal_dibutuhkan' => $data['tanggal_dibutuhkan'],
+                    'tujuan_pengiriman' => $data['tujuan_pengiriman'],
+                    'catatan' => $data['catatan'] ?? null,
+                    'estimasi_anggaran' => $estimatedBudget,
+                    'prioritas' => PermohonanPengadaan::prioritasDariTanggalKebutuhan(
+                        $data['tanggal_dibutuhkan']
+                    ),
+                    'permohonan_status' => $nextStatus,
+                    'lampiran_file' => $newAttachmentPath ?? $lockedRequest->lampiran_file,
+                ]);
+
+                $lockedRequest->detailBarangPengadaan()->delete();
+
+                foreach ($details as $detail) {
+                    DetailBarangPengadaan::query()->create([
+                        'permohonan_id' => $lockedRequest->permohonan_id,
+                        'nama_barang' => $detail['nama_barang'],
+                        'kategori_barang' => $detail['kategori_barang'],
+                        'detail_jumlah' => $detail['jumlah'],
+                        'unit_desc' => $detail['unit_desc'],
+                        'vendor_rekomendasi_user' => $detail['vendor_rekomendasi_user'],
+                        'satuan' => $detail['satuan'],
+                        'harga_satuan' => $detail['harga_satuan'],
+                        'spesifikasi' => $detail['spesifikasi'],
+                        'catatan' => $detail['catatan'] ?? null,
+                    ]);
+                }
+
+                $lockedRequest->load(['user', 'detailBarangPengadaan']);
+                $generatedPdfPath = $this->purchaseRequestPdf->store($lockedRequest);
+                $lockedRequest->forceFill([
+                    'surat_permintaan_pembelian_file' => $generatedPdfPath,
+                ])->save();
+
+                $this->auditLog->record([
+                    'user_id' => $user->user_id,
+                    'actor_name' => $user->email,
+                    'actor_role' => $user->role?->role_name ?? 'Unit Pemohon',
+                    'module' => 'permohonan',
+                    'action' => 'submit',
+                    'action_label' => 'mengirim ulang permohonan hasil revisi',
+                    'reference' => $lockedRequest->kodePermohonan(),
+                    'description' => $lockedRequest->kodePermohonan().' â†’ '.$nextStatus,
+                ]);
+
+                return $lockedRequest->refresh()->load([
+                    'user.role',
+                    'detailBarangPengadaan',
+                    'approvalPengadaan.user',
+                    'laporanKerusakan',
+                ]);
+            });
+
+            if ($newAttachmentPath !== null
+                && $replacedAttachmentPath !== null
+                && $replacedAttachmentPath !== $newAttachmentPath) {
+                Storage::disk('public')->delete($replacedAttachmentPath);
+            }
+
+            return $revised;
+        } catch (Throwable $exception) {
+            if ($newAttachmentPath !== null) {
+                Storage::disk('public')->delete($newAttachmentPath);
+            }
+
+            throw $exception;
+        }
+    }
+
+    private function revisionResubmissionStatus(PermohonanPengadaan $request): string
+    {
+        $revision = ApprovalPengadaan::query()
+            ->lockForUpdate()
+            ->where('permohonan_id', $request->permohonan_id)
+            ->whereRaw('LOWER(approval_status) = ?', ['revisi'])
+            ->orderByDesc('diputuskan_pada')
+            ->orderByDesc('approval_id')
+            ->first();
+
+        if ($revision === null) {
+            throw new DomainException('Sumber permintaan revisi tidak ditemukan.');
+        }
+
+        return match ((int) $revision->approval_level) {
+            ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2 => 'menunggu_verifikasi_biro_2',
+            ApprovalPengadaan::LEVEL_KEPALA_BIRO_2 => 'menunggu_approval_kepala_biro_2',
+            ApprovalPengadaan::LEVEL_WAKIL_REKTOR_2 => 'menunggu_approval_wr2',
+            default => throw new DomainException('Tahap permintaan revisi tidak valid.'),
+        };
     }
 
     private function storeAttachment(mixed $attachment): ?string

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApprovalPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\User;
@@ -43,6 +44,7 @@ class ProcurementRequestApiTest extends TestCase
             'detail_barang' => json_encode([
                 [
                     'nama_barang' => 'Monitor Pengujian',
+                    'kategori_barang' => 'peralatan',
                     'jumlah' => 2,
                     'satuan' => 'Unit',
                     'unit_desc' => 'Dell',
@@ -53,9 +55,11 @@ class ProcurementRequestApiTest extends TestCase
                 ],
                 [
                     'nama_barang' => 'Docking Station',
+                    'kategori_barang' => 'peralatan',
                     'jumlah' => 1,
                     'satuan' => 'Buah',
                     'unit_desc' => 'UGREEN',
+                    'vendor_rekomendasi_user' => 'PT Perangkat Nusantara',
                     'spesifikasi' => 'USB-C docking station dengan HDMI.',
                     'harga_satuan' => 2_500_000,
                 ],
@@ -75,6 +79,7 @@ class ProcurementRequestApiTest extends TestCase
             ->assertJsonPath('data.estimasi_anggaran', 4_500_000)
             ->assertJsonPath('data.nama_pengaju', 'Fakultas Teknologi Informasi')
             ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/FTI/2035/001')
+            ->assertJsonPath('data.detail_barang.0.kategori_barang', 'peralatan')
             ->assertJsonPath('data.detail_barang.0.satuan', 'Unit')
             ->assertJsonPath('data.detail_barang.0.unit_desc', 'Dell')
             ->assertJsonPath('data.detail_barang.0.subtotal', 2_000_000)
@@ -107,6 +112,7 @@ class ProcurementRequestApiTest extends TestCase
         $this->assertDatabaseHas('detail_barang_pengadaan', [
             'permohonan_id' => $requestId,
             'nama_barang' => 'Monitor Pengujian',
+            'kategori_barang' => 'peralatan',
             'detail_jumlah' => 2,
             'harga_satuan' => 1_000_000,
             'satuan' => 'Unit',
@@ -129,13 +135,235 @@ class ProcurementRequestApiTest extends TestCase
             'alasan' => 'Barang baru',
             'detail_barang' => [[
                 'nama_barang' => 'Barang Uji',
+                'kategori_barang' => 'peralatan',
                 'jumlah' => 1,
                 'satuan' => 'Unit',
                 'unit_desc' => 'Demo',
+                'vendor_rekomendasi_user' => 'Vendor Uji',
                 'spesifikasi' => 'Barang untuk pengujian validasi tanggal.',
+                'harga_satuan' => 1_000_000,
             ]],
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['tanggal_tor_kas_bon_permintaan']);
+    }
+
+    public function test_each_procurement_item_requires_a_supported_category(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $user = $this->createUnitUser('FTI');
+
+        $this->postJson('/api/v1/permohonan-pengadaan', [
+            'user_id' => $user->user_id,
+            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/CATEGORY',
+            'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
+            'kode_budget_coa' => '5211101',
+            'nama_kegiatan' => 'Pengujian kategori barang wajib',
+            'tanggal_dibutuhkan' => '2035-08-27',
+            'tujuan_pengiriman' => 'Gedung Agape',
+            'alasan' => 'Barang baru',
+            'detail_barang' => [[
+                'nama_barang' => 'Barang Tanpa Kategori',
+                'jumlah' => 1,
+                'satuan' => 'Unit',
+                'unit_desc' => 'Demo',
+                'vendor_rekomendasi_user' => 'Vendor Uji',
+                'spesifikasi' => 'Barang untuk pengujian validasi kategori.',
+                'harga_satuan' => 1_000_000,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['detail_barang.0.kategori_barang']);
+    }
+
+    public function test_each_procurement_item_requires_vendor_positive_price_and_supported_unit(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $user = $this->createUnitUser('FTI');
+
+        $this->postJson('/api/v1/permohonan-pengadaan', [
+            'user_id' => $user->user_id,
+            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/ITEM-REQUIRED',
+            'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
+            'kode_budget_coa' => '5211101',
+            'nama_kegiatan' => 'Pengujian detail barang wajib',
+            'tanggal_dibutuhkan' => '2035-08-27',
+            'tujuan_pengiriman' => 'Gedung Agape',
+            'alasan' => 'Barang baru',
+            'detail_barang' => [[
+                'nama_barang' => 'Barang Uji Detail',
+                'kategori_barang' => 'peralatan',
+                'jumlah' => 1,
+                'satuan' => 'Lisensi',
+                'unit_desc' => 'Demo',
+                'vendor_rekomendasi_user' => '',
+                'spesifikasi' => 'Barang untuk pengujian validasi detail wajib.',
+                'harga_satuan' => 0,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'detail_barang.0.satuan',
+                'detail_barang.0.vendor_rekomendasi_user',
+                'detail_barang.0.harga_satuan',
+            ]);
+    }
+
+    public function test_each_procurement_item_rejects_negative_quantity_and_unit_price(): void
+    {
+        Carbon::setTestNow('2035-08-20 09:00:00');
+
+        $user = $this->createUnitUser('NEGATIVE');
+
+        $this->postJson('/api/v1/permohonan-pengadaan', [
+            'user_id' => $user->user_id,
+            'tgl_pengajuan' => '2035-08-20',
+            'nomor_tor_kas_bon_permintaan' => 'TOR/NEGATIVE/001',
+            'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
+            'kode_budget_coa' => 'COA-NEGATIVE-001',
+            'nama_kegiatan' => 'Pengujian validasi nilai negatif',
+            'tanggal_dibutuhkan' => '2035-08-27',
+            'tujuan_pengiriman' => 'Gedung Agape',
+            'alasan' => 'Barang baru',
+            'detail_barang' => [[
+                'nama_barang' => 'Barang Nilai Negatif',
+                'kategori_barang' => 'peralatan',
+                'jumlah' => -2,
+                'satuan' => 'Unit',
+                'unit_desc' => 'Demo',
+                'vendor_rekomendasi_user' => 'Vendor Uji',
+                'spesifikasi' => 'Barang untuk pengujian sanitasi nilai negatif.',
+                'harga_satuan' => -1_000_000,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'detail_barang.0.jumlah',
+                'detail_barang.0.harga_satuan',
+            ]);
+    }
+
+    public function test_unit_pemohon_resubmission_after_head_revision_skips_logistics_verification(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        Storage::fake('public');
+        $requester = $this->createUnitUser('REV-'.strtoupper(substr(uniqid(), -6)));
+        $headRole = Role::query()->firstOrCreate(['role_name' => 'Kepala Biro 2']);
+        $head = User::query()->create([
+            'role_id' => $headRole->role_id,
+            'email' => 'kepala-revisi-'.uniqid().'@example.test',
+            'password' => 'password',
+        ]);
+
+        $created = $this->actingAs($requester)
+            ->postJson('/api/v1/permohonan-pengadaan', [
+                'nomor_tor_kas_bon_permintaan' => 'TOR/REV/2035/001',
+                'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
+                'kode_budget_coa' => '5211101',
+                'nama_kegiatan' => 'Pengadaan perangkat untuk direvisi',
+                'tanggal_dibutuhkan' => '2035-09-01',
+                'tujuan_pengiriman' => 'Laboratorium FTI',
+                'alasan' => 'Barang baru',
+                'detail_barang' => [[
+                    'nama_barang' => 'Monitor Sebelum Revisi',
+                    'kategori_barang' => 'peralatan',
+                    'jumlah' => 1,
+                    'satuan' => 'Unit',
+                    'unit_desc' => 'Dell',
+                    'vendor_rekomendasi_user' => 'Vendor Sebelum Revisi',
+                    'spesifikasi' => 'Monitor 24 inci.',
+                    'harga_satuan' => 2_000_000,
+                ]],
+            ])
+            ->assertCreated();
+
+        $request = PermohonanPengadaan::query()->findOrFail($created->json('data.permohonan_id'));
+        $request->update(['permohonan_status' => 'menunggu_approval_kepala_biro_2']);
+        ApprovalPengadaan::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'user_id' => null,
+            'approval_level' => ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2,
+            'approval_status' => 'disetujui',
+            'diputuskan_pada' => '2035-08-24 10:00:00',
+        ]);
+
+        $this->actingAs($head)
+            ->postJson("/api/v1/permohonan-pengadaan/{$request->permohonan_id}/approval", [
+                'keputusan' => 'revisi',
+                'catatan' => 'Mohon lengkapi spesifikasi monitor dan sesuaikan jumlah kebutuhan.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status_code', 'revisi_unit_pemohon');
+
+        $this->actingAs($requester)
+            ->putJson("/api/v1/permohonan-pengadaan/{$request->permohonan_id}/revisi", [
+                'nomor_tor_kas_bon_permintaan' => 'TOR/REV/2035/001-R1',
+                'tanggal_tor_kas_bon_permintaan' => '2035-08-25',
+                'kode_budget_coa' => '5211199',
+                'nama_kegiatan' => 'Pengadaan perangkat setelah revisi',
+                'tanggal_dibutuhkan' => '2035-09-02',
+                'tujuan_pengiriman' => 'Ruang Riset FTI Setelah Revisi',
+                'alasan' => 'Barang baru',
+                'catatan' => 'Spesifikasi dan jumlah telah disesuaikan.',
+                'detail_barang' => [[
+                    'nama_barang' => 'Monitor Setelah Revisi',
+                    'kategori_barang' => 'peralatan',
+                    'jumlah' => 2,
+                    'satuan' => 'Unit',
+                    'unit_desc' => 'Dell',
+                    'vendor_rekomendasi_user' => 'Vendor Setelah Revisi',
+                    'spesifikasi' => 'Monitor 24 inci IPS dengan resolusi Full HD.',
+                    'harga_satuan' => 2_500_000,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status_code', 'menunggu_approval_kepala_biro_2')
+            ->assertJsonPath('data.pendingDi', 'Kepala Biro 2')
+            ->assertJsonPath('data.barang', 'Monitor Setelah Revisi')
+            ->assertJsonPath('data.estimasi_anggaran', 5_000_000)
+            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/REV/2035/001-R1')
+            ->assertJsonPath('data.tanggal_tor_kas_bon_permintaan', '2035-08-25')
+            ->assertJsonPath('data.kode_budget_coa', '5211199')
+            ->assertJsonPath('data.nama_kegiatan', 'Pengadaan perangkat setelah revisi')
+            ->assertJsonPath('data.tanggal_dibutuhkan', '2035-09-02')
+            ->assertJsonPath('data.tujuan_pengiriman', 'Ruang Riset FTI Setelah Revisi');
+
+        // The canonical detail response is used by Kepala Biro 2 and WR2
+        // review modals, so it must return the revised request information.
+        $this->actingAs($head)
+            ->getJson("/api/v1/permohonan-pengadaan/{$request->permohonan_id}")
+            ->assertOk()
+            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/REV/2035/001-R1')
+            ->assertJsonPath('data.tanggal_tor_kas_bon_permintaan', '2035-08-25')
+            ->assertJsonPath('data.kode_budget_coa', '5211199')
+            ->assertJsonPath('data.nama_kegiatan', 'Pengadaan perangkat setelah revisi')
+            ->assertJsonPath('data.tanggal_dibutuhkan', '2035-09-02')
+            ->assertJsonPath('data.tujuan_pengiriman', 'Ruang Riset FTI Setelah Revisi');
+
+        // Unit Pemohon and WR2 own-submission screens read their status
+        // collection, which must expose the same revised information.
+        $this->actingAs($requester)
+            ->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&limit=100')
+            ->assertOk()
+            ->assertJsonPath('data.0.nomor_tor_kas_bon_permintaan', 'TOR/REV/2035/001-R1')
+            ->assertJsonPath('data.0.tanggal_tor_kas_bon_permintaan', '2035-08-25')
+            ->assertJsonPath('data.0.kode_budget_coa', '5211199')
+            ->assertJsonPath('data.0.nama_kegiatan', 'Pengadaan perangkat setelah revisi')
+            ->assertJsonPath('data.0.tanggal_dibutuhkan', '2035-09-02')
+            ->assertJsonPath('data.0.tujuan_pengiriman', 'Ruang Riset FTI Setelah Revisi');
+
+        $this->assertDatabaseHas('approval_pengadaan', [
+            'permohonan_id' => $request->permohonan_id,
+            'approval_level' => ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2,
+            'approval_status' => 'disetujui',
+        ]);
+        $this->assertSame(1, ApprovalPengadaan::query()
+            ->where('permohonan_id', $request->permohonan_id)
+            ->where('approval_level', ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2)
+            ->count());
+
+        $this->actingAs($head)
+            ->postJson("/api/v1/permohonan-pengadaan/{$request->permohonan_id}/approval", [
+                'keputusan' => 'approve',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status_code', 'disetujui');
     }
 
     public function test_damage_report_can_be_attached_to_the_same_unit_request(): void
@@ -156,9 +384,11 @@ class ProcurementRequestApiTest extends TestCase
             'alasan' => 'Penggantian barang rusak',
             'detail_barang' => [[
                 'nama_barang' => 'Monitor Pengganti',
+                'kategori_barang' => 'peralatan',
                 'jumlah' => 1,
                 'satuan' => 'Unit',
                 'unit_desc' => 'Dell',
+                'vendor_rekomendasi_user' => 'Vendor Monitor',
                 'spesifikasi' => 'Monitor pengganti untuk ruang administrasi.',
                 'harga_satuan' => 3_000_000,
             ]],
@@ -205,6 +435,7 @@ class ProcurementRequestApiTest extends TestCase
             'alasan' => 'Barang baru',
             'detail_barang' => [[
                 'nama_barang' => 'Laptop Uji',
+                'kategori_barang' => 'peralatan',
                 'jumlah' => 1,
                 'satuan' => 'Unit',
                 'unit_desc' => 'Lenovo',
@@ -252,10 +483,13 @@ class ProcurementRequestApiTest extends TestCase
             'alasan' => 'Barang baru',
             'detail_barang' => [[
                 'nama_barang' => 'Barang Tidak Valid',
+                'kategori_barang' => 'peralatan',
                 'jumlah' => 1,
                 'satuan' => 'Unit',
                 'unit_desc' => 'Demo',
+                'vendor_rekomendasi_user' => 'Vendor Tidak Valid',
                 'spesifikasi' => 'Tidak boleh dibuat oleh akun Biro 2.',
+                'harga_satuan' => 1_000_000,
             ]],
         ])->assertStatus(409)
             ->assertJsonPath('message', 'Akun belum terhubung ke satu unit pemohon.');
