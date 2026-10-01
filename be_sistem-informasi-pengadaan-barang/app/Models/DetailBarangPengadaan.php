@@ -16,6 +16,7 @@ class DetailBarangPengadaan extends Model
     protected $fillable = [
         'permohonan_id',
         'nama_barang',
+        'kategori_barang',
         'detail_jumlah',
         'unit_desc',
         'vendor_rekomendasi_user',

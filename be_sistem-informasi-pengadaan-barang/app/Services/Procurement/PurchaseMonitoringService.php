@@ -32,8 +32,6 @@ class PurchaseMonitoringService
         'Barang Diterima',
     ];
 
-    private const STATUS_SELESAI = ['selesai', 'Selesai'];
-
     private const STATUS_DIBATALKAN = ['dibatalkan', 'Dibatalkan'];
 
     private const REQUEST_STATUS_APPROVED = [
@@ -71,11 +69,7 @@ class PurchaseMonitoringService
         $rows = $forInvoice ? $this->invoiceRows($filters) : $this->rows($filters);
         $availableRequests = $forInvoice
             ? []
-            : collect($rows)
-                ->filter(fn (array $row): bool => $row['source'] === 'permohonan'
-                    && ($row['can_create_po'] ?? false))
-                ->values()
-                ->all();
+            : $this->availableRequests();
         $limit = min(max((int) ($filters['limit'] ?? 100), 1), 100);
         $pagination = $this->paginationFor(count($rows), $filters, $limit);
         $items = array_key_exists('page', $filters)
@@ -85,17 +79,16 @@ class PurchaseMonitoringService
         return [
             'items' => $items,
             'meta' => [
-                'summary' => $this->summary(),
                 'total' => count($rows),
                 'limit' => $limit,
                 'pagination' => $pagination,
                 'mode' => $forInvoice ? 'invoice_options' : 'monitoring',
                 'available_requests' => $availableRequests,
                 'statuses' => [
-                    'menunggu_supplier' => 'Supplier Belum Dipilih',
-                    'dipesan' => 'Berjalan',
-                    'diproses' => 'Berjalan',
-                    'barang_diterima' => 'Berjalan',
+                    'menunggu_supplier' => 'Menunggu Pembuatan PO',
+                    'dipesan' => 'Dipesan',
+                    'diproses' => 'Diproses',
+                    'barang_diterima' => 'Barang Diterima',
                     'selesai' => 'Selesai',
                     'dibatalkan' => 'Dibatalkan',
                 ],
@@ -334,42 +327,37 @@ class PurchaseMonitoringService
     }
 
     /**
-     * @return array<string, int>
-     */
-    private function summary(): array
-    {
-        $waitingSupplierRequests = PermohonanPengadaan::query()
-            ->whereIn('permohonan_status', self::REQUEST_STATUS_APPROVED)
-            ->whereDoesntHave(
-                'pembelian',
-                fn (Builder $purchase): Builder => $purchase
-                    ->whereNotIn('pembelian_status', self::STATUS_DIBATALKAN)
-            )
-            ->count();
-        $waitingSupplierPurchases = Pembelian::query()
-            ->whereIn('pembelian_status', $this->statusVariants(['menunggu_supplier']))
-            ->count();
-
-        return [
-            'supplier_belum_dipilih' => $waitingSupplierRequests + $waitingSupplierPurchases,
-            'po_belum_dibuat' => $waitingSupplierRequests + $waitingSupplierPurchases,
-            'pembelian_berjalan' => Pembelian::query()
-                ->whereIn('pembelian_status', self::STATUS_BERJALAN)
-                ->count(),
-            'pembelian_selesai' => Pembelian::query()
-                ->whereIn('pembelian_status', self::STATUS_SELESAI)
-                ->count(),
-        ];
-    }
-
-    /**
      * @param  array<string, mixed>  $filters
      * @return array<int, array<string, mixed>>
      */
     private function rows(array $filters): array
     {
-        $rows = $this->actualPurchaseRows($filters)
-            ->concat($this->waitingSupplierRows($filters))
+        $rows = $this->actualPurchaseRows($filters)->all();
+
+        usort($rows, function (array $left, array $right): int {
+            $dateComparison = strcmp($right['_sort_date'], $left['_sort_date']);
+
+            return $dateComparison !== 0
+                ? $dateComparison
+                : $right['_sort_id'] <=> $left['_sort_id'];
+        });
+
+        return array_map(
+            fn (array $row): array => array_diff_key($row, ['_sort_date' => true, '_sort_id' => true]),
+            $rows
+        );
+    }
+
+    /**
+     * Requests without a PO are only used as choices in the create-PO form;
+     * they must not be rendered as purchase rows in the monitoring table.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function availableRequests(): array
+    {
+        $rows = $this->waitingSupplierRows([])
+            ->filter(fn (array $row): bool => $row['can_create_po'] ?? false)
             ->all();
 
         usort($rows, function (array $left, array $right): int {
@@ -503,10 +491,8 @@ class PurchaseMonitoringService
             'qty_value' => $detail?->detail_jumlah,
             'tanggal' => $date?->locale('id')->translatedFormat('j M Y') ?? '—',
             'tanggal_iso' => $date?->toDateString(),
-            'statusPembelian' => $this->statusLabel($status),
-            'statusPembelianCode' => $status,
-            'statusPO' => $this->poStatusLabel($status),
-            'statusPOCode' => $this->poStatusCode($status),
+            'status' => $this->statusLabel($status),
+            'status_code' => $status,
             'source' => 'pembelian',
             ...$this->requestMetadata($request),
             '_sort_date' => $date?->toDateString() ?? '',
@@ -532,10 +518,8 @@ class PurchaseMonitoringService
             'qty_value' => $detail?->detail_jumlah,
             'tanggal' => $date?->locale('id')->translatedFormat('j M Y') ?? '—',
             'tanggal_iso' => $date?->toDateString(),
-            'statusPembelian' => 'Supplier Belum Dipilih',
-            'statusPembelianCode' => 'menunggu_supplier',
-            'statusPO' => 'Belum Dibuat',
-            'statusPOCode' => 'belum_dibuat',
+            'status' => $this->statusLabel('menunggu_supplier'),
+            'status_code' => 'menunggu_supplier',
             'source' => 'permohonan',
             ...$this->requestMetadata($request),
             '_sort_date' => $date?->toDateString() ?? '',
@@ -685,33 +669,13 @@ class PurchaseMonitoringService
     private function statusLabel(string $status): string
     {
         return match ($status) {
-            'menunggu_supplier' => 'Supplier Belum Dipilih',
-            'dipesan', 'diproses', 'barang_diterima' => 'Berjalan',
+            'menunggu_supplier' => 'Menunggu Pembuatan PO',
+            'dipesan' => 'Dipesan',
+            'diproses' => 'Diproses',
+            'barang_diterima' => 'Barang Diterima',
             'selesai' => 'Selesai',
             'dibatalkan' => 'Dibatalkan',
             default => ucfirst(str_replace('_', ' ', $status)),
-        };
-    }
-
-    private function poStatusLabel(string $status): string
-    {
-        return match ($status) {
-            'menunggu_supplier' => 'Belum Dibuat',
-            'dipesan', 'diproses', 'barang_diterima' => 'PO Diterbitkan',
-            'selesai' => 'PO Selesai',
-            'dibatalkan' => 'Dibatalkan',
-            default => 'Belum Ditentukan',
-        };
-    }
-
-    private function poStatusCode(string $status): string
-    {
-        return match ($status) {
-            'menunggu_supplier' => 'belum_dibuat',
-            'dipesan', 'diproses', 'barang_diterima' => 'diterbitkan',
-            'selesai' => 'selesai',
-            'dibatalkan' => 'dibatalkan',
-            default => 'belum_ditentukan',
         };
     }
 

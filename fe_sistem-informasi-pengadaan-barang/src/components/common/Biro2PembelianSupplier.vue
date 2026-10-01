@@ -4,7 +4,7 @@
       <div class="mb-4 flex items-start justify-between gap-4">
         <div>
           <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
-            Pembelian &amp; Supplier Monitoring
+            Monitoring Pembelian
           </h3>
           <p class="mt-0.5 text-xs text-gray-400">
             Pantau PO, barang, supplier, dan status pembelian dalam satu daftar.
@@ -12,11 +12,11 @@
         </div>
         <button
           type="button"
-          class="border border-[#2F6B3F] px-3 py-1.5 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          class="flex items-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="supplierLoading"
           @click="openCreateModal()"
         >
-          + Buat PO Baru
+          <span class="text-lg leading-none">+</span> Buat PO Baru
         </button>
       </div>
 
@@ -30,13 +30,50 @@
         </button>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div v-for="s in summary" :key="s.label" :class="s.bg" class="border px-4 py-3">
-          <p class="text-[10px] font-bold uppercase tracking-widest" :class="s.textLabel">
-            {{ s.label }}
-          </p>
-          <p class="mt-1 text-2xl font-light" :class="s.textValue">{{ s.value }}</p>
-        </div>
+      <div
+        class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
+        aria-label="Filter pembelian"
+        role="search"
+      >
+        <input
+          v-model="searchQuery"
+          type="search"
+          placeholder="Cari ID PO, barang, atau supplier..."
+          aria-label="Cari pembelian"
+          class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-300 focus:border-[#2F6B3F] xl:col-span-2"
+        />
+        <select
+          v-model="selectedStatus"
+          aria-label="Filter status pembelian"
+          class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
+        >
+          <option value="">Semua Status</option>
+          <option v-for="status in filterStatusOptions" :key="status.value" :value="status.value">
+            {{ status.label }}
+          </option>
+        </select>
+        <select
+          v-model="selectedSupplierId"
+          aria-label="Filter supplier"
+          class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
+        >
+          <option :value="null">Semua Supplier</option>
+          <option
+            v-for="supplier in suppliers"
+            :key="supplier.supplier_id"
+            :value="supplier.supplier_id"
+          >
+            {{ supplier.supplier_name }}
+          </option>
+        </select>
+        <button
+          type="button"
+          class="border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1"
+          :disabled="loading"
+          @click="resetFilters"
+        >
+          Reset Filter
+        </button>
       </div>
     </div>
 
@@ -44,16 +81,17 @@
       Memuat data pembelian dari database...
     </div>
     <div v-else class="overflow-x-auto">
-      <table class="w-full min-w-[1050px] table-fixed border-collapse text-left text-xs">
-        <caption class="sr-only">Daftar pembelian dan supplier</caption>
+      <table class="w-full min-w-[930px] table-fixed border-collapse text-left text-xs">
+        <caption class="sr-only">
+          Daftar PO pembelian
+        </caption>
         <colgroup>
           <col class="w-[15%]" />
-          <col class="w-[22%]" />
-          <col class="w-[18%]" />
-          <col class="w-[12%]" />
+          <col class="w-[24%]" />
+          <col class="w-[19%]" />
           <col class="w-[14%]" />
-          <col class="w-[12%]" />
-          <col class="w-[7%]" />
+          <col class="w-[18%]" />
+          <col class="w-[10%]" />
         </colgroup>
         <thead>
           <tr
@@ -64,28 +102,26 @@
             <th class="whitespace-nowrap px-5 py-3.5">Supplier</th>
             <th class="whitespace-nowrap px-5 py-3.5">Tanggal</th>
             <th class="whitespace-nowrap px-5 py-3.5">Status Pembelian</th>
-            <th class="whitespace-nowrap px-5 py-3.5">Status PO</th>
             <th class="whitespace-nowrap px-5 py-3.5 text-right">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
           <tr
             v-for="p in purchases"
-            :key="`${p.source}-${p.pembelian_id ?? p.permohonan_id}`"
+            :key="p.pembelian_id ?? p.permohonan_id"
             class="transition-colors hover:bg-[#f7faf7]"
           >
             <td class="px-5 py-4 align-middle">
-              <p
-                class="truncate font-mono text-sm font-bold tracking-tight text-gray-800"
-                :title="p.source === 'permohonan' ? 'Belum memiliki PO' : p.id"
-              >
-                {{ p.source === 'permohonan' ? 'Belum memiliki PO' : p.id }}
+              <p class="truncate font-mono text-sm font-bold tracking-tight text-gray-800" :title="p.id">
+                {{ p.id }}
               </p>
               <span
                 class="mt-1.5 inline-flex max-w-full items-center gap-1 border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-gray-500"
                 :title="p.permohonan_code || `PRM-${p.permohonan_id}`"
               >
-                <span class="font-sans text-[8px] font-bold uppercase tracking-wide text-gray-400">ID PRM</span>
+                <span class="font-sans text-[8px] font-bold uppercase tracking-wide text-gray-400"
+                  >ID PRM</span
+                >
                 <span class="truncate">{{ p.permohonan_code || `PRM-${p.permohonan_id}` }}</span>
               </span>
             </td>
@@ -96,11 +132,8 @@
               <p class="mt-1 text-[10px] text-gray-400">{{ p.qty }}</p>
             </td>
             <td class="px-5 py-4 align-middle">
-              <p
-                class="line-clamp-2 font-semibold leading-5 text-gray-800"
-                :title="p.source === 'permohonan' ? 'Belum dipilih' : p.supplier"
-              >
-                {{ p.source === 'permohonan' ? 'Belum dipilih' : p.supplier }}
+              <p class="line-clamp-2 font-semibold leading-5 text-gray-800" :title="p.supplier">
+                {{ p.supplier }}
               </p>
               <p class="mt-1 truncate text-[10px] text-gray-400" :title="p.supplierType">
                 {{ p.supplierType }}
@@ -108,24 +141,14 @@
             </td>
             <td class="px-5 py-4 align-middle">
               <p class="whitespace-nowrap font-medium text-gray-600">{{ p.tanggal }}</p>
-              <p class="mt-1 text-[10px] text-gray-400">
-                {{ p.source === 'permohonan' ? 'Tanggal pengajuan' : 'Tanggal pemesanan' }}
-              </p>
+              <p class="mt-1 text-[10px] text-gray-400">Tanggal pemesanan</p>
             </td>
             <td class="px-5 py-4 align-middle">
               <span
-                :class="pembelianStatusClass(p.statusPembelian)"
+                :class="statusClass(p.status)"
                 class="inline-flex max-w-full border px-2 py-1 text-[10px] font-bold uppercase leading-4 tracking-wide"
               >
-                {{ p.statusPembelian }}
-              </span>
-            </td>
-            <td class="px-5 py-4 align-middle">
-              <span
-                :class="poStatusClass(p.statusPO)"
-                class="inline-flex max-w-full border px-2 py-1 text-[10px] font-bold uppercase leading-4 tracking-wide"
-              >
-                {{ p.statusPO }}
+                {{ p.status }}
               </span>
             </td>
             <td class="px-5 py-4 text-right align-middle">
@@ -139,8 +162,8 @@
             </td>
           </tr>
           <tr v-if="purchases.length === 0">
-            <td colspan="7" class="px-5 py-10 text-center text-sm text-gray-500">
-              Belum ada data pembelian atau permohonan yang menunggu supplier.
+            <td colspan="6" class="px-5 py-10 text-center text-sm text-gray-500">
+              Belum ada PO yang sesuai dengan filter.
             </td>
           </tr>
         </tbody>
@@ -201,15 +224,6 @@
             </p>
           </div>
           <div>
-            <p class="detail-label">Status PO</p>
-            <span
-              :class="poStatusClass(selectedPurchase.statusPO)"
-              class="border px-2 py-1 text-[10px] font-bold uppercase"
-            >
-              {{ selectedPurchase.statusPO }}
-            </span>
-          </div>
-          <div>
             <p class="detail-label">Supplier</p>
             <p class="text-sm font-bold text-gray-800">{{ selectedPurchase.supplier }}</p>
             <p class="mt-0.5 text-xs text-gray-500">{{ selectedPurchase.supplierType }}</p>
@@ -226,10 +240,10 @@
           <div>
             <p class="detail-label">Status Pembelian</p>
             <span
-              :class="pembelianStatusClass(selectedPurchase.statusPembelian)"
+              :class="statusClass(selectedPurchase.status)"
               class="border px-2 py-1 text-[10px] font-bold uppercase"
             >
-              {{ selectedPurchase.statusPembelian }}
+              {{ selectedPurchase.status }}
             </span>
           </div>
           <div>
@@ -253,11 +267,14 @@
         </div>
 
         <div
-          v-if="selectedPurchase.source === 'permohonan' && selectedPurchase.can_create_po === false"
+          v-if="
+            selectedPurchase.source === 'permohonan' && selectedPurchase.can_create_po === false
+          "
           class="border border-amber-200 bg-amber-50 px-3 py-3 text-xs leading-5 text-amber-800"
         >
-          PO belum dapat dibuat karena jejak approval Unit Logistik, Kepala Biro 2, atau Wakil Rektor 2
-          belum lengkap. Setelah approval selesai, data ini akan menjadi kandidat pembuatan PO.
+          PO belum dapat dibuat karena jejak approval Unit Logistik, Kepala Biro 2, atau Wakil
+          Rektor 2 belum lengkap. Setelah approval selesai, data ini akan menjadi kandidat pembuatan
+          PO.
         </div>
 
         <div v-if="selectedPurchase.alasan" class="border-t border-gray-100 pt-5">
@@ -403,12 +420,18 @@
             <option :value="null" disabled>
               {{ supplierLoading ? 'Memuat supplier...' : 'Pilih supplier' }}
             </option>
-            <option v-for="supplier in suppliers" :key="supplier.supplier_id" :value="supplier.supplier_id">
+            <option
+              v-for="supplier in suppliers"
+              :key="supplier.supplier_id"
+              :value="supplier.supplier_id"
+            >
               {{ supplier.supplier_name }} - {{ supplier.jenis_barang }}
             </option>
           </select>
           <p v-if="supplierError" class="field-error">{{ supplierError }}</p>
-          <p v-if="fieldError('supplier_id')" class="field-error">{{ fieldError('supplier_id') }}</p>
+          <p v-if="fieldError('supplier_id')" class="field-error">
+            {{ fieldError('supplier_id') }}
+          </p>
         </div>
 
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -426,8 +449,16 @@
           </div>
           <div>
             <label for="purchase-status" class="form-label">Status Pembelian</label>
-            <select id="purchase-status" v-model="purchaseForm.pembelian_status" class="form-control">
-              <option v-for="status in purchaseStatusOptions" :key="status.value" :value="status.value">
+            <select
+              id="purchase-status"
+              v-model="purchaseForm.pembelian_status"
+              class="form-control"
+            >
+              <option
+                v-for="status in purchaseStatusOptions"
+                :key="status.value"
+                :value="status.value"
+              >
                 {{ status.label }}
               </option>
             </select>
@@ -438,8 +469,8 @@
         </div>
 
         <div class="border border-amber-200 bg-amber-50 px-3 py-3 text-xs leading-5 text-amber-800">
-          Sistem akan memvalidasi ulang verifikasi Unit Logistik, approval Kepala Biro 2, dan approval
-          Wakil Rektor 2 jika memang diwajibkan pada permohonan.
+          Sistem akan memvalidasi ulang verifikasi Unit Logistik, approval Kepala Biro 2, dan
+          approval Wakil Rektor 2 jika memang diwajibkan pada permohonan.
         </div>
 
         <div class="flex justify-end gap-2 border-t border-gray-200 pt-5">
@@ -488,7 +519,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppAlertModal from '../AppAlertModal.vue'
 import AppPagination from './AppPagination.vue'
@@ -511,61 +542,30 @@ interface PurchaseFormState {
 
 const purchaseStore = usePembelianStore()
 const supplierStore = useSupplierStore()
+const { items, meta, loading, saving, deleting, error, validationErrors } =
+  storeToRefs(purchaseStore)
 const {
-  items,
-  summary: summaryData,
-  meta,
-  loading,
-  saving,
-  deleting,
-  error,
-  validationErrors,
-} = storeToRefs(purchaseStore)
-const { items: suppliers, loading: supplierLoading, error: supplierError } = storeToRefs(supplierStore)
-
-const summary = computed(() => [
-  {
-    label: 'Supplier Belum Dipilih',
-    value: summaryData.value?.supplier_belum_dipilih ?? 0,
-    bg: 'bg-amber-50 border-amber-200',
-    textLabel: 'text-amber-700',
-    textValue: 'text-amber-800',
-  },
-  {
-    label: 'PO Belum Dibuat',
-    value: summaryData.value?.po_belum_dibuat ?? 0,
-    bg: 'bg-orange-50 border-orange-200',
-    textLabel: 'text-orange-700',
-    textValue: 'text-orange-800',
-  },
-  {
-    label: 'Pembelian Berjalan',
-    value: summaryData.value?.pembelian_berjalan ?? 0,
-    bg: 'bg-blue-50 border-blue-200',
-    textLabel: 'text-blue-700',
-    textValue: 'text-blue-800',
-  },
-  {
-    label: 'Pembelian Selesai',
-    value: summaryData.value?.pembelian_selesai ?? 0,
-    bg: 'bg-green-50 border-green-200',
-    textLabel: 'text-green-800',
-    textValue: 'text-green-900',
-  },
-])
+  items: suppliers,
+  loading: supplierLoading,
+  error: supplierError,
+} = storeToRefs(supplierStore)
 
 const purchases = computed(() => items.value)
 const availableRequests = computed(() => meta.value?.available_requests ?? [])
 const purchasePerPage = 10
 const currentPage = ref(1)
-const pagination = computed(() =>
-  meta.value?.pagination ?? {
-    current_page: currentPage.value,
-    last_page: 1,
-    total: purchases.value.length,
-    from: purchases.value.length > 0 ? 1 : null,
-    to: purchases.value.length > 0 ? purchases.value.length : null,
-  },
+const searchQuery = ref('')
+const selectedStatus = ref('')
+const selectedSupplierId = ref<number | null>(null)
+const pagination = computed(
+  () =>
+    meta.value?.pagination ?? {
+      current_page: currentPage.value,
+      last_page: 1,
+      total: purchases.value.length,
+      from: purchases.value.length > 0 ? 1 : null,
+      to: purchases.value.length > 0 ? purchases.value.length : null,
+    },
 )
 
 const purchaseStatusOptions: Array<{ value: PurchaseStatusCode; label: string }> = [
@@ -574,6 +574,13 @@ const purchaseStatusOptions: Array<{ value: PurchaseStatusCode; label: string }>
   { value: 'barang_diterima', label: 'Barang Diterima' },
   { value: 'selesai', label: 'Selesai' },
   { value: 'dibatalkan', label: 'Dibatalkan' },
+]
+
+const filterStatusOptions = [
+  { value: 'dipesan', label: 'Dipesan' },
+  { value: 'diproses', label: 'Diproses' },
+  { value: 'barang_diterima', label: 'Barang Diterima' },
+  { value: 'selesai', label: 'Selesai' },
 ]
 
 const todayValue = (): string => {
@@ -603,7 +610,9 @@ const selectedFormRequest = computed(() => {
   if (purchaseForm.permohonan_id === null) return null
 
   return (
-    availableRequests.value.find((request) => request.permohonan_id === purchaseForm.permohonan_id) ??
+    availableRequests.value.find(
+      (request) => request.permohonan_id === purchaseForm.permohonan_id,
+    ) ??
     purchases.value.find((purchase) => purchase.permohonan_id === purchaseForm.permohonan_id) ??
     null
   )
@@ -623,16 +632,45 @@ const feedback = reactive<{
 
 const loadData = async (page = currentPage.value): Promise<void> => {
   currentPage.value = page
-  await purchaseStore.fetchAll({ page, limit: purchasePerPage })
+  await purchaseStore.fetchAll({
+    q: searchQuery.value.trim(),
+    status: selectedStatus.value,
+    supplier_id: selectedSupplierId.value ?? undefined,
+    page,
+    limit: purchasePerPage,
+  })
 }
 
 const handlePageChange = (page: number): void => {
   void loadData(page)
 }
 
+let filterTimer: ReturnType<typeof setTimeout> | null = null
+
+const scheduleFilter = (): void => {
+  if (filterTimer) clearTimeout(filterTimer)
+
+  filterTimer = setTimeout(() => {
+    filterTimer = null
+    void loadData(1)
+  }, 250)
+}
+
+const resetFilters = (): void => {
+  searchQuery.value = ''
+  selectedStatus.value = ''
+  selectedSupplierId.value = null
+}
+
 const retryLoadData = (): void => {
   void loadData()
 }
+
+watch([searchQuery, selectedStatus, selectedSupplierId], scheduleFilter)
+
+onBeforeUnmount(() => {
+  if (filterTimer) clearTimeout(filterTimer)
+})
 
 const fieldError = (field: string): string | null => validationErrors.value[field]?.[0] ?? null
 
@@ -668,8 +706,8 @@ const openEditModal = (purchase: PurchaseMonitoringItem): void => {
     permohonan_id: purchase.permohonan_id,
     supplier_id: purchase.supplier_id,
     tgl_pesan: purchase.tanggal_iso ?? todayValue(),
-    pembelian_status: isPurchaseStatus(purchase.statusPembelianCode)
-      ? purchase.statusPembelianCode
+    pembelian_status: isPurchaseStatus(purchase.status_code)
+      ? purchase.status_code
       : 'dipesan',
   })
   showFormModal.value = true
@@ -799,19 +837,13 @@ const approvalStatusClass = (status: string): string => {
   return approved ? 'text-emerald-700' : 'text-amber-700'
 }
 
-const pembelianStatusClass = (status: string): string =>
+const statusClass = (status: string): string =>
   ({
-    Berjalan: 'border-blue-200 bg-blue-50 text-blue-800',
+    Dipesan: 'border-blue-200 bg-blue-50 text-blue-800',
+    Diproses: 'border-blue-200 bg-blue-50 text-blue-800',
+    'Barang Diterima': 'border-amber-200 bg-amber-50 text-amber-800',
     Selesai: 'border-green-200 bg-green-50 text-green-800',
-    'Supplier Belum Dipilih': 'border-amber-200 bg-amber-50 text-amber-800',
-    Dibatalkan: 'border-rose-200 bg-rose-50 text-rose-700',
-  })[status] || 'border-gray-200 bg-gray-50 text-gray-600'
-
-const poStatusClass = (status: string): string =>
-  ({
-    'PO Diterbitkan': 'border-blue-200 bg-blue-50 text-blue-700',
-    'PO Selesai': 'border-green-200 bg-green-50 text-green-700',
-    'Belum Dibuat': 'border-rose-200 bg-rose-50 text-rose-700',
+    'Menunggu Pembuatan PO': 'border-amber-200 bg-amber-50 text-amber-800',
     Dibatalkan: 'border-rose-200 bg-rose-50 text-rose-700',
   })[status] || 'border-gray-200 bg-gray-50 text-gray-600'
 
@@ -841,7 +873,9 @@ onMounted(() => {
   color: #374151;
   font-size: 0.875rem;
   outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .form-control:focus {

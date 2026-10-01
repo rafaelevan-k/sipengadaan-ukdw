@@ -27,6 +27,22 @@ class SupplierController extends Controller
         );
     }
 
+    public function options(): JsonResponse
+    {
+        return response()->json([
+            'data' => Supplier::query()
+                ->orderBy('supplier_name')
+                ->get(['supplier_id', 'supplier_name', 'jenis_barang'])
+                ->map(fn (Supplier $supplier): array => [
+                    'supplier_id' => $supplier->supplier_id,
+                    'supplier_name' => $supplier->supplier_name,
+                    'jenis_barang' => $supplier->jenis_barang,
+                ])
+                ->values()
+                ->all(),
+        ]);
+    }
+
     public function store(UpsertSupplierRequest $request): JsonResponse
     {
         $supplier = Supplier::query()->create($request->validated());

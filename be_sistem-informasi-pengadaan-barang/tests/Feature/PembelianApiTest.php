@@ -40,17 +40,11 @@ class PembelianApiTest extends TestCase
                         'barang',
                         'qty',
                         'tanggal',
-                        'statusPembelian',
-                        'statusPO',
+                        'status',
+                        'status_code',
                     ],
                 ],
                 'meta' => [
-                    'summary' => [
-                        'supplier_belum_dipilih',
-                        'po_belum_dibuat',
-                        'pembelian_berjalan',
-                        'pembelian_selesai',
-                    ],
                     'total',
                     'limit',
                     'statuses',
@@ -58,15 +52,14 @@ class PembelianApiTest extends TestCase
                 ],
             ]);
 
-        $this->assertIsInt($response->json('meta.summary.pembelian_berjalan'));
+        $this->assertIsInt($response->json('meta.total'));
     }
 
-    public function test_it_combines_real_purchases_with_approved_requests_waiting_for_a_supplier(): void
+    public function test_it_lists_only_real_purchases_and_keeps_approved_requests_available_for_po_creation(): void
     {
         Carbon::setTestNow('2035-08-25 09:00:00');
         $baseline = $this->getJson('/api/v1/pembelian')
             ->assertOk();
-        $baselineSummary = $baseline->json('meta.summary');
         $baselineTotal = $baseline->json('meta.total');
 
         $user = $this->createUser();
@@ -77,6 +70,8 @@ class PembelianApiTest extends TestCase
             'Meja Rapat Monitoring',
             6
         );
+        $this->createApproval($waitingRequest, $user, ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2);
+        $this->createApproval($waitingRequest, $user, ApprovalPengadaan::LEVEL_KEPALA_BIRO_2);
         $activeRequest = $this->createRequest(
             $user,
             '2035-08-20',
@@ -114,33 +109,23 @@ class PembelianApiTest extends TestCase
 
         $response = $this->getJson('/api/v1/pembelian')
             ->assertOk()
-            ->assertJsonPath(
-                'meta.summary.supplier_belum_dipilih',
-                $baselineSummary['supplier_belum_dipilih'] + 1
-            )
-            ->assertJsonPath(
-                'meta.summary.po_belum_dibuat',
-                $baselineSummary['po_belum_dibuat'] + 1
-            )
-            ->assertJsonPath(
-                'meta.summary.pembelian_berjalan',
-                $baselineSummary['pembelian_berjalan'] + 1
-            )
-            ->assertJsonPath(
-                'meta.summary.pembelian_selesai',
-                $baselineSummary['pembelian_selesai'] + 1
-            )
-            ->assertJsonPath('meta.total', $baselineTotal + 3);
+            ->assertJsonPath('meta.total', $baselineTotal + 2);
 
         $items = collect($response->json('data'))->keyBy('permohonan_id');
+        $availableRequests = collect($response->json('meta.available_requests'))->keyBy('permohonan_id');
 
-        $this->assertSame('—', $items[$waitingRequest->permohonan_id]['supplier']);
-        $this->assertSame('Supplier Belum Dipilih', $items[$waitingRequest->permohonan_id]['statusPembelian']);
-        $this->assertSame('Belum Dibuat', $items[$waitingRequest->permohonan_id]['statusPO']);
+        $this->assertFalse($items->has($waitingRequest->permohonan_id));
+        $this->assertTrue($availableRequests->has($waitingRequest->permohonan_id));
+        $this->assertSame('—', $availableRequests[$waitingRequest->permohonan_id]['supplier']);
+        $this->assertSame('Menunggu Pembuatan PO', $availableRequests[$waitingRequest->permohonan_id]['status']);
+        $this->assertSame('menunggu_supplier', $availableRequests[$waitingRequest->permohonan_id]['status_code']);
         $this->assertSame($supplierName, $items[$activeRequest->permohonan_id]['supplier']);
-        $this->assertSame('Berjalan', $items[$activeRequest->permohonan_id]['statusPembelian']);
-        $this->assertSame('PO Diterbitkan', $items[$activeRequest->permohonan_id]['statusPO']);
-        $this->assertSame('Selesai', $items[$completedRequest->permohonan_id]['statusPembelian']);
+        $this->assertSame('Dipesan', $items[$activeRequest->permohonan_id]['status']);
+        $this->assertSame('dipesan', $items[$activeRequest->permohonan_id]['status_code']);
+        $this->assertSame('Selesai', $items[$completedRequest->permohonan_id]['status']);
+        $this->assertSame('selesai', $items[$completedRequest->permohonan_id]['status_code']);
+        $this->assertArrayNotHasKey('statusPembelian', $items[$activeRequest->permohonan_id]);
+        $this->assertArrayNotHasKey('statusPO', $items[$activeRequest->permohonan_id]);
         $this->assertSame(
             sprintf('PBL-2035-%04d', $activePurchase->pembelian_id),
             $items[$activeRequest->permohonan_id]['id']
@@ -150,13 +135,12 @@ class PembelianApiTest extends TestCase
             $items[$completedRequest->permohonan_id]['id']
         );
 
-        $this->getJson('/api/v1/pembelian?status=Berjalan')
+        $this->getJson('/api/v1/pembelian?status=dipesan')
             ->assertOk()
             ->assertJsonPath('data.0.permohonan_id', $activeRequest->permohonan_id);
         $this->getJson('/api/v1/pembelian?q=Meja%20Rapat%20Monitoring')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.permohonan_id', $waitingRequest->permohonan_id);
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_it_requires_logistics_head_and_required_wr2_approvals_before_creating_a_po(): void
@@ -212,7 +196,7 @@ class PembelianApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.permohonan_id', $request->permohonan_id)
             ->assertJsonPath('data.supplier_id', $supplier->supplier_id)
-            ->assertJsonPath('data.statusPembelianCode', 'dipesan');
+            ->assertJsonPath('data.status_code', 'dipesan');
 
         $this->assertDatabaseHas('pembelian', [
             'pembelian_id' => $created->json('data.pembelian_id'),
@@ -264,7 +248,7 @@ class PembelianApiTest extends TestCase
             'pembelian_status' => 'diproses',
         ])->assertOk()
             ->assertJsonPath('data.supplier_id', $replacementSupplier->supplier_id)
-            ->assertJsonPath('data.statusPembelianCode', 'diproses');
+            ->assertJsonPath('data.status_code', 'diproses');
 
         $this->deleteJson("/api/v1/pembelian/{$purchaseId}")
             ->assertOk()

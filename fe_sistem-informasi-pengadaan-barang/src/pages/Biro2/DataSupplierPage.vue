@@ -17,13 +17,6 @@
               Kelola supplier pengadaan barang UKDW
             </p>
           </div>
-          <button
-            type="button"
-            class="flex items-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230]"
-            @click="openCreateModal"
-          >
-            <span class="text-lg leading-none">+</span> Tambah Supplier
-          </button>
         </div>
       </header>
 
@@ -38,22 +31,8 @@
           </button>
         </div>
 
-        <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <article
-            v-for="summary in summaries"
-            :key="summary.label"
-            class="border border-gray-200 bg-white p-5"
-          >
-            <p class="text-xs font-bold uppercase tracking-widest text-gray-400">
-              {{ summary.label }}
-            </p>
-            <p class="mt-3 text-4xl font-extralight text-gray-900">{{ summary.value }}</p>
-            <p class="mt-1 text-xs text-gray-400">{{ summary.description }}</p>
-          </article>
-        </section>
-
         <section class="border border-gray-200 bg-white p-4">
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
             <input
               v-model="searchQuery"
               type="search"
@@ -69,13 +48,22 @@
                 {{ jenis }}
               </option>
             </select>
-            <button
-              type="button"
-              class="border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-200"
-              @click="resetFilters"
-            >
-              Reset Filter
-            </button>
+            <div class="flex flex-col gap-3 sm:flex-row md:col-span-2">
+              <button
+                type="button"
+                class="flex-1 border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-200"
+                @click="resetFilters"
+              >
+                Reset Filter
+              </button>
+              <button
+                type="button"
+                class="flex flex-1 items-center justify-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230]"
+                @click="openCreateModal"
+              >
+                <span class="text-lg leading-none">+</span> Tambah Supplier
+              </button>
+            </div>
           </div>
         </section>
 
@@ -369,13 +357,9 @@ import { useSupplierStore, type Supplier, type SupplierPayload } from '../../sto
 const route = useRoute()
 const isKepalaPage = computed(() => route.path.startsWith('/biro2/kepala/'))
 const jenisBarangOptions = [
-  'Peralatan TI',
-  'Elektronik',
+  'Peralatan',
   'Perabotan',
-  'ATK',
-  'Perlengkapan Kantor',
-  'Peralatan Laboratorium',
-  'Lainnya',
+  'Alat Tulis Kantor',
 ]
 const store = useSupplierStore()
 const { items, loading, saving, deleting, error, validationErrors } = storeToRefs(store)
@@ -409,20 +393,6 @@ const filteredSuppliers = computed(() => {
     return matchesSearch && (!filterJenis.value || supplier.jenis_barang === filterJenis.value)
   })
 })
-
-const summaries = computed(() => [
-  { label: 'Total Supplier', value: items.value.length, description: 'Seluruh supplier terdaftar' },
-  {
-    label: 'Supplier Digunakan',
-    value: items.value.filter((item) => item.jumlah_pembelian > 0).length,
-    description: 'Sudah digunakan dalam pembelian',
-  },
-  {
-    label: 'Jenis Barang',
-    value: new Set(items.value.map((item) => item.jenis_barang)).size,
-    description: 'Kategori supplier terdaftar',
-  },
-])
 
 const deleteConfirmationMessage = computed(() =>
   deleteTarget.value

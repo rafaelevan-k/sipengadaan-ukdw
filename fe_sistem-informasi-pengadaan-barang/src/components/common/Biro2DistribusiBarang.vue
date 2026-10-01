@@ -60,9 +60,6 @@
       :disabled="loading"
       @change="handlePageChange"
     />
-    <div class="mt-4 pt-3 border-t border-gray-100">
-      <button class="text-[11px] text-[#2F6B3F] font-semibold hover:underline">Lihat Semua Distribusi →</button>
-    </div>
     <div v-if="statusTarget" class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm" @click="closeStatusModal"></div>
       <div class="relative z-10 w-full max-w-md border border-gray-200 bg-white p-6 shadow-xl">

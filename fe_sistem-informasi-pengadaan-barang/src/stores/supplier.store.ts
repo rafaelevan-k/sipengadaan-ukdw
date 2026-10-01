@@ -19,6 +19,12 @@ export interface SupplierPayload {
   alamat: string
 }
 
+export interface SupplierOption {
+  supplier_id: number
+  supplier_name: string
+  jenis_barang: string | null
+}
+
 interface CollectionResponse {
   data: Supplier[]
 }
@@ -28,6 +34,9 @@ interface ItemResponse {
 interface DeleteResponse {
   message: string
 }
+interface SupplierOptionsResponse {
+  data: SupplierOption[]
+}
 
 export const useSupplierStore = defineStore('supplier', () => {
   const items = ref<Supplier[]>([])
@@ -36,6 +45,9 @@ export const useSupplierStore = defineStore('supplier', () => {
   const deleting = ref(false)
   const error = ref<string | null>(null)
   const validationErrors = ref<Record<string, string[]>>({})
+  const options = ref<SupplierOption[]>([])
+  const optionsLoading = ref(false)
+  const optionsError = ref<string | null>(null)
 
   const fetchAll = async (): Promise<void> => {
     loading.value = true
@@ -46,6 +58,21 @@ export const useSupplierStore = defineStore('supplier', () => {
       error.value = cause instanceof Error ? cause.message : 'Data supplier gagal dimuat.'
     } finally {
       loading.value = false
+    }
+  }
+
+  const fetchOptions = async (): Promise<void> => {
+    optionsLoading.value = true
+    optionsError.value = null
+
+    try {
+      options.value = (await getJson<SupplierOptionsResponse>('/api/v1/supplier/options')).data
+    } catch (cause) {
+      optionsError.value = cause instanceof Error
+        ? cause.message
+        : 'Daftar supplier rekomendasi gagal dimuat.'
+    } finally {
+      optionsLoading.value = false
     }
   }
 
@@ -90,5 +117,19 @@ export const useSupplierStore = defineStore('supplier', () => {
     }
   }
 
-  return { items, loading, saving, deleting, error, validationErrors, fetchAll, save, remove }
+  return {
+    items,
+    loading,
+    saving,
+    deleting,
+    error,
+    validationErrors,
+    options,
+    optionsLoading,
+    optionsError,
+    fetchAll,
+    fetchOptions,
+    save,
+    remove,
+  }
 })

@@ -12,10 +12,10 @@
         </div>
         <button
           type="button"
-          class="border border-[#2F6B3F] px-3 py-1.5 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+          class="flex items-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230]"
           @click="openCreateInvoiceModal"
         >
-          + Upload Invoice
+          <span class="text-lg leading-none">+</span> Upload Invoice
         </button>
       </div>
 

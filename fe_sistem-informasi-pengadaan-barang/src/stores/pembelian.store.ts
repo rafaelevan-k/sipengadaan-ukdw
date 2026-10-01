@@ -22,10 +22,8 @@ export interface PurchaseMonitoringItem {
   qty_value: number | null
   tanggal: string
   tanggal_iso: string | null
-  statusPembelian: string
-  statusPembelianCode: string
-  statusPO: string
-  statusPOCode: string
+  status: string
+  status_code: string
   source: 'pembelian' | 'permohonan'
   permohonan_code?: string | null
   unit_pemohon?: string | null
@@ -45,13 +43,6 @@ export interface PurchaseMonitoringItem {
   }>
 }
 
-export interface PurchaseSummary {
-  supplier_belum_dipilih: number
-  po_belum_dibuat: number
-  pembelian_berjalan: number
-  pembelian_selesai: number
-}
-
 export interface PurchasePaginationMeta {
   current_page: number
   per_page: number
@@ -62,7 +53,6 @@ export interface PurchasePaginationMeta {
 }
 
 export interface PurchaseMonitoringMeta {
-  summary: PurchaseSummary
   total: number
   limit: number
   pagination?: PurchasePaginationMeta
@@ -115,7 +105,6 @@ const toQueryString = (filters: PurchaseFilters): string => {
 
 export const usePembelianStore = defineStore('pembelian', () => {
   const items = ref<PurchaseMonitoringItem[]>([])
-  const summary = ref<PurchaseSummary | null>(null)
   const meta = ref<PurchaseMonitoringMeta | null>(null)
   const loading = ref(false)
   const saving = ref(false)
@@ -132,7 +121,6 @@ export const usePembelianStore = defineStore('pembelian', () => {
         `/api/v1/pembelian${toQueryString(filters)}`,
       )
       items.value = response.data
-      summary.value = response.meta.summary
       meta.value = response.meta
       return true
     } catch (cause) {
@@ -204,7 +192,6 @@ export const usePembelianStore = defineStore('pembelian', () => {
 
   return {
     items,
-    summary,
     meta,
     loading,
     saving,
