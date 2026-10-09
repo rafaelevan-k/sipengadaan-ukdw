@@ -2,17 +2,8 @@
   <Biro2Layout>
     <div class="bg-gray-50 min-h-full">
       <!-- Page Header -->
-      <div class="bg-white border-b border-gray-200 px-8 py-4">
-        <h1 v-if="!isKepalaPage" class="text-2xl font-light tracking-tight text-gray-900">
-          Pengajuan Masuk
-        </h1>
-        <p
-          :class="
-            isKepalaPage
-              ? 'text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm'
-              : 'mt-1 text-sm font-medium uppercase tracking-widest text-gray-400'
-          "
-        >
+      <div class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
+        <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
           Kelola Permohonan & Approval Pengadaan
         </p>
       </div>
@@ -960,7 +951,6 @@ import { useIncomingRequestStore } from '../../stores/incoming-request.store'
 
 const store = useIncomingRequestStore()
 const route = useRoute()
-const isKepalaPage = computed(() => route.path.startsWith('/biro2/kepala/'))
 const { items, meta, loading, deciding, error } = storeToRefs(store)
 const { showConfirm, showConfirmInput, showSuccess, showError } = useAlert()
 const searchQuery = ref('')

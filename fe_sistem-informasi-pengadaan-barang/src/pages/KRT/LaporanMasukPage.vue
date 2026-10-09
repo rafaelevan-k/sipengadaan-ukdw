@@ -1,12 +1,8 @@
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-      <div>
-        <h1 class="text-2xl font-light text-gray-900 tracking-tight mb-2">Laporan Kerusakan Masuk</h1>
-        <p class="text-sm text-gray-500 mt-1">Daftar laporan kerusakan barang dari unit yang perlu diverifikasi secara fisik.</p>
-      </div>
-    </div>
+    <KRTPageDescriptionCard
+      description="Daftar laporan kerusakan barang dari unit yang perlu diverifikasi secara fisik."
+    />
 
     <!-- Filters & Search -->
     <div class="bg-white p-4 rounded-sm border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
@@ -431,6 +427,7 @@ import { ref, computed, reactive, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useAlert } from '../../composables/useAlert';
 import StatusBadge from '../../components/StatusBadge.vue';
 import AppPagination from '../../components/common/AppPagination.vue';
+import KRTPageDescriptionCard from '../../components/Layouts/KRT/KRTPageDescriptionCard.vue';
 import { useKrtStore } from '../../stores/krt.store';
 
 const { showConfirm, showSuccess, showError } = useAlert();

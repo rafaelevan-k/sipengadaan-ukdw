@@ -69,7 +69,7 @@ const isKepalaBiro2 = computed(() => route.path.startsWith('/biro2/kepala'))
 
 const homeRoute = computed(() => {
   if (route.path.startsWith('/biro2/logistik')) return { name: 'LogistikPengajuanMasuk' }
-  if (route.path.startsWith('/biro2/kasir')) return { name: 'KasirDashboard' }
+  if (route.path.startsWith('/biro2/kasir')) return { name: 'KasirBeranda' }
 
   return { name: 'KepalaDashboard' }
 })

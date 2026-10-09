@@ -2,22 +2,9 @@
   <Biro2Layout>
     <div class="min-h-full bg-gray-50">
       <header class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <h1 v-if="!isKepalaPage" class="text-2xl font-light tracking-tight text-gray-900">
-              Data Supplier
-            </h1>
-            <p
-              :class="
-                isKepalaPage
-                  ? 'text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm'
-                  : 'mt-1 text-sm font-medium uppercase tracking-widest text-gray-400'
-              "
-            >
-              Kelola supplier pengadaan barang UKDW
-            </p>
-          </div>
-        </div>
+        <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
+          Kelola supplier pengadaan barang UKDW
+        </p>
       </header>
 
       <main class="mx-auto max-w-[1400px] space-y-5 px-5 py-6 lg:px-8">
@@ -349,13 +336,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRoute } from 'vue-router'
 import AppAlertModal from '../../components/AppAlertModal.vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import { useSupplierStore, type Supplier, type SupplierPayload } from '../../stores/supplier.store'
 
-const route = useRoute()
-const isKepalaPage = computed(() => route.path.startsWith('/biro2/kepala/'))
 const jenisBarangOptions = [
   'Peralatan',
   'Perabotan',

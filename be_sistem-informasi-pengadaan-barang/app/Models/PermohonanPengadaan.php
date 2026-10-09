@@ -63,6 +63,7 @@ class PermohonanPengadaan extends Model
         'permohonan_status',
         'lampiran_file',
         'surat_permintaan_pembelian_file',
+        'tanda_tangan_pemohon_file',
     ];
 
     protected function casts(): array

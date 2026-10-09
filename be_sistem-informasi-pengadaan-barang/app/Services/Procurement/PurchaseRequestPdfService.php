@@ -308,25 +308,25 @@ class PurchaseRequestPdfService
     private function drawMetadata(PermohonanPengadaan $request): void
     {
         $leftX = self::MARGIN_X;
-        $rightX = 307.0;
-        $columnWidth = 243.0;
+        $rightX = 310.0;
+        $columnWidth = 240.0;
         $rowGap = 7.0;
         $metadata = [
             [
                 ['Unit Pemohon', $request->unit_pemohon ?: $request->user?->unit_pemohon],
-                ['Role Unit Pemohon', $request->rolePengaju()],
-            ],
-            [
                 ['No. TOR/Kas Bon/Permintaan', $request->nomor_tor_kas_bon_permintaan],
-                ['Tgl. Pengajuan', $this->date($request->tgl_pengajuan)],
             ],
             [
-                ['Tgl. TOR/Kas Bon/Permintaan', $this->date($request->tanggal_tor_kas_bon_permintaan)],
-                ['Tgl. Dibutuhkan', $this->date($request->tanggal_dibutuhkan)],
-            ],
-            [
-                ['Kode Budget/COA', $request->kode_budget_coa],
                 ['Nama Kegiatan', $request->nama_kegiatan],
+                ['Tujuan Pengiriman', $request->tujuan_pengiriman],
+            ],
+            [
+                ['Tgl. Pengajuan', $this->date($request->tgl_pengajuan)],
+                ['Tgl. TOR/Kas Bon/Permintaan', $this->date($request->tanggal_tor_kas_bon_permintaan)],
+            ],
+            [
+                ['Tgl. Dibutuhkan', $this->date($request->tanggal_dibutuhkan)],
+                ['Kode Budget/COA', $request->kode_budget_coa],
             ],
         ];
 
@@ -336,8 +336,6 @@ class PurchaseRequestPdfService
             $this->y -= max($leftHeight, $rightHeight) + $rowGap;
         }
 
-        $this->y -= 1;
-        $this->drawField(self::MARGIN_X, $this->y, self::TABLE_WIDTH, 'Tujuan Pengiriman', $request->tujuan_pengiriman);
         $this->y -= 28;
     }
 
@@ -465,7 +463,11 @@ class PurchaseRequestPdfService
         $this->y -= 25;
 
         $signatureColumns = [
-            ['Pemohon,', null, null],
+            [
+                'Pemohon,',
+                $request->rolePengaju(),
+                $this->signatureImage($request->tanda_tangan_pemohon_file),
+            ],
             [
                 'Disetujui,',
                 'Kepala Biro 2',

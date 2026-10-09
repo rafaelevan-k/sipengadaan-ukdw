@@ -65,18 +65,24 @@
 
     <main
       :class="
-        props.wideContent
-          ? 'mx-auto max-w-[1600px] space-y-6'
-          : 'mx-auto max-w-[1240px] space-y-6 px-5 py-6 sm:px-7 lg:px-8 lg:py-8'
+        props.edgeLayout
+          ? 'mx-auto max-w-[1240px] space-y-6 px-0 py-0'
+          : props.wideContent
+            ? 'mx-auto max-w-[1600px] space-y-6'
+            : 'mx-auto max-w-[1240px] space-y-6 px-5 py-6 sm:px-7 lg:px-8 lg:py-8'
       "
     >
-      <section class="border border-gray-200 bg-white">
+      <section v-if="!props.passwordOnly" class="border border-gray-200 bg-white">
         <div class="border-b border-gray-100 px-5 py-4 lg:px-6">
           <p class="text-xs font-bold uppercase tracking-widest text-gray-800">
             Pengaturan Tanda Tangan
           </p>
           <p class="mt-1 text-xs leading-relaxed text-gray-500">
-            Siapkan gambar tanda tangan yang mewakili persetujuan akun Anda.
+            {{
+              props.roleLabel === 'Unit Pemohon'
+                ? 'Tanda tangan ini akan dicantumkan otomatis pada Surat Permintaan Pembelian saat Anda mengajukan permohonan.'
+                : 'Siapkan gambar tanda tangan yang mewakili persetujuan akun Anda.'
+            }}
           </p>
         </div>
 
@@ -288,7 +294,13 @@
         </div>
       </section>
 
-      <section class="border border-gray-200 bg-white">
+      <section
+        :class="
+          props.edgeLayout
+            ? 'overflow-hidden rounded-sm border border-gray-200 bg-white shadow-sm'
+            : 'border border-gray-200 bg-white'
+        "
+      >
         <div class="border-b border-gray-100 px-5 py-4 lg:px-6">
           <p class="text-xs font-bold uppercase tracking-widest text-gray-800">
             Reset Kata Sandi
@@ -573,11 +585,15 @@ const props = withDefaults(
     minimalHero?: boolean
     hideHero?: boolean
     wideContent?: boolean
+    passwordOnly?: boolean
+    edgeLayout?: boolean
   }>(),
   {
     minimalHero: false,
     hideHero: false,
     wideContent: false,
+    passwordOnly: false,
+    edgeLayout: false,
   },
 )
 
@@ -974,6 +990,8 @@ const savePassword = async (): Promise<void> => {
 }
 
 onMounted(async () => {
+  if (props.passwordOnly) return
+
   await nextTick()
   resizeSignatureCanvas()
   window.addEventListener('resize', resizeSignatureCanvas)

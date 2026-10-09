@@ -38,7 +38,7 @@ Route::prefix('v1')->group(function (): void {
                 ->name('api.v1.auth.logout');
         });
 
-        Route::middleware(['auth', 'role:kepala_biro_2,wakil_rektor_2'])->group(function (): void {
+        Route::middleware(['auth', 'role:kepala_biro_2,wakil_rektor_2,unit_pemohon'])->group(function (): void {
             Route::put('/password', [AuthController::class, 'updatePassword'])
                 ->name('api.v1.auth.password.update');
             Route::get('/signature', [AuthController::class, 'signature'])

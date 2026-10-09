@@ -34,6 +34,12 @@ export default [
         name: 'UnitPemohonStatusDistribusi',
         component: () => import('../pages/UnitPemohon/StatusDistribusi.vue'),
         meta: { title: 'Distribusi', subtitle: 'Status Distribusi Barang', allowedRoles: ['unit_pemohon'] }
+      },
+      {
+        path: 'pengaturan',
+        name: 'UnitPemohonPengaturan',
+        component: () => import('../pages/UnitPemohon/PengaturanPage.vue'),
+        meta: { title: 'Sistem', subtitle: 'Pengaturan', allowedRoles: ['unit_pemohon'] }
       }
     ]
   }

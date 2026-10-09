@@ -2,33 +2,28 @@
   <Biro2Layout>
     <div class="bg-gray-50 min-h-full relative">
       <!-- Page Header -->
-      <div class="bg-white border-b border-gray-200 px-8 py-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h1 class="text-2xl font-light tracking-tight text-gray-900">Riwayat Pengadaan</h1>
-            <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">
-              Riwayat Seluruh Siklus Pengadaan yang Telah Selesai
-            </p>
-          </div>
-          <div class="flex items-center gap-3">
-            <button
-              class="text-sm font-bold text-gray-600 border border-gray-300 hover:bg-gray-50 px-4 py-2 transition-colors flex items-center gap-2"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                />
-              </svg>
-              Export Laporan
-            </button>
-          </div>
-        </div>
+      <div class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
+        <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
+          Riwayat Seluruh Siklus Pengadaan yang Telah Selesai
+        </p>
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-6">
+        <div class="flex justify-end">
+          <button
+            class="text-sm font-bold text-gray-600 border border-gray-300 hover:bg-gray-50 px-4 py-2 transition-colors flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+              />
+            </svg>
+            Export Laporan
+          </button>
+        </div>
         <!-- FILTER SECTION -->
         <div class="bg-white border border-gray-200 p-4 shadow-sm">
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">

@@ -2,15 +2,10 @@
   <Biro2Layout>
     <div class="bg-gray-50 min-h-full">
       <!-- Page Header -->
-      <div class="bg-white border-b border-gray-200 px-8 py-4">
-        <div class="flex justify-between items-center">
-          <div>
-            <h1 class="text-2xl font-light tracking-tight text-gray-900">Riwayat Pembayaran</h1>
-            <p class="text-sm text-gray-400 mt-1 uppercase tracking-widest font-medium">
-              Arsip pembayaran invoice, DP, dan pelunasan pengadaan barang.
-            </p>
-          </div>
-        </div>
+      <div class="border-b border-gray-200 bg-white px-5 py-4 lg:px-8">
+        <p class="text-xs font-medium uppercase tracking-widest text-gray-400 sm:text-sm">
+          Arsip pembayaran invoice, DP, dan pelunasan pengadaan barang.
+        </p>
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-5">
@@ -206,10 +201,10 @@
                 v-model="filterPeriode"
                 class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
               >
+                <option value="">Semua Periode</option>
                 <option value="Bulan Ini">Bulan Ini</option>
                 <option value="3 Bulan Terakhir">3 Bulan Terakhir</option>
-                <option value="Tahun 2026">Tahun 2026</option>
-                <option value="Custom Range">Custom Range</option>
+                <option :value="`Tahun ${currentYear}`">Tahun {{ currentYear }}</option>
               </select>
             </div>
             <div class="lg:col-span-2 flex gap-2">
@@ -661,7 +656,8 @@ const totalPelunasan = computed(() => store.summary?.pelunasan ?? 0)
 const searchQuery = ref('')
 const filterJenis = ref('')
 const filterStatus = ref('')
-const filterPeriode = ref('Bulan Ini')
+const filterPeriode = ref('')
+const currentYear = new Date().getFullYear()
 const paymentPerPage = 10
 const currentPage = ref(1)
 
@@ -720,7 +716,7 @@ const resetFilters = () => {
   searchQuery.value = ''
   filterJenis.value = ''
   filterStatus.value = ''
-  filterPeriode.value = 'Bulan Ini'
+  filterPeriode.value = ''
   currentPage.value = 1
 }
 

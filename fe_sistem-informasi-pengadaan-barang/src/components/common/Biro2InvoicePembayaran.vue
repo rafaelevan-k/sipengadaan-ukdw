@@ -7,7 +7,7 @@
             Invoice &amp; Pembayaran
           </h3>
           <p class="mt-0.5 text-xs text-gray-400">
-            Kelola Pembayaran - Entitas: Invoice, Pembayaran ({{ periodLabel }})
+            Kelola Pembayaran - Entitas: Invoice, Pembayaran ({{ listPeriodLabel }})
           </p>
         </div>
         <button
@@ -974,9 +974,13 @@ const {
 } = storeToRefs(store)
 const { items: purchaseItems, loading: purchaseLoading } = storeToRefs(purchaseStore)
 
-const periodLabel = computed(() => period.value?.label ?? 'Periode berjalan')
 const invoices = computed(() => items.value)
-const filterPeriod = ref(currentPeriodValue())
+const filterPeriod = ref('')
+const periodLabel = computed(() => period.value?.label ?? 'Periode berjalan')
+const listPeriodLabel = computed(() =>
+  filterPeriod.value ? (period.value?.label ?? 'Periode berjalan') : 'Semua Periode',
+)
+const summaryPeriodLabel = computed(() => (filterPeriod.value ? periodLabel.value : 'Bulan Ini'))
 const invoicePerPage = 10
 const currentPage = ref(1)
 const pagination = computed<InvoicePagination>(() => {
@@ -1057,27 +1061,27 @@ const feedback = reactive<{
 
 const invoiceSummary = computed(() => [
   {
-    label: filterPeriod.value ? `Total Invoice ${periodLabel.value}` : 'Total Invoice Bulan Ini',
+    label: `Total Invoice ${summaryPeriodLabel.value}`,
     value: summaryData.value?.total_invoice_bulan_ini ?? 0,
     valueClass: 'text-gray-800',
   },
   {
-    label: 'Belum Dibayar',
+    label: `Belum Dibayar ${summaryPeriodLabel.value}`,
     value: summaryData.value?.belum_dibayar ?? 0,
     valueClass: 'text-rose-600',
   },
   {
-    label: 'Pembayaran DP',
+    label: `Pembayaran DP ${summaryPeriodLabel.value}`,
     value: summaryData.value?.pembayaran_dp ?? 0,
     valueClass: 'text-amber-600',
   },
   {
-    label: 'Pembayaran Lunas',
+    label: `Pembayaran Lunas ${summaryPeriodLabel.value}`,
     value: summaryData.value?.pembayaran_lunas ?? 0,
     valueClass: 'text-green-700',
   },
   {
-    label: 'Total Nominal',
+    label: `Total Nominal ${summaryPeriodLabel.value}`,
     value: summaryData.value?.total_nominal ?? 'Rp 0',
     valueClass: 'text-[#2F6B3F]',
   },
@@ -1095,14 +1099,6 @@ const deleteConfirmationMessage = computed(() => {
 
 function invoiceFileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path
-}
-
-function currentPeriodValue(): string {
-  const today = new Date()
-  const year = today.getFullYear()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-
-  return `${year}-${month}`
 }
 
 function todayValue(): string {

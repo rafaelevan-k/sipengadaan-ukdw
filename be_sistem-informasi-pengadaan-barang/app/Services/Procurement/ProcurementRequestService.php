@@ -6,12 +6,14 @@ use App\Models\ApprovalPengadaan;
 use App\Models\DetailBarangPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
+use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Identity\UnitPemohonIdentityService;
 use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class ProcurementRequestService
@@ -32,9 +34,17 @@ class ProcurementRequestService
             ?: ($user->role?->code() === Role::WAKIL_REKTOR_2 ? 'Wakil Rektor 2' : null);
         $attachmentPath = $this->storeAttachment($data['lampiran_file'] ?? null);
         $generatedPdfPath = null;
+        $signatureSnapshotPath = null;
 
         try {
-            return DB::transaction(function () use ($data, $user, $requesterUnit, $attachmentPath, &$generatedPdfPath): PermohonanPengadaan {
+            return DB::transaction(function () use (
+                $data,
+                $user,
+                $requesterUnit,
+                $attachmentPath,
+                &$generatedPdfPath,
+                &$signatureSnapshotPath
+            ): PermohonanPengadaan {
                 $details = $data['detail_barang'];
                 $estimatedBudget = $this->estimatedBudget($details);
 
@@ -60,6 +70,14 @@ class ProcurementRequestService
                     'permohonan_status' => 'diajukan',
                     'lampiran_file' => $attachmentPath,
                 ]);
+
+                $signatureSnapshotPath = $this->snapshotRequesterSignature($user, $request);
+
+                if ($signatureSnapshotPath !== null) {
+                    $request->forceFill([
+                        'tanda_tangan_pemohon_file' => $signatureSnapshotPath,
+                    ])->save();
+                }
 
                 foreach ($details as $detail) {
                     DetailBarangPengadaan::query()->create([
@@ -109,6 +127,10 @@ class ProcurementRequestService
                 Storage::disk('public')->delete($generatedPdfPath);
             }
 
+            if ($signatureSnapshotPath !== null) {
+                Storage::disk('local')->delete($signatureSnapshotPath);
+            }
+
             throw $exception;
         }
     }
@@ -126,6 +148,8 @@ class ProcurementRequestService
         $user = $this->identity->requireRequester($data);
         $newAttachmentPath = $this->storeAttachment($data['lampiran_file'] ?? null);
         $replacedAttachmentPath = null;
+        $newSignatureSnapshotPath = null;
+        $replacedSignatureSnapshotPath = null;
 
         try {
             $revised = DB::transaction(function () use (
@@ -133,7 +157,9 @@ class ProcurementRequestService
                 $data,
                 $user,
                 $newAttachmentPath,
-                &$replacedAttachmentPath
+                &$replacedAttachmentPath,
+                &$newSignatureSnapshotPath,
+                &$replacedSignatureSnapshotPath
             ): PermohonanPengadaan {
                 $lockedRequest = PermohonanPengadaan::query()
                     ->lockForUpdate()
@@ -151,6 +177,8 @@ class ProcurementRequestService
                 $details = $data['detail_barang'];
                 $estimatedBudget = $this->estimatedBudget($details);
                 $replacedAttachmentPath = $lockedRequest->lampiran_file;
+                $replacedSignatureSnapshotPath = $lockedRequest->tanda_tangan_pemohon_file;
+                $newSignatureSnapshotPath = $this->snapshotRequesterSignature($user, $lockedRequest);
 
                 $lockedRequest->update([
                     'tgl_pengajuan' => $data['tanggal_tor_kas_bon_permintaan'],
@@ -168,6 +196,7 @@ class ProcurementRequestService
                     ),
                     'permohonan_status' => $nextStatus,
                     'lampiran_file' => $newAttachmentPath ?? $lockedRequest->lampiran_file,
+                    'tanda_tangan_pemohon_file' => $newSignatureSnapshotPath,
                 ]);
 
                 $lockedRequest->detailBarangPengadaan()->delete();
@@ -218,10 +247,19 @@ class ProcurementRequestService
                 Storage::disk('public')->delete($replacedAttachmentPath);
             }
 
+            if ($replacedSignatureSnapshotPath !== null
+                && $replacedSignatureSnapshotPath !== $newSignatureSnapshotPath) {
+                Storage::disk('local')->delete($replacedSignatureSnapshotPath);
+            }
+
             return $revised;
         } catch (Throwable $exception) {
             if ($newAttachmentPath !== null) {
                 Storage::disk('public')->delete($newAttachmentPath);
+            }
+
+            if ($newSignatureSnapshotPath !== null) {
+                Storage::disk('local')->delete($newSignatureSnapshotPath);
             }
 
             throw $exception;
@@ -257,6 +295,40 @@ class ProcurementRequestService
         }
 
         return $attachment->store('procurement-requests', 'public');
+    }
+
+    private function snapshotRequesterSignature(
+        User $user,
+        PermohonanPengadaan $request,
+    ): ?string {
+        $sourcePath = trim((string) $user->tanda_tangan_file);
+
+        if ($sourcePath === '') {
+            return null;
+        }
+
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($sourcePath)) {
+            return null;
+        }
+
+        $extension = strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION));
+        $extension = in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)
+            ? $extension
+            : 'png';
+        $snapshotPath = sprintf(
+            'procurement-requests/requester-signatures/%d/%s.%s',
+            $request->permohonan_id,
+            Str::uuid()->toString(),
+            $extension
+        );
+
+        try {
+            return $disk->copy($sourcePath, $snapshotPath) ? $snapshotPath : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

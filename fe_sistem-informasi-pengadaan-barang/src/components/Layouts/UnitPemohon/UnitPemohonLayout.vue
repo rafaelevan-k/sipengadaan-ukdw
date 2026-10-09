@@ -34,6 +34,12 @@
             <span class="text-[10px] font-medium">Distribusi</span>
           </a>
         </router-link>
+        <router-link to="/unit-pemohon/pengaturan" custom v-slot="{ isActive, navigate }">
+          <a @click="navigate" :class="['flex flex-col items-center justify-center w-full h-full space-y-1', isActive ? 'text-[#2F6B3F]' : 'text-gray-400']">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8a4 4 0 100 8 4 4 0 000-8zm8.2 4a8.2 8.2 0 01-.1 1.3l1.5 1.2-1.5 2.6-1.8-.7a8 8 0 01-2.2 1.3l-.3 1.9h-3l-.3-1.9a8 8 0 01-2.2-1.3l-1.8.7L7 16.5l1.5-1.2a8.2 8.2 0 010-2.6L7 11.5l1.5-2.6 1.8.7a8 8 0 012.2-1.3l.3-1.9h3l.3 1.9a8 8 0 012.2 1.3l1.8-.7 1.5 2.6-1.5 1.2c.1.4.1.8.1 1.3z"/></svg>
+            <span class="text-[10px] font-medium">Pengaturan</span>
+          </a>
+        </router-link>
       </div>
     </nav>
   </div>

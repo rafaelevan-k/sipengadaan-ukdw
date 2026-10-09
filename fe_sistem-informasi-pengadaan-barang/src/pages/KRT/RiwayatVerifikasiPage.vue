@@ -1,16 +1,8 @@
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-      <div>
-        <h1 class="text-2xl font-light text-gray-900 tracking-tight">Riwayat Verifikasi</h1>
-        <p class="text-sm text-gray-500 mt-1">Daftar laporan kerusakan yang telah diverifikasi oleh Unit KRT.</p>
-      </div>
-      <button class="inline-flex items-center justify-center bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-4 py-2 rounded-sm font-bold uppercase tracking-widest text-xs transition-all shadow-sm gap-2">
-        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Export Riwayat
-      </button>
-    </div>
+    <KRTPageDescriptionCard
+      description="Daftar laporan kerusakan yang telah diverifikasi oleh Unit KRT."
+    />
 
     <!-- Filters & Search -->
     <div class="bg-white p-4 rounded-sm border border-gray-200 shadow-sm flex flex-col sm:flex-row gap-3">
@@ -121,6 +113,7 @@
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import AppPagination from '../../components/common/AppPagination.vue';
+import KRTPageDescriptionCard from '../../components/Layouts/KRT/KRTPageDescriptionCard.vue';
 import { useKrtStore } from '../../stores/krt.store';
 
 const krtStore = useKrtStore();

@@ -1,11 +1,5 @@
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm">
-      <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight">Status Distribusi Barang</h1>
-      <p class="text-sm text-gray-500 mt-1">Lacak pengiriman dan konfirmasi penerimaan barang untuk pengajuan yang telah disetujui dan diproses.</p>
-    </div>
-
     <!-- Info Alert -->
     <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-xl flex gap-3">
       <svg class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -15,8 +9,21 @@
       </div>
     </div>
 
+    <div
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      aria-labelledby="unit-pemohon-distribution-title"
+    >
+      <div class="border-b border-gray-200 bg-white px-6 py-4">
+        <h2
+          id="unit-pemohon-distribution-title"
+          class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
+        >
+          Status Distribusi Barang
+        </h2>
+      </div>
+
     <!-- Desktop View: Table -->
-    <div v-if="distributionData.length > 0" class="hidden md:block bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
+    <div v-if="distributionData.length > 0" class="hidden md:block overflow-x-auto">
       <table class="w-full text-left border-collapse min-w-[800px]">
         <thead>
           <tr class="bg-gray-50 text-gray-500 text-xs font-bold uppercase tracking-widest border-b border-gray-100">
@@ -66,7 +73,7 @@
     </div>
 
     <!-- Mobile View: Cards -->
-    <div v-if="distributionData.length > 0" class="md:hidden space-y-4">
+    <div v-if="distributionData.length > 0" class="md:hidden space-y-4 p-4">
       <div v-for="item in distributionData" :key="item.distribusi_id + '_mobile'" class="bg-white rounded-sm border border-gray-200 shadow-sm p-4 relative overflow-hidden">
         <!-- Status Indicator line -->
         <div class="absolute left-0 top-0 bottom-0 w-1.5" :class="getMobileStatusBorder(item.status)"></div>
@@ -111,12 +118,13 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else class="bg-white rounded-sm border border-gray-200 shadow-sm py-12 text-center">
+    <div v-else class="py-12 text-center">
       <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
       </svg>
       <h3 class="text-lg font-bold text-gray-700">Tidak ada data distribusi barang</h3>
       <p class="text-gray-500 text-sm mt-1">Belum ada barang yang sedang didistribusikan.</p>
+    </div>
     </div>
 
   </div>

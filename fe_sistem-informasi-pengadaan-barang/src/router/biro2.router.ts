@@ -1,5 +1,5 @@
 import DashboardPage from '../pages/Biro2/DashboardPage.vue'
-import Biro2KasirDashboard from '../pages/Biro2/Dashboards/Biro2KasirDashboard.vue'
+import Biro2KasirBeranda from '../pages/Biro2/Dashboards/Biro2KasirBeranda.vue'
 import Biro2KasirRiwayatPembayaranPage from '../pages/Biro2/Biro2KasirRiwayatPembayaranPage.vue'
 import PengajuanMasukPage from '../pages/Biro2/PengajuanMasukPage.vue'
 import MonitoringAnggaranPage from '../pages/Biro2/MonitoringAnggaranPage.vue'
@@ -12,6 +12,7 @@ import AuditAktivitasPage from '../pages/Biro2/AuditAktivitasPage.vue'
 import LaporanPengadaanPage from '../pages/Biro2/LaporanPengadaanPage.vue'
 import RiwayatPengadaanPage from '../pages/Biro2/RiwayatPengadaanPage.vue'
 import PengaturanPage from '../pages/Biro2/PengaturanPage.vue'
+import PengaturanUnitPage from '../pages/Biro2/PengaturanUnitPage.vue'
 import AccessDeniedPage from '../pages/Biro2/AccessDeniedPage.vue'
 
 // Role definitions
@@ -166,15 +167,29 @@ export default [
       subtitle: 'Riwayat Pengadaan',
     },
   },
+  {
+    path: '/biro2/logistik/pengaturan',
+    name: 'LogistikPengaturan',
+    component: PengaturanUnitPage,
+    meta: {
+      allowedRoles: [ROLE_LOGISTIK],
+      title: 'Sistem',
+      subtitle: 'Pengaturan',
+    },
+  },
 
   // ==========================================
   // ROUTE UNIT KASIR
   // ==========================================
   {
+    path: '/biro2/kasir/beranda',
+    name: 'KasirBeranda',
+    component: Biro2KasirBeranda,
+    meta: { allowedRoles: [ROLE_KASIR, ROLE_KEPALA], title: 'Utama', subtitle: 'Beranda' },
+  },
+  {
     path: '/biro2/kasir/dashboard',
-    name: 'KasirDashboard',
-    component: Biro2KasirDashboard,
-    meta: { allowedRoles: [ROLE_KASIR, ROLE_KEPALA], title: 'Utama', subtitle: 'Dashboard' },
+    redirect: { name: 'KasirBeranda' },
   },
   {
     path: '/biro2/kasir/invoice-pembayaran',
@@ -194,6 +209,16 @@ export default [
       allowedRoles: [ROLE_KASIR, ROLE_KEPALA],
       title: 'Keuangan',
       subtitle: 'Riwayat Pembayaran',
+    },
+  },
+  {
+    path: '/biro2/kasir/pengaturan',
+    name: 'KasirPengaturan',
+    component: PengaturanUnitPage,
+    meta: {
+      allowedRoles: [ROLE_KASIR],
+      title: 'Sistem',
+      subtitle: 'Pengaturan',
     },
   },
 

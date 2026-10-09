@@ -1,19 +1,5 @@
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm">
-      <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight mb-2">
-        {{ isRevision ? 'Revisi Permohonan Pengadaan Barang' : 'Form Permohonan Pengadaan Barang' }}
-      </h1>
-      <p class="text-sm text-gray-500">
-        {{
-          isRevision
-            ? 'Perbarui data sesuai catatan revisi, lalu kirim ulang permohonan ke tahap approval yang meminta revisi.'
-            : 'Isi formulir di bawah ini untuk mengajukan permohonan pengadaan barang. Pastikan data yang dimasukkan akurat dan lengkap.'
-        }}
-      </p>
-    </div>
-
     <div v-if="revisionLoading" class="border border-blue-100 bg-blue-50 px-5 py-3 text-sm text-blue-700">
       Memuat data permohonan untuk direvisi...
     </div>
@@ -45,7 +31,19 @@
     </section>
 
     <!-- Form Wizard Steps (Mobile friendly) -->
-    <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
+    <div
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      aria-labelledby="unit-pemohon-form-title"
+    >
+      <div class="border-b border-gray-200 bg-white px-6 py-4">
+        <h2
+          id="unit-pemohon-form-title"
+          class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
+        >
+          Formulir Pengadaan
+        </h2>
+      </div>
+
       <!-- Steps Indicator -->
       <div class="bg-gray-50 border-b border-gray-100 p-4 md:p-6">
         <div class="flex items-center">

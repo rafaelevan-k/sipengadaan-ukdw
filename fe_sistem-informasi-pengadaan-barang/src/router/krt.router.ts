@@ -22,6 +22,12 @@ export default [
         name: 'KRTRiwayatVerifikasi',
         component: () => import('../pages/KRT/RiwayatVerifikasiPage.vue'),
         meta: { title: 'Utama', subtitle: 'Riwayat Verifikasi', allowedRoles: ['unit_krt'] }
+      },
+      {
+        path: 'pengaturan',
+        name: 'KRTPengaturan',
+        component: () => import('../pages/KRT/PengaturanPage.vue'),
+        meta: { title: 'Sistem', subtitle: 'Pengaturan', allowedRoles: ['unit_krt'] }
       }
     ]
   }

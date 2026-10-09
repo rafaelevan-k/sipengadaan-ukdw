@@ -1,21 +1,60 @@
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-white p-6 rounded-sm border border-gray-200 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-light text-gray-900 tracking-tight">Status Pengajuan</h1>
-        <p class="text-sm text-gray-500 mt-1">Lacak status terkini dari pengajuan pengadaan barang Anda.</p>
-      </div>
-      <div class="flex gap-2 w-full sm:w-auto">
-        <div class="relative flex-1 sm:w-64">
-          <input type="text" v-model="searchQuery" placeholder="Cari ID / Barang..." class="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-sm text-sm focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all text-gray-700" />
-          <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        </div>
-      </div>
-    </div>
-
     <!-- Active Requests Grid (Cards on mobile, table on desktop) -->
-    <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
+    <div
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      aria-labelledby="unit-pemohon-status-title"
+    >
+      <div class="border-b border-gray-200 bg-white px-6 py-4">
+        <h2
+          id="unit-pemohon-status-title"
+          class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
+        >
+          Status Pengajuan
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 border-b border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[minmax(18rem,1fr)_14rem_14rem_auto]">
+        <div class="relative sm:col-span-2 lg:col-span-1">
+          <input
+            v-model="searchQuery"
+            type="search"
+            placeholder="Cari ID atau barang..."
+            aria-label="Cari pengajuan"
+            class="w-full rounded-sm border border-gray-300 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white focus:ring-1 focus:ring-[#2F6B3F]"
+          />
+          <svg class="absolute left-3 top-2.5 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+        <select
+          v-model="filterStatus"
+          aria-label="Filter status pengajuan"
+          class="w-full rounded-sm border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white focus:ring-1 focus:ring-[#2F6B3F]"
+        >
+          <option value="">Semua Status</option>
+          <option v-for="status in availableStatuses" :key="status" :value="status">
+            {{ status }}
+          </option>
+        </select>
+        <select
+          v-model="filterPeriod"
+          aria-label="Filter periode pengajuan"
+          class="w-full rounded-sm border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white focus:ring-1 focus:ring-[#2F6B3F]"
+        >
+          <option value="">Semua Periode</option>
+          <option v-for="period in availablePeriods" :key="period.value" :value="period.value">
+            {{ period.label }}
+          </option>
+        </select>
+        <button
+          v-if="searchQuery || filterStatus || filterPeriod"
+          type="button"
+          class="rounded-sm border border-gray-300 bg-white px-4 py-2 text-xs font-bold uppercase tracking-widest text-gray-600 transition-colors hover:bg-gray-100 sm:col-span-2 lg:col-span-1"
+          @click="resetFilters"
+        >
+          Reset
+        </button>
+      </div>
+
       <!-- Desktop Table View -->
       <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[800px]">
@@ -99,7 +138,7 @@
       <div v-if="filteredRequests.length === 0" class="py-12 text-center">
         <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         <h3 class="text-lg font-bold text-gray-700">Tidak ada pengajuan ditemukan</h3>
-        <p class="text-gray-500 text-sm mt-1">Coba gunakan kata kunci pencarian yang lain.</p>
+        <p class="text-gray-500 text-sm mt-1">Coba ubah kata kunci atau filter status dan periode.</p>
       </div>
     </div>
 
@@ -128,9 +167,32 @@ const unitPemohonStore = useUnitPemohonStore();
 const { statusRequests } = storeToRefs(unitPemohonStore);
 
 const searchQuery = ref('');
+const filterStatus = ref('');
+const filterPeriod = ref('');
 const selectedItem = ref(null);
 const requests = computed(() => statusRequests.value);
 let detailSequence = 0;
+
+const periodLabel = (period) => {
+  const [year, month] = period.split('-').map(Number);
+
+  return new Intl.DateTimeFormat('id-ID', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, 1));
+};
+
+const availableStatuses = computed(() =>
+  [...new Set(requests.value.map((item) => item.status).filter(Boolean))].sort((left, right) =>
+    left.localeCompare(right, 'id'),
+  ),
+);
+
+const availablePeriods = computed(() =>
+  [...new Set(requests.value.map((item) => item.tanggal_iso?.slice(0, 7)).filter(Boolean))]
+    .sort((left, right) => right.localeCompare(left))
+    .map((value) => ({ value, label: periodLabel(value) })),
+);
 
 const routeIdentity = () => {
   const userId = String(route.query.user_id ?? '');
@@ -148,13 +210,24 @@ onMounted(() => {
 });
 
 const filteredRequests = computed(() => {
-  if (!searchQuery.value) return requests.value;
-  const q = searchQuery.value.toLowerCase();
-  return requests.value.filter(item =>
-    item.id.toLowerCase().includes(q) ||
-    item.barang.toLowerCase().includes(q)
-  );
+  const query = searchQuery.value.trim().toLowerCase();
+
+  return requests.value.filter((item) => {
+    const matchSearch = !query
+      || item.id.toLowerCase().includes(query)
+      || item.barang.toLowerCase().includes(query);
+    const matchStatus = !filterStatus.value || item.status === filterStatus.value;
+    const matchPeriod = !filterPeriod.value || item.tanggal_iso?.startsWith(filterPeriod.value);
+
+    return matchSearch && matchStatus && matchPeriod;
+  });
 });
+
+const resetFilters = () => {
+  searchQuery.value = '';
+  filterStatus.value = '';
+  filterPeriod.value = '';
+};
 
 const openDetail = async (item) => {
   const sequence = ++detailSequence;

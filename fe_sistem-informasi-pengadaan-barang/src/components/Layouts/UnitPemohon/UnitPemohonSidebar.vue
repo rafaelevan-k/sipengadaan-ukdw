@@ -170,12 +170,16 @@
       <div>
         <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 px-2">Sistem</p>
         <nav class="space-y-0.5">
-          <a
-            href="#"
-            :class="[
-              'flex items-center px-2.5 py-2 border-l-2 text-xs font-medium transition-all cursor-pointer border-transparent text-gray-400 hover:bg-black/10 hover:text-gray-200',
-            ]"
-          >
+          <router-link to="/unit-pemohon/pengaturan" custom v-slot="{ isActive, navigate }">
+            <a
+              @click="navigate"
+              :class="[
+                'flex items-center px-2.5 py-2 border-l-2 text-xs font-medium transition-all cursor-pointer',
+                isActive
+                  ? 'border-[#F7C85C] bg-black/25 text-white'
+                  : 'border-transparent text-gray-400 hover:bg-black/10 hover:text-gray-200',
+              ]"
+            >
             <svg
               class="w-3.5 h-3.5 mr-2.5 shrink-0"
               fill="none"
@@ -196,7 +200,8 @@
               />
             </svg>
             Pengaturan
-          </a>
+            </a>
+          </router-link>
         </nav>
       </div>
     </div>

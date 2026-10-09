@@ -358,15 +358,18 @@ const filteredMenu = computed(() => {
     utama:
       role === 'logistik'
         ? []
-        : [{ to: `${prefix}/dashboard`, label: 'Dashboard', icon: ICONS.dashboard }],
+        : [
+            {
+              to: `${prefix}/${role === 'kasir' ? 'beranda' : 'dashboard'}`,
+              label: role === 'kasir' ? 'Beranda' : 'Dashboard',
+              icon: ICONS.dashboard,
+            },
+          ],
     operasional: [],
     keuangan: [],
     verifikasi: [],
     pelaporan: [],
-    sistem:
-      role === 'kepala'
-        ? [{ to: `${prefix}/pengaturan`, label: 'Pengaturan', icon: ICONS.pengaturan }]
-        : [],
+    sistem: [{ to: `${prefix}/pengaturan`, label: 'Pengaturan', icon: ICONS.pengaturan }],
   }
 
   if (role === 'kepala') {
