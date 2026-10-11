@@ -29,7 +29,7 @@ class DatabaseSeeder extends Seeder
         if (! app()->environment('production')) {
             $this->call([
                 AuthenticationDemoSeeder::class,
-                UnitPemohonDemoSeeder::class,
+                ProcurementFlowSeeder::class,
             ]);
         }
     }
