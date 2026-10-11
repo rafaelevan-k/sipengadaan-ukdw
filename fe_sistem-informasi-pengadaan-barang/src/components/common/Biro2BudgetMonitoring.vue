@@ -4,7 +4,7 @@
       class="flex flex-col gap-4 border-b border-gray-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-6"
     >
       <div>
-        <h2 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+        <h2 class="app-card-title">
           Monitoring Anggaran per Unit
         </h2>
         <p class="mt-0.5 text-xs text-gray-400">

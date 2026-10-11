@@ -4,32 +4,39 @@
       description="Daftar laporan kerusakan yang telah diverifikasi oleh Unit KRT."
     />
 
-    <!-- Filters & Search -->
-    <div class="bg-white p-4 rounded-sm border border-gray-200 shadow-sm flex flex-col sm:flex-row gap-3">
-      <div class="relative flex-1">
-        <input type="text" v-model="searchQuery" placeholder="Cari ID, Barang, Lokasi atau Unit..." class="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-sm text-sm focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
-        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    <section class="border border-gray-200 bg-white app-card">
+      <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+            Riwayat Verifikasi
+          </h3>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="relative">
+            <input type="text" v-model="searchQuery" placeholder="Cari ID, Barang, Lokasi atau Unit..." class="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none transition-all" />
+            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+          <select v-model="filterHasil" class="w-full px-4 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none transition-all">
+            <option value="">Semua Hasil</option>
+            <option value="Terverifikasi Rusak">Terverifikasi Rusak</option>
+            <option value="Tidak Rusak">Tidak Rusak</option>
+          </select>
+          <select v-model="filterPeriode" class="w-full px-4 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none transition-all">
+            <option value="">Semua Periode</option>
+            <option v-for="period in periodOptions" :key="period.value" :value="period.value">{{ period.label }}</option>
+          </select>
+        </div>
       </div>
-      <select v-model="filterHasil" class="w-full sm:w-48 px-4 py-2 bg-gray-50 border border-gray-300 rounded-sm text-sm text-gray-700 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all">
-        <option value="">Semua Hasil</option>
-        <option value="Terverifikasi Rusak">Terverifikasi Rusak</option>
-        <option value="Tidak Rusak">Tidak Rusak</option>
-      </select>
-      <select v-model="filterPeriode" class="w-full sm:w-48 px-4 py-2 bg-gray-50 border border-gray-300 rounded-sm text-sm text-gray-700 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all">
-        <option value="">Semua Periode</option>
-        <option v-for="period in periodOptions" :key="period.value" :value="period.value">{{ period.label }}</option>
-      </select>
-    </div>
 
-    <div v-if="krtStore.error" class="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-      {{ krtStore.error }}
-    </div>
+      <div v-if="krtStore.error" class="mx-6 mt-4 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        {{ krtStore.error }}
+      </div>
 
     <!-- History List -->
-    <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
+    <div class="overflow-hidden">
       <!-- Desktop Table -->
       <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-left border-collapse min-w-[1000px]">
+        <table class="w-full text-left whitespace-nowrap min-w-[1000px] app-card-table">
           <thead>
             <tr class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50">
               <th class="px-6 py-4">ID / Unit Pelapor</th>
@@ -75,7 +82,7 @@
             <p class="text-xs text-gray-600 font-bold">{{ item.unit }}</p>
             <p class="text-[11px] text-gray-500">{{ item.lokasi }}</p>
           </div>
-          <div class="bg-gray-50 p-3 rounded-sm border border-gray-100 text-xs">
+          <div class="bg-gray-50 p-3 border border-gray-100 text-xs">
             <p class="text-gray-500 mb-1 flex justify-between">
               <span class="font-bold uppercase tracking-widest text-[9px]">Tgl Verifikasi:</span>
               <span class="font-bold text-gray-700">{{ item.tanggalVerifikasi }}</span>
@@ -106,6 +113,7 @@
         @change="handlePageChange"
       />
     </div>
+    </section>
   </div>
 </template>
 

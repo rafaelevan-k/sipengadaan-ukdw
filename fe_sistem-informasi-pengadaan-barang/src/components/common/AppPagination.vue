@@ -68,7 +68,7 @@ const goToPage = (page: number): void => {
     <nav class="flex flex-wrap items-center gap-1" aria-label="Navigasi halaman">
       <button
         type="button"
-        class="border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-600 transition-colors hover:border-[#2F6B3F] hover:text-[#2F6B3F] disabled:cursor-not-allowed disabled:opacity-40"
+        class="app-button app-button--secondary app-button--small app-button--page"
         :disabled="!canGoPrevious"
         aria-label="Halaman sebelumnya"
         title="Halaman sebelumnya"
@@ -83,11 +83,11 @@ const goToPage = (page: number): void => {
         <button
           v-else-if="item === 'last'"
           type="button"
-          class="border px-2.5 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          class="app-button app-button--small app-button--page"
           :class="
             currentPage === lastPage
-              ? 'border-[#2F6B3F] bg-[#2F6B3F] text-white'
-              : 'border-gray-300 bg-white text-gray-600 hover:border-[#2F6B3F] hover:text-[#2F6B3F]'
+              ? 'app-button--primary'
+              : 'app-button--secondary'
           "
           :disabled="disabled"
           :aria-current="currentPage === lastPage ? 'page' : undefined"
@@ -98,11 +98,11 @@ const goToPage = (page: number): void => {
         <button
           v-else
           type="button"
-          class="min-w-8 border px-2.5 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+          class="min-w-8 app-button app-button--small app-button--page"
           :class="
             currentPage === item
-              ? 'border-[#2F6B3F] bg-[#2F6B3F] text-white'
-              : 'border-gray-300 bg-white text-gray-600 hover:border-[#2F6B3F] hover:text-[#2F6B3F]'
+              ? 'app-button--primary'
+              : 'app-button--secondary'
           "
           :disabled="disabled"
           :aria-current="currentPage === item ? 'page' : undefined"
@@ -114,7 +114,7 @@ const goToPage = (page: number): void => {
 
       <button
         type="button"
-        class="border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-600 transition-colors hover:border-[#2F6B3F] hover:text-[#2F6B3F] disabled:cursor-not-allowed disabled:opacity-40"
+        class="app-button app-button--secondary app-button--small app-button--page"
         :disabled="!canGoNext"
         aria-label="Halaman berikutnya"
         title="Halaman berikutnya"

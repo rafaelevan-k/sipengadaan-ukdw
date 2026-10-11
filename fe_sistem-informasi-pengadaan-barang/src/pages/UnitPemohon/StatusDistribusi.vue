@@ -10,10 +10,10 @@
     </div>
 
     <div
-      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden app-card"
       aria-labelledby="unit-pemohon-distribution-title"
     >
-      <div class="border-b border-gray-200 bg-white px-6 py-4">
+      <div class="border-b border-gray-200 bg-white px-6 py-4 app-card-header">
         <h2
           id="unit-pemohon-distribution-title"
           class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
@@ -24,7 +24,7 @@
 
     <!-- Desktop View: Table -->
     <div v-if="distributionData.length > 0" class="hidden md:block overflow-x-auto">
-      <table class="w-full text-left border-collapse min-w-[800px]">
+      <table class="w-full text-left border-collapse min-w-[800px] app-card-table">
         <thead>
           <tr class="bg-gray-50 text-gray-500 text-xs font-bold uppercase tracking-widest border-b border-gray-100">
             <th class="px-6 py-4">ID Pengadaan</th>
@@ -40,6 +40,7 @@
             <td class="px-6 py-4">
               <p class="font-medium text-gray-800">{{ item.barang }}</p>
               <p class="text-[11px] text-gray-500 mt-0.5" v-if="item.jumlah">{{ item.jumlah }} Unit</p>
+              <p v-if="item.unit_pemohon" class="text-[11px] text-gray-500 mt-0.5">Unit asal: {{ item.unit_pemohon }}</p>
             </td>
             <td class="px-6 py-4">
               <div class="flex items-center gap-2">
@@ -55,9 +56,9 @@
             <td class="px-6 py-4 text-gray-600">{{ item.tanggal }}</td>
             <td class="px-6 py-4 text-center">
               <button 
-                v-if="item.status === 'Dikirim' || item.status === 'Sedang Dalam Proses Distribusi'"
+                v-if="canConfirmReceipt(item)"
                 @click="confirmReceipt(item)"
-                class="bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] text-white px-4 py-2 rounded-sm text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 mx-auto">
+                class="mx-auto app-button app-button--primary app-button--small">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 Konfirmasi Terima
               </button>
@@ -65,7 +66,7 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                 Sudah Diterima
               </span>
-              <span v-else class="text-gray-400 text-xs italic">Menunggu...</span>
+              <span v-else class="text-gray-400 text-xs italic">{{ item.can_confirm_receipt === false ? 'Konfirmasi oleh akun pengaju' : 'Menunggu...' }}</span>
             </td>
           </tr>
         </tbody>
@@ -74,7 +75,7 @@
 
     <!-- Mobile View: Cards -->
     <div v-if="distributionData.length > 0" class="md:hidden space-y-4 p-4">
-      <div v-for="item in distributionData" :key="item.distribusi_id + '_mobile'" class="bg-white rounded-sm border border-gray-200 shadow-sm p-4 relative overflow-hidden">
+      <div v-for="item in distributionData" :key="item.distribusi_id + '_mobile'" class="bg-white rounded-sm border border-gray-200 shadow-sm p-4 relative overflow-hidden app-card">
         <!-- Status Indicator line -->
         <div class="absolute left-0 top-0 bottom-0 w-1.5" :class="getMobileStatusBorder(item.status)"></div>
         
@@ -84,6 +85,7 @@
               <span class="text-[10px] font-bold text-gray-400 tracking-wider">{{ item.id }}</span>
               <h3 class="font-bold text-gray-800 text-sm leading-tight mt-0.5">{{ item.barang }}</h3>
               <p class="text-[11px] text-gray-500 mt-1">{{ item.jumlah }} Unit</p>
+              <p v-if="item.unit_pemohon" class="text-[11px] text-gray-500 mt-1">Unit asal: {{ item.unit_pemohon }}</p>
             </div>
           </div>
           
@@ -102,9 +104,9 @@
 
           <!-- Actions -->
           <button 
-            v-if="item.status === 'Dikirim' || item.status === 'Sedang Dalam Proses Distribusi'"
+            v-if="canConfirmReceipt(item)"
             @click="confirmReceipt(item)"
-            class="w-full bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] text-white py-2.5 rounded-sm text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2">
+            class="w-full app-button app-button--primary">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             Konfirmasi Terima Barang
           </button>
@@ -113,6 +115,9 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
             <span class="text-[10px] font-bold">Barang Telah Diterima</span>
           </div>
+          <p v-else-if="item.can_confirm_receipt === false" class="text-center text-xs text-gray-500">
+            Konfirmasi penerimaan oleh akun pengaju.
+          </p>
         </div>
       </div>
     </div>
@@ -131,6 +136,8 @@
 </template>
 
 <script setup>
+import { statusBadgeClass, statusDotClass, statusTone } from '@/utils/statusStyle'
+
 import { computed, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRoute } from 'vue-router';
@@ -167,7 +174,11 @@ onMounted(async () => {
   }
 });
 
+const canConfirmReceipt = (item) => item?.can_confirm_receipt !== false
+  && ['Dikirim', 'Sedang Dalam Proses Distribusi'].includes(item?.status);
+
 const confirmReceipt = async (item) => {
+  if (!canConfirmReceipt(item)) return;
   const confirmed = await showConfirm({
     title: 'Konfirmasi Penerimaan',
     message: `Apakah Anda yakin telah menerima fisik barang untuk ID ${item.id} dengan baik?`,
@@ -187,31 +198,11 @@ const confirmReceipt = async (item) => {
   }
 };
 
-const getStatusIconClass = (status) => {
-  if (status === 'Siap Distribusi') return 'bg-blue-50 text-blue-600 border-blue-200';
-  if (status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-50 text-indigo-600 border-indigo-200';
-  if (status === 'Diterima Unit' || status === 'Selesai') return 'bg-emerald-50 text-emerald-600 border-emerald-200';
-  return 'bg-amber-50 text-amber-600 border-amber-200'; // Menunggu
-};
+const getStatusIconClass = (status) => `status-icon status-badge--${statusTone(status)}`;
 
-const getStatusTextClass = (status) => {
-  if (status === 'Siap Distribusi') return 'text-blue-700';
-  if (status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'text-indigo-700';
-  if (status === 'Diterima Unit' || status === 'Selesai') return 'text-emerald-700';
-  return 'text-amber-700';
-};
+const getStatusTextClass = (status) => statusBadgeClass(status);
 
-const getStatusDotClass = (status) => {
-  if (status === 'Siap Distribusi') return 'bg-blue-500';
-  if (status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-500';
-  if (status === 'Diterima Unit' || status === 'Selesai') return 'bg-emerald-500';
-  return 'bg-amber-500';
-};
+const getStatusDotClass = (status) => statusDotClass(status);
 
-const getMobileStatusBorder = (status) => {
-  if (status === 'Siap Distribusi') return 'bg-blue-500';
-  if (status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-500';
-  if (status === 'Diterima Unit' || status === 'Selesai') return 'bg-emerald-500';
-  return 'bg-amber-400';
-};
+const getMobileStatusBorder = (status) => statusDotClass(status);
 </script>

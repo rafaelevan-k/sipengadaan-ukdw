@@ -15,18 +15,17 @@
             <article
               v-for="kpi in kpiCards"
               :key="kpi.key"
-              class="procurement-ticket"
-              :class="`procurement-ticket--${kpi.key}`"
+              class="app-card app-card-padded"
             >
-              <div class="procurement-ticket__face" aria-hidden="true"></div>
-              <div class="procurement-ticket__content">
+              <div class="flex min-h-28 flex-col gap-4">
                 <div class="flex items-start justify-between gap-4">
-                  <h2 class="procurement-ticket__label">{{ kpi.label }}</h2>
-                  <span class="procurement-ticket__punch" aria-hidden="true"></span>
+                  <h2 class="app-card-title">{{ kpi.label }}</h2>
                 </div>
                 <div class="mt-auto">
-                  <span class="procurement-ticket__value">{{ kpi.value }}</span>
-                  <p class="procurement-ticket__context">{{ kpi.sublabel }}</p>
+                  <span class="block text-4xl font-light tracking-tight text-slate-900">
+                    {{ kpi.value }}
+                  </span>
+                  <p class="mt-2 text-xs text-slate-500">{{ kpi.sublabel }}</p>
                 </div>
               </div>
             </article>
@@ -34,9 +33,9 @@
         </section>
 
         <!-- URGENT HORIZONTAL SUMMARY -->
-        <section class="bg-white border border-gray-200 shadow-sm overflow-hidden">
+        <section class="bg-white border border-gray-200 shadow-sm overflow-hidden app-card">
           <div
-            class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 app-card-header"
           >
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -62,7 +61,7 @@
             </div>
             <a
               href="#"
-              class="text-[10px] font-bold text-[#2F6B3F] hover:underline uppercase tracking-widest whitespace-nowrap self-start sm:self-auto"
+              class="self-start sm:self-auto app-button app-button--secondary app-button--small"
               >Lihat Semua</a
             >
           </div>
@@ -85,7 +84,7 @@
                 </p>
                 <div class="mt-3 flex flex-wrap items-center gap-2">
                   <span
-                    class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 shrink-0"
+                    class="status-badge status-badge--red shrink-0"
                     >{{ urgent.sla }}</span
                   >
                   <span
@@ -106,9 +105,13 @@
         </section>
 
         <!-- FILTER & MAIN TABLE -->
-        <div class="space-y-5">
-          <!-- FILTER SECTION -->
-          <div class="bg-white border border-gray-200 p-4">
+        <section class="border border-gray-200 bg-white app-card overflow-hidden">
+          <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+            <div class="mb-4">
+              <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+                Pengajuan Masuk
+              </h3>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
               <div class="md:col-span-2 relative">
                 <input
@@ -165,7 +168,7 @@
               </div>
               <div>
                 <button
-                  class="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 text-sm font-bold transition-colors"
+                  class="w-full app-button app-button--secondary"
                   @click="resetFilters"
                 >
                   Reset Filter
@@ -175,9 +178,9 @@
           </div>
 
           <!-- MAIN TABLE -->
-          <div class="bg-white border border-gray-200 overflow-hidden">
+          <div class="overflow-hidden">
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm whitespace-nowrap">
+              <table class="w-full text-left text-sm whitespace-nowrap app-card-table">
                 <thead>
                   <tr
                     class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50"
@@ -238,7 +241,7 @@
                     </td>
                     <td class="px-5 py-4">
                       <button
-                        class="text-xs font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-100 transition-colors"
+                        class="app-button app-button--secondary app-button--small"
                         @click="openDetail(req)"
                       >
                         Detail
@@ -259,7 +262,7 @@
               @change="handlePageChange"
             />
           </div>
-        </div>
+        </section>
       </div>
     </div>
 
@@ -294,7 +297,7 @@
           </div>
           <button
             type="button"
-            class="rounded-full p-2 text-gray-400 transition-colors hover:bg-rose-50 hover:text-rose-500"
+            class="app-icon-button"
             aria-label="Tutup detail permohonan"
             @click="closeDetail"
           >
@@ -498,7 +501,7 @@
                       :href="selectedRequest.surat_permintaan_pembelian_url"
                       target="_blank"
                       rel="noopener"
-                      class="border border-[#2F6B3F] px-3 py-1.5 text-xs font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                      class="app-button app-button--secondary app-button--small"
                     >
                       Lihat Surat
                     </a>
@@ -524,7 +527,7 @@
                       :href="selectedRequest.lampiran_url"
                       target="_blank"
                       rel="noopener"
-                      class="border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-100"
+                      class="app-button app-button--secondary app-button--small"
                     >
                       Buka Lampiran
                     </a>
@@ -567,10 +570,10 @@
                       :aria-pressed="decisionFilter === option.value"
                       :class="
                         decisionFilter === option.value
-                          ? 'border-[#2F6B3F] bg-[#2F6B3F] text-white'
-                          : 'border-gray-200 bg-white text-gray-600 hover:border-[#2F6B3F] hover:text-[#2F6B3F]'
+                          ? 'app-button--primary'
+                          : 'app-button--secondary'
                       "
-                      class="border px-3 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors"
+                      class="app-button app-button--small"
                       @click="decisionFilter = option.value"
                     >
                       {{ option.label }}
@@ -876,7 +879,7 @@
               <section class="border-t border-gray-200 pt-4">
                 <button
                   type="button"
-                  class="flex w-full items-center justify-center gap-2 border border-[#2F6B3F] px-4 py-3 text-xs font-bold uppercase tracking-widest text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                  class="w-full app-button app-button--secondary"
                   :disabled="decisionContextLoading"
                   :aria-pressed="showDecisionHistory"
                   @click="toggleDecisionHistory"
@@ -902,7 +905,7 @@
         >
           <button
             type="button"
-            class="border border-transparent px-4 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-200"
+            class="app-button app-button--secondary"
             @click="closeDetail"
           >
             Tutup
@@ -911,7 +914,7 @@
             <button
               type="button"
               :disabled="detailLoading || deciding"
-              class="border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+              class="app-button app-button--danger"
               @click="handleAction('Tolak', selectedRequest)"
             >
               Tolak
@@ -919,7 +922,7 @@
             <button
               type="button"
               :disabled="detailLoading || deciding"
-              class="border border-amber-200 bg-white px-4 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
+              class="app-button app-button--warning"
               @click="handleAction('Revisi', selectedRequest)"
             >
               Minta revisi
@@ -927,7 +930,7 @@
             <button
               type="button"
               :disabled="detailLoading || deciding"
-              class="border border-[#2F6B3F] bg-[#2F6B3F] px-5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-60"
+              class="app-button app-button--primary"
               @click="handleAction('Approve', selectedRequest)"
             >
               {{ deciding ? 'Menyimpan...' : 'Setujui' }}
@@ -940,6 +943,8 @@
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
@@ -1170,7 +1175,7 @@ const handleAction = async (action, req) => {
       confirmText: 'Ya, Approve',
       cancelText: 'Batal',
       type: 'confirm',
-      confirmButtonClass: 'bg-[#2F6B3F] text-white hover:bg-[#245230] focus:ring-[#2F6B3F]',
+      confirmButtonClass: 'app-button--primary',
     })
 
     if (!confirmed) return
@@ -1184,8 +1189,8 @@ const handleAction = async (action, req) => {
       cancelText: 'Batal',
       type: 'confirm',
       confirmButtonClass: isRevision
-        ? 'bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-500'
-        : 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600',
+        ? 'app-button--warning'
+        : 'app-button--danger',
       inputLabel: isRevision ? 'Catatan revisi' : 'Alasan penolakan',
       inputPlaceholder: isRevision
         ? 'Tuliskan bagian yang perlu diperbaiki secara jelas...'
@@ -1338,115 +1343,9 @@ const fileName = (path) => {
   return String(path).split(/[\\/]/).pop() || String(path)
 }
 
-const approvalClass = (status) => {
-  const normalized = String(status || '').toLowerCase()
+const approvalClass = (status) => statusBadgeClass(status)
 
-  if (['disetujui', 'approve', 'approved'].includes(normalized)) {
-    return 'bg-emerald-50 text-emerald-800 border-emerald-200'
-  }
+const statusClass = (status) => statusBadgeClass(status)
 
-  if (['ditolak', 'tolak', 'rejected'].includes(normalized)) {
-    return 'bg-rose-50 text-rose-800 border-rose-200'
-  }
-
-  if (['revisi', 'request_revision'].includes(normalized)) {
-    return 'bg-amber-50 text-amber-800 border-amber-200'
-  }
-
-  return 'bg-gray-50 text-gray-600 border-gray-200'
-}
-
-const statusClass = (s) =>
-  ({
-    'Menunggu Verifikasi': 'bg-amber-50 text-amber-800 border-amber-200',
-    'Pending Kepala Biro': 'bg-orange-50 text-orange-800 border-orange-200',
-    'Pending WR2': 'bg-purple-50 text-purple-800 border-purple-200',
-    'Revisi Unit Pemohon': 'bg-yellow-50 text-yellow-800 border-yellow-200',
-    Disetujui: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    Ditolak: 'bg-rose-50 text-rose-800 border-rose-200',
-  })[s] || 'bg-gray-50 text-gray-600 border-gray-200'
-
-const priorityClass = (p) =>
-  ({
-    Tinggi: 'bg-rose-50 text-rose-700 border-rose-200',
-    Sedang: 'bg-amber-50 text-amber-700 border-amber-200',
-    Rendah: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  })[p] || 'bg-gray-50 text-gray-500 border-gray-200'
+const priorityClass = (status) => statusBadgeClass(status)
 </script>
-
-<style scoped>
-.procurement-ticket {
-  position: relative;
-  isolation: isolate;
-  min-height: 7.5rem;
-  overflow: hidden;
-  background: #4a4a45;
-  box-shadow: 0 3px 10px rgba(37, 37, 33, 0.05);
-  clip-path: polygon(1.5rem 0, 100% 0, 100% 100%, 0 100%, 0 1.5rem);
-}
-
-.procurement-ticket__face {
-  position: absolute;
-  inset: 1px;
-  background: #fcfcfa;
-  clip-path: inherit;
-}
-
-.procurement-ticket__content {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 0.95rem 1.1rem;
-  color: #292926;
-}
-
-.procurement-ticket__label {
-  max-width: 11rem;
-  margin: 0;
-  color: #5a5a54;
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.procurement-ticket__punch {
-  display: block;
-  width: 0.625rem;
-  height: 0.625rem;
-  flex: none;
-  border-radius: 999px;
-  background: #eeeee9;
-  box-shadow: inset 0 0 0 1px #bdbdb6;
-}
-
-.procurement-ticket__value {
-  display: block;
-  color: inherit;
-  font-size: clamp(3.5rem, 4.75vw, 4.75rem);
-  font-weight: 300;
-  line-height: 0.74;
-  letter-spacing: -0.08em;
-}
-
-.procurement-ticket__context {
-  margin: 0.5rem 0 0;
-  color: #777771;
-  font-size: 0.5625rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.procurement-ticket--approval {
-  clip-path: polygon(0 0, calc(100% - 1.5rem) 0, 100% 1.5rem, 100% 100%, 0 100%);
-}
-
-.procurement-ticket--sla {
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.5rem), calc(100% - 1.5rem) 100%, 1.5rem 100%, 0 calc(100% - 1.5rem));
-}
-
-</style>

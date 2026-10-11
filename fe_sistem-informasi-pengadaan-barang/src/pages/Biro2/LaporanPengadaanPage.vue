@@ -529,7 +529,7 @@
                   <td class="px-4 py-3 align-middle">
                     <span
                       :class="statusClass(row.status)"
-                      class="inline-flex max-w-full items-center justify-center px-2 py-1 text-center text-[10px] font-bold uppercase leading-4 tracking-widest border"
+                      class="max-w-full justify-center text-center"
                       >{{ row.status }}</span
                     >
                     <p class="mt-2 text-[11px] leading-4 text-gray-500">
@@ -601,7 +601,7 @@
                     <dd class="mt-1">
                       <span
                         :class="statusClass(row.status)"
-                        class="inline-flex max-w-full items-center justify-center px-2 py-1 text-center text-[10px] font-bold uppercase leading-4 tracking-widest border"
+                        class="max-w-full justify-center text-center"
                         >{{ row.status }}</span
                       >
                     </dd>
@@ -748,7 +748,7 @@
                   <p class="mt-1 text-xs text-gray-600">{{ step.desc }}</p>
                   <span
                     v-if="step.actor"
-                    class="mt-2 inline-block border border-gray-200 bg-gray-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-gray-500"
+                    class="mt-2 status-badge status-badge--green"
                   >
                     Aktor: {{ step.actor }}
                   </span>
@@ -773,6 +773,7 @@
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
 import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import { useLaporanPengadaanStore } from '@/stores/laporanPengadaan.store'
@@ -1088,15 +1089,7 @@ const goToPage = async (page) => {
   await fetchArchive()
 }
 
-const statusClass = (s) =>
-  ({
-    Selesai: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    Arsip: 'bg-slate-50 text-slate-600 border-slate-200',
-    Ditutup: 'bg-gray-100 text-gray-700 border-gray-300',
-    'Dalam Proses': 'bg-blue-50 text-blue-700 border-blue-200',
-    Pending: 'bg-amber-50 text-amber-700 border-amber-200',
-    Ditolak: 'bg-rose-50 text-rose-700 border-rose-200',
-  })[s] || 'bg-gray-50 text-gray-500 border-gray-200'
+const statusClass = (s) => statusBadgeClass(s)
 
 onMounted(fetchArchive)
 </script>

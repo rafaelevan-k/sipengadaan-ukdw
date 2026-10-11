@@ -9,96 +9,79 @@
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-6">
-        <div class="flex justify-end">
-          <button
-            class="text-sm font-bold text-gray-600 border border-gray-300 hover:bg-gray-50 px-4 py-2 transition-colors flex items-center gap-2"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
-            Export Laporan
-          </button>
-        </div>
-        <!-- FILTER SECTION -->
-        <div class="bg-white border border-gray-200 p-4 shadow-sm">
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-            <div class="md:col-span-2 relative">
-              <input
-                type="text"
-                placeholder="Cari ID Pengajuan, Barang atau Supplier..."
-                class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
-                v-model="searchQuery"
-                @keyup.enter="applyFilters"
-              />
-              <svg
-                class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        <section class="border border-gray-200 bg-white app-card">
+          <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+            <div class="mb-4">
+              <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+                Riwayat Pengadaan
+              </h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+              <div class="md:col-span-2 relative">
+                <input
+                  type="text"
+                  placeholder="Cari ID Pengajuan, Barang atau Supplier..."
+                  class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
+                  v-model="searchQuery"
+                  @input="scheduleSearch"
                 />
-              </svg>
-            </div>
-            <div>
-              <select
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                v-model="selectedYear"
-              >
-                <option value="">Tahun</option>
-                <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
-              </select>
-            </div>
-            <div>
-              <select
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                v-model="selectedCategory"
-              >
-                <option value="">Kategori</option>
-                <option
-                  v-for="category in categoryOptions"
-                  :key="category.value"
-                  :value="category.value"
+                <svg
+                  class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
                 >
-                  {{ category.label }}
-                </option>
-              </select>
-            </div>
-            <div>
-              <select
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                v-model="selectedStatus"
-              >
-                <option value="">Status Akhir</option>
-                <option v-for="status in statusOptions" :key="status.value" :value="status.value">
-                  {{ status.label }}
-                </option>
-              </select>
-            </div>
-            <div>
-              <button
-                class="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 text-sm font-bold transition-colors"
-                @click="applyFilters"
-              >
-                Terapkan
-              </button>
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
+              </div>
+              <div>
+                <select
+                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                  v-model="selectedYear"
+                  @change="applyFilters"
+                >
+                  <option value="">Tahun</option>
+                  <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+                </select>
+              </div>
+              <div>
+                <select
+                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                  v-model="selectedCategory"
+                  @change="applyFilters"
+                >
+                  <option value="">Kategori</option>
+                  <option
+                    v-for="category in categoryOptions"
+                    :key="category.value"
+                    :value="category.value"
+                  >
+                    {{ category.label }}
+                  </option>
+                </select>
+              </div>
+              <div>
+                <select
+                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                  v-model="selectedStatus"
+                  @change="applyFilters"
+                >
+                  <option value="">Status Akhir</option>
+                  <option v-for="status in statusOptions" :key="status.value" :value="status.value">
+                    {{ status.label }}
+                  </option>
+                </select>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- HISTORY TABLE -->
-        <div class="bg-white border border-gray-200 shadow-sm overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm whitespace-nowrap">
+            <table class="w-full text-left text-sm whitespace-nowrap app-card-table">
               <thead>
                 <tr
                   class="text-[11px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50"
@@ -143,6 +126,13 @@
                   <td class="px-5 py-4 font-bold text-gray-700">{{ req.anggaran }}</td>
                   <td class="px-5 py-4">
                     <p class="font-semibold text-gray-700 text-xs">{{ req.supplier || '—' }}</p>
+                    <p v-if="req.supplier_source" class="text-[10px] text-gray-500 mt-1">
+                      {{
+                        req.supplier_source === 'rekomendasi'
+                          ? 'Rekomendasi pemohon'
+                          : 'Supplier pada PO'
+                      }}
+                    </p>
                     <p class="text-xs text-gray-500 mt-1">
                       Distribusi: {{ req.distribusi || '—' }}
                     </p>
@@ -156,7 +146,7 @@
                   </td>
                   <td class="px-5 py-4 text-center">
                     <button
-                      class="text-xs font-bold text-[#2F6B3F] border border-[#2F6B3F] px-3 py-1.5 hover:bg-[#2F6B3F] hover:text-white transition-colors"
+                      class="app-button app-button--secondary app-button--small"
                       @click="openDetail(req)"
                     >
                       Detail
@@ -177,7 +167,7 @@
             </span>
             <div class="flex gap-1">
               <button
-                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                class="app-button app-button--secondary app-button--small app-button--page"
                 :disabled="pagination.current_page <= 1"
                 @click="goToPage(pagination.current_page - 1)"
               >
@@ -187,15 +177,19 @@
                 <span v-if="page === null" class="px-2 py-1">...</span>
                 <button
                   v-else
-                  class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100"
-                  :class="page === pagination.current_page ? 'text-[#2F6B3F] font-bold' : ''"
+                  class="app-button app-button--small app-button--page"
+                  :class="
+                    page === pagination.current_page
+                      ? 'app-button--primary'
+                      : 'app-button--secondary'
+                  "
                   @click="goToPage(page)"
                 >
                   {{ page }}
                 </button>
               </template>
               <button
-                class="px-2 py-1 border border-gray-300 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                class="app-button app-button--secondary app-button--small app-button--page"
                 :disabled="pagination.current_page >= pagination.last_page"
                 @click="goToPage(pagination.current_page + 1)"
               >
@@ -203,7 +197,7 @@
               </button>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       <!-- DETAIL MODAL / SLIDE OVER -->
@@ -225,10 +219,7 @@
               </h3>
               <p class="text-[11px] font-mono text-gray-500 mt-0.5">{{ selectedItem.id }}</p>
             </div>
-            <button
-              class="text-gray-400 hover:text-gray-700 transition-colors"
-              @click="closeDetail"
-            >
+            <button class="app-icon-button" @click="closeDetail">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
@@ -253,7 +244,13 @@
                 </div>
                 <div class="flex-1 bg-gray-50 p-3 border border-gray-200">
                   <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-                    Supplier Terpilih
+                    {{
+                      selectedItem.supplier_source === 'rekomendasi'
+                        ? 'Rekomendasi Supplier'
+                        : selectedItem.supplier_source === 'po'
+                          ? 'Supplier pada PO'
+                          : 'Supplier'
+                    }}
                   </p>
                   <p class="text-sm font-bold text-gray-800">{{ selectedItem.supplier || '—' }}</p>
                 </div>
@@ -279,10 +276,7 @@
                     <span class="text-xs text-gray-400 font-mono">{{ step.date }}</span>
                   </div>
                   <p class="text-xs text-gray-600 mt-1">{{ step.desc }}</p>
-                  <div
-                    v-if="step.actor"
-                    class="mt-2 inline-block px-2 py-0.5 bg-gray-100 border border-gray-200 text-[10px] font-bold text-gray-500 uppercase tracking-widest rounded-sm"
-                  >
+                  <div v-if="step.actor" class="mt-2 status-badge status-badge--green">
                     Aktor: {{ step.actor }}
                   </div>
                 </div>
@@ -291,10 +285,7 @@
           </div>
 
           <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end">
-            <button
-              class="text-sm font-bold text-gray-700 bg-white border border-gray-300 px-5 py-2 hover:bg-gray-50 transition-colors"
-              @click="closeDetail"
-            >
+            <button class="app-button app-button--secondary" @click="closeDetail">
               Tutup Detail
             </button>
           </div>
@@ -305,7 +296,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { statusBadgeClass } from '@/utils/statusStyle'
+
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
 import { useRiwayatPengadaanStore } from '../../stores/riwayatPengadaan.store'
 
@@ -316,18 +309,7 @@ const selectedYear = ref('')
 const selectedCategory = ref('')
 const selectedStatus = ref('')
 const currentPage = ref(1)
-
-const fallbackCategories = [
-  { value: 'peralatan_ti', label: 'Peralatan TI' },
-  { value: 'perlengkapan_lab', label: 'Perlengkapan Lab' },
-  { value: 'atk', label: 'ATK' },
-]
-const fallbackStatuses = [
-  { value: 'selesai', label: 'Selesai' },
-  { value: 'arsip', label: 'Arsip' },
-  { value: 'ditutup', label: 'Ditutup' },
-  { value: 'ditolak', label: 'Ditolak' },
-]
+let searchTimer = null
 
 const historyRequests = computed(() => historyStore.items)
 const timelineSteps = computed(() => historyStore.selectedTimeline?.timeline ?? [])
@@ -347,16 +329,8 @@ const yearOptions = computed(() =>
     ? historyStore.meta.filters.years
     : [new Date().getFullYear(), new Date().getFullYear() - 1],
 )
-const categoryOptions = computed(() =>
-  historyStore.meta?.filters.categories?.length
-    ? historyStore.meta.filters.categories
-    : fallbackCategories,
-)
-const statusOptions = computed(() =>
-  historyStore.meta?.filters.statuses?.length
-    ? historyStore.meta.filters.statuses
-    : fallbackStatuses,
-)
+const categoryOptions = computed(() => historyStore.meta?.filters.categories ?? [])
+const statusOptions = computed(() => historyStore.meta?.filters.statuses ?? [])
 const pageNumbers = computed(() => {
   const lastPage = pagination.value.last_page
   const activePage = pagination.value.current_page
@@ -390,8 +364,21 @@ const loadHistory = async () => {
 }
 
 const applyFilters = async () => {
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+    searchTimer = null
+  }
+
   currentPage.value = 1
   await loadHistory()
+}
+
+const scheduleSearch = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    searchTimer = null
+    void applyFilters()
+  }, 250)
 }
 
 const goToPage = async (page) => {
@@ -413,15 +400,13 @@ const closeDetail = () => {
   historyStore.selectedTimeline = null
 }
 
-const statusClass = (s) =>
-  ({
-    Selesai: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    Arsip: 'bg-slate-50 text-slate-600 border-slate-200',
-    Ditutup: 'bg-gray-100 text-gray-700 border-gray-300',
-    Ditolak: 'bg-rose-50 text-rose-700 border-rose-200',
-  })[s] || 'bg-gray-50 text-gray-500 border-gray-200'
+const statusClass = (status) => statusBadgeClass(status)
 
 onMounted(() => {
   void loadHistory()
+})
+
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer)
 })
 </script>

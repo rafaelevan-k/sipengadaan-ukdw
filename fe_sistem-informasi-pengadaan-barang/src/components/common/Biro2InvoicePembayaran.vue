@@ -1,6 +1,6 @@
 <template>
-  <section class="mb-6 border border-gray-200 bg-white">
-    <div class="border-b border-gray-100 px-6 py-4">
+  <section class="mb-6 border border-gray-200 bg-white app-card">
+    <div class="border-b border-gray-100 px-6 py-4 app-card-header">
       <div class="mb-4 flex items-start justify-between">
         <div>
           <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
@@ -12,7 +12,7 @@
         </div>
         <button
           type="button"
-          class="flex items-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230]"
+          class="app-button app-button--primary app-button--small"
           @click="openCreateInvoiceModal"
         >
           <span class="text-lg leading-none">+</span> Upload Invoice
@@ -58,7 +58,7 @@
           <button
             v-if="filterPeriod"
             type="button"
-            class="border border-gray-300 bg-white px-3 py-2 text-[11px] font-bold text-gray-600 transition-colors hover:border-gray-400 hover:bg-gray-100"
+            class="app-button app-button--secondary"
             @click="clearPeriodFilter"
           >
             Reset Filter
@@ -71,7 +71,7 @@
         class="mt-4 flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
       >
         <span>{{ error }}</span>
-        <button type="button" class="shrink-0 font-bold hover:underline" @click="loadData()">
+        <button type="button" class="shrink-0 app-button app-button--secondary app-button--small" @click="loadData()">
           Coba lagi
         </button>
       </div>
@@ -84,7 +84,7 @@
       Belum ada data invoice yang tersedia.
     </div>
     <div v-else class="overflow-x-auto">
-      <table class="w-full text-left text-xs">
+      <table class="w-full text-left text-xs app-card-table">
         <thead>
           <tr
             class="border-b border-gray-100 bg-gray-50/50 text-[10px] font-bold uppercase tracking-widest text-gray-400"
@@ -112,7 +112,7 @@
             <td class="whitespace-nowrap px-4 py-4 text-gray-500">{{ inv.tanggal }}</td>
             <td class="px-4 py-4">
               <span
-                class="border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase text-blue-700"
+                class="status-badge status-badge--green"
               >
                 {{ inv.jenis }}
               </span>
@@ -129,21 +129,21 @@
               <div class="flex justify-end gap-2">
                 <button
                   type="button"
-                  class="border border-[#2F6B3F] px-3 py-1 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                  class="app-button app-button--secondary app-button--small"
                   @click="openDetailModal(inv)"
                 >
                   Detail
                 </button>
                 <button
                   type="button"
-                  class="border border-blue-300 px-3 py-1 text-[11px] font-bold text-blue-600 transition-colors hover:bg-blue-50"
+                  class="app-button app-button--secondary app-button--small"
                   @click="openEditInvoiceModal(inv)"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
-                  class="border border-rose-300 px-3 py-1 text-[11px] font-bold text-rose-600 transition-colors hover:bg-rose-50"
+                  class="app-button app-button--danger app-button--small"
                   @click="openDeleteInvoice(inv)"
                 >
                   Delete
@@ -183,7 +183,7 @@
         </div>
         <button
           type="button"
-          class="text-xl leading-none text-gray-400 hover:text-gray-600"
+          class="app-icon-button"
           @click="closeDetailModal"
         >
           &times;
@@ -240,7 +240,7 @@
                 :href="selectedInvoice.invoice_file_url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="border border-[#2F6B3F] px-2.5 py-1 text-[11px] font-bold text-[#2F6B3F] hover:bg-[#2F6B3F] hover:text-white"
+                class="app-button app-button--secondary app-button--small"
               >
                 Lihat PDF
               </a>
@@ -261,7 +261,7 @@
             </div>
             <button
               type="button"
-              class="border border-[#2F6B3F] px-3 py-1.5 text-[11px] font-bold text-[#2F6B3F] hover:bg-[#2F6B3F] hover:text-white"
+              class="app-button app-button--primary"
               @click="openCreatePaymentModal(selectedInvoice)"
             >
               + Tambah Pembayaran
@@ -300,7 +300,7 @@
                   :href="payment.pembayaran_file_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="mt-2 inline-block text-[11px] font-bold text-[#2F6B3F] hover:underline"
+                  class="mt-2 app-button app-button--secondary app-button--small"
                 >
                   Lihat Bukti Pembayaran PDF
                 </a>
@@ -309,14 +309,14 @@
                 <p class="text-sm font-bold text-gray-900">{{ payment.jumlah_pembayaran }}</p>
                 <button
                   type="button"
-                  class="border border-blue-300 px-2.5 py-1 text-[11px] font-bold text-blue-600 hover:bg-blue-50"
+                  class="app-button app-button--secondary"
                   @click="openEditPaymentModal(payment)"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
-                  class="border border-rose-300 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                  class="app-button app-button--danger"
                   @click="openDeletePayment(payment)"
                 >
                   Delete
@@ -330,21 +330,21 @@
       <div class="flex flex-wrap justify-end gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">
         <button
           type="button"
-          class="border border-blue-300 px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50"
+          class="app-button app-button--secondary"
           @click="editFromDetail"
         >
           Edit Invoice
         </button>
         <button
           type="button"
-          class="border border-rose-300 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+          class="app-button app-button--danger"
           @click="openDeleteInvoice(selectedInvoice)"
         >
           Delete Invoice
         </button>
         <button
           type="button"
-          class="border border-gray-300 px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+          class="app-button app-button--secondary"
           @click="closeDetailModal"
         >
           Tutup
@@ -368,7 +368,7 @@
         </div>
         <button
           type="button"
-          class="text-xl leading-none text-gray-400 hover:text-gray-600"
+          class="app-icon-button"
           @click="closeInvoiceModal"
         >
           &times;
@@ -422,7 +422,7 @@
               <label class="form-label" for="invoice-number">
                 Nomor Invoice
                 <span
-                  class="ml-1 rounded-full bg-[#eef3ef] px-2 py-0.5 text-[9px] font-bold tracking-[0.12em] text-[#2F6B3F]"
+                      class="ml-1 status-badge status-badge--green"
                 >
                   Otomatis
                 </span>
@@ -578,7 +578,7 @@
               </span>
 
               <span
-                class="inline-flex shrink-0 items-center justify-center gap-2 rounded-sm bg-[#2F6B3F] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors group-hover:bg-[#255632] sm:self-center"
+                class="shrink-0 sm:self-center app-button app-button--primary"
               >
                 <svg
                   class="h-4 w-4"
@@ -606,14 +606,14 @@
         <div class="flex justify-end gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">
           <button
             type="button"
-            class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+            class="app-button app-button--secondary"
             @click="closeInvoiceModal"
           >
             Batal
           </button>
           <button
             type="submit"
-            class="bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-60"
+            class="app-button app-button--primary"
             :disabled="saving"
           >
             {{ saving ? 'Menyimpan...' : editingInvoiceId ? 'Simpan Perubahan' : 'Simpan Invoice' }}
@@ -638,7 +638,7 @@
         </div>
         <button
           type="button"
-          class="text-xl leading-none text-gray-400 hover:text-gray-600"
+          class="app-icon-button"
           @click="closePaymentModal"
         >
           &times;
@@ -849,7 +849,7 @@
               </span>
 
               <span
-                class="inline-flex shrink-0 items-center justify-center gap-2 rounded-sm bg-[#2F6B3F] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors group-hover:bg-[#255632] sm:self-center"
+                class="shrink-0 sm:self-center app-button app-button--primary"
               >
                 <svg
                   class="h-4 w-4"
@@ -877,14 +877,14 @@
         <div class="flex justify-end gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">
           <button
             type="button"
-            class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+            class="app-button app-button--secondary"
             @click="closePaymentModal"
           >
             Batal
           </button>
           <button
             type="submit"
-            class="bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-60"
+            class="app-button app-button--primary"
             :disabled="saving"
           >
             {{
@@ -904,7 +904,7 @@
     :persistent="deleting"
     :confirm-text="deleting ? 'Menghapus...' : 'Ya, Delete'"
     cancel-text="Batal"
-    confirm-button-class="bg-rose-600 hover:bg-rose-700 focus:ring-rose-600"
+    confirm-button-class="app-button--danger"
     @confirm="executeDelete"
     @cancel="closeDeleteConfirmation"
     @close="closeDeleteConfirmation"
@@ -922,6 +922,8 @@
 </template>
 
 <script setup lang="ts">
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { computed, onMounted, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppAlertModal from '../AppAlertModal.vue'
@@ -1356,20 +1358,9 @@ const closeFeedback = (): void => {
   feedback.show = false
 }
 
-const invStatusClass = (status: string): string =>
-  ({
-    'Belum Dibayar': 'border-rose-200 bg-rose-50 text-rose-800',
-    'Dibayar Sebagian': 'border-amber-200 bg-amber-50 text-amber-800',
-    Lunas: 'border-green-200 bg-green-50 text-green-800',
-  })[status] || 'border-gray-200 bg-gray-50 text-gray-600'
+const invStatusClass = (status: string | null | undefined) => statusBadgeClass(status)
 
-const paymentStatusClass = (status: string): string =>
-  ({
-    Menunggu: 'border-gray-200 bg-gray-50 text-gray-600',
-    Diproses: 'border-amber-200 bg-amber-50 text-amber-700',
-    Berhasil: 'border-green-200 bg-green-50 text-green-700',
-    Gagal: 'border-rose-200 bg-rose-50 text-rose-700',
-  })[status] || 'border-gray-200 bg-gray-50 text-gray-600'
+const paymentStatusClass = (status: string | null | undefined) => statusBadgeClass(status)
 
 onMounted(() => loadData(true))
 </script>

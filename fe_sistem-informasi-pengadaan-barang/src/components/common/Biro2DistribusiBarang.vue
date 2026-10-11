@@ -1,6 +1,6 @@
 <template>
-  <section class="bg-white border border-gray-200 p-6">
-    <div class="flex justify-between items-center mb-5">
+  <section class="bg-white border border-gray-200 p-6 app-card app-card-padded">
+    <div class="flex justify-between items-center mb-5 app-card-header">
       <div>
         <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">Distribusi Barang</h3>
         <p class="text-xs text-gray-400 mt-0.5">Kelola Distribusi — {{ pagination.total }} item tercatat</p>
@@ -11,7 +11,7 @@
       class="mb-4 flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
     >
       <span>{{ error }}</span>
-      <button type="button" class="shrink-0 font-bold hover:underline" @click="retryLoadData">
+      <button type="button" class="shrink-0 app-button app-button--secondary app-button--small" @click="retryLoadData">
         Coba lagi
       </button>
     </div>
@@ -42,7 +42,7 @@
         <button
           v-if="d.statusCode === 'siap_distribusi'"
           type="button"
-          class="shrink-0 border border-[#2F6B3F] px-2 py-1 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white disabled:cursor-wait disabled:opacity-60"
+          class="shrink-0 app-button app-button--secondary"
           :disabled="updatingId === d.distribusi_id"
           @click="openStatusModal(d)"
         >
@@ -74,7 +74,7 @@
           </div>
           <button
             type="button"
-            class="text-gray-400 transition-colors hover:text-gray-600"
+            class="app-icon-button"
             aria-label="Tutup ubah status"
             @click="closeStatusModal"
           >
@@ -108,7 +108,7 @@
         <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
           <button
             type="button"
-            class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+            class="app-button app-button--secondary"
             :disabled="updatingId !== null"
             @click="closeStatusModal"
           >
@@ -116,7 +116,7 @@
           </button>
           <button
             type="button"
-            class="border border-[#2F6B3F] bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:cursor-wait disabled:opacity-60"
+            class="app-button app-button--primary"
             :disabled="updatingId !== null"
             @click="openStatusConfirmation"
           >
@@ -141,6 +141,8 @@
 </template>
 
 <script setup lang="ts">
+import { statusBadgeClass, statusDotClass } from '@/utils/statusStyle'
+
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppAlertModal from '../AppAlertModal.vue'
@@ -229,21 +231,7 @@ onMounted(() => {
   void loadData(1)
 })
 
-const distDot = (s: string): string => ({
-  'Menunggu Distribusi': 'bg-amber-500',
-  'Siap Distribusi': 'bg-blue-500',
-  'Sedang Dalam Proses Distribusi': 'bg-indigo-500',
-  'Dikirim': 'bg-indigo-500',
-  'Tertunda': 'bg-rose-500',
-  'Diterima Unit': 'bg-green-600',
-}[s] || 'bg-gray-400')
+const distDot = (status: string | null | undefined) => statusDotClass(status)
 
-const distStatusClass = (s: string): string => ({
-  'Menunggu Distribusi': 'bg-amber-50 text-amber-800 border-amber-200',
-  'Siap Distribusi': 'bg-blue-50 text-blue-800 border-blue-200',
-  'Sedang Dalam Proses Distribusi': 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  'Dikirim': 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  'Tertunda': 'bg-rose-50 text-rose-800 border-rose-200',
-  'Diterima Unit': 'bg-green-50 text-green-800 border-green-200',
-}[s] || 'bg-gray-50 text-gray-600 border-gray-200')
+const distStatusClass = (status: string | null | undefined) => statusBadgeClass(status)
 </script>

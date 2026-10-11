@@ -25,7 +25,7 @@
         </div>
         <button
           type="button"
-          class="rounded-full p-2 text-gray-400 transition-colors hover:bg-rose-50 hover:text-rose-500"
+          class="app-icon-button"
           aria-label="Tutup detail status pengajuan"
           @click="emit('close')"
         >
@@ -215,7 +215,7 @@
                     :href="request.laporanKerusakan.foto_url"
                     target="_blank"
                     rel="noopener"
-                    class="mt-3 inline-flex border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-100"
+                    class="mt-3 app-button app-button--secondary app-button--small"
                   >
                     Lihat bukti foto
                   </a>
@@ -245,7 +245,7 @@
                       :href="request.surat_permintaan_pembelian_url"
                       target="_blank"
                       rel="noopener"
-                      class="border border-[#2F6B3F] bg-white px-3 py-1.5 text-xs font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                      class="app-button app-button--secondary app-button--small"
                     >
                       Lihat surat
                     </a>
@@ -267,7 +267,7 @@
                       :href="request.lampiran_url"
                       target="_blank"
                       rel="noopener"
-                      class="border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-100"
+                      class="app-button app-button--secondary app-button--small"
                     >
                       Buka lampiran
                     </a>
@@ -509,7 +509,7 @@
         <div class="flex flex-wrap justify-end gap-2">
           <button
             type="button"
-            class="border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-100"
+            class="app-button app-button--secondary"
             @click="emit('close')"
           >
             Tutup
@@ -517,7 +517,7 @@
           <button
             v-if="canRevise"
             type="button"
-            class="border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
+            class="app-button app-button--warning"
             @click="emit('revise')"
           >
             Revisi
@@ -529,6 +529,8 @@
 </template>
 
 <script setup lang="ts">
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { computed } from 'vue'
 import type { UnitPemohonStatusItem } from '../../stores/unitPemohon.store'
 
@@ -582,43 +584,16 @@ const formatCurrency = (value: number | null | undefined): string =>
 const isRejectedOrRevision = (request: UnitPemohonStatusItem): boolean =>
   ['ditolak', 'dibatalkan', 'revisi_unit_pemohon'].includes(request.status_code)
 
-const statusClass = (request: UnitPemohonStatusItem): string => {
-  if (request.status_code === 'selesai' || request.stage_code === 'diterima_unit') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800'
-  }
+const statusClass = (request: UnitPemohonStatusItem): string =>
+  statusBadgeClass(
+    ['selesai', 'ditolak', 'dibatalkan', 'arsip', 'ditutup'].includes(request.status_code)
+      ? request.status_code
+      : request.distribution_status || request.status_code,
+  )
 
-  if (isRejectedOrRevision(request)) return 'border-rose-200 bg-rose-50 text-rose-800'
-  if (request.status_code.startsWith('menunggu_') || request.status_code === 'diajukan') {
-    return 'border-amber-200 bg-amber-50 text-amber-800'
-  }
+const priorityClass = (status: string | null | undefined) => statusBadgeClass(status)
 
-  return 'border-blue-200 bg-blue-50 text-blue-800'
-}
-
-const priorityClass = (priority: string | null | undefined): string =>
-  ({
-    Tinggi: 'bg-rose-50 text-rose-700 border-rose-200',
-    Sedang: 'bg-amber-50 text-amber-700 border-amber-200',
-    Rendah: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  })[priority || ''] || 'bg-gray-50 text-gray-500 border-gray-200'
-
-const approvalClass = (status: string | null | undefined): string => {
-  const normalized = String(status || '').toLowerCase()
-
-  if (['disetujui', 'approve', 'approved'].includes(normalized)) {
-    return 'bg-emerald-50 text-emerald-800 border-emerald-200'
-  }
-
-  if (['ditolak', 'tolak', 'rejected'].includes(normalized)) {
-    return 'bg-rose-50 text-rose-800 border-rose-200'
-  }
-
-  if (['revisi', 'request_revision'].includes(normalized)) {
-    return 'bg-amber-50 text-amber-800 border-amber-200'
-  }
-
-  return 'bg-gray-50 text-gray-600 border-gray-200'
-}
+const approvalClass = (status: string | null | undefined) => statusBadgeClass(status)
 
 const approvalStatusLabel = (status: string | null | undefined): string => {
   const normalized = String(status || '').toLowerCase()
@@ -657,19 +632,7 @@ const damageStatusLabel = (status: string | null | undefined): string =>
     tidak_rusak: 'Tidak rusak',
   })[String(status || '').toLowerCase()] || status || '-'
 
-const damageStatusClass = (status: string | null | undefined): string => {
-  const normalized = String(status || '').toLowerCase()
-
-  if (normalized === 'terverifikasi_rusak') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800'
-  }
-
-  if (normalized === 'tidak_rusak') {
-    return 'border-rose-200 bg-rose-50 text-rose-800'
-  }
-
-  return 'border-amber-200 bg-amber-50 text-amber-800'
-}
+const damageStatusClass = (status: string | null | undefined) => statusBadgeClass(status)
 
 const purchaseStatusLabel = (status: string | null | undefined): string =>
   ({
@@ -681,19 +644,7 @@ const purchaseStatusLabel = (status: string | null | undefined): string =>
     dibatalkan: 'Dibatalkan',
   })[String(status || '').toLowerCase()] || status || '-'
 
-const purchaseStatusClass = (status: string | null | undefined): string => {
-  const normalized = String(status || '').toLowerCase()
-
-  if (normalized === 'selesai' || normalized === 'barang_diterima') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800'
-  }
-
-  if (normalized === 'dibatalkan') {
-    return 'border-rose-200 bg-rose-50 text-rose-800'
-  }
-
-  return 'border-blue-200 bg-blue-50 text-blue-800'
-}
+const purchaseStatusClass = (status: string | null | undefined) => statusBadgeClass(status)
 
 const distributionStatusLabel = (status: string | null | undefined): string =>
   ({
@@ -704,19 +655,7 @@ const distributionStatusLabel = (status: string | null | undefined): string =>
     diterima_unit: 'Diterima unit',
   })[String(status || '').toLowerCase()] || status || '-'
 
-const distributionStatusClass = (status: string | null | undefined): string => {
-  const normalized = String(status || '').toLowerCase()
-
-  if (normalized === 'diterima_unit') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800'
-  }
-
-  if (normalized === 'dikirim' || normalized === 'sedang_dalam_proses_distribusi') {
-    return 'border-indigo-200 bg-indigo-50 text-indigo-800'
-  }
-
-  return 'border-blue-200 bg-blue-50 text-blue-800'
-}
+const distributionStatusClass = (status: string | null | undefined) => statusBadgeClass(status)
 
 const paymentLabel = (kind: string | null | undefined): string =>
   ({

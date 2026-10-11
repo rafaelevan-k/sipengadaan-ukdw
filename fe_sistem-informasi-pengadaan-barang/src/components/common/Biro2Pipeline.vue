@@ -10,7 +10,7 @@
         </p>
       </div>
       <span
-        class="text-[11px] text-gray-400 font-medium uppercase tracking-widest border border-gray-200 px-3 py-1"
+        :class="statusBadgeClass(pipelineLoading ? 'Menunggu' : 'Aktif')"
         >{{ pipelineLoading ? 'Memuat...' : 'Real-time' }}</span
       >
     </div>
@@ -54,8 +54,7 @@
             >
             <span
               v-if="stage.count > 0"
-              :class="stage.urgent ? 'bg-rose-100 text-rose-700' : 'bg-gray-100 text-gray-600'"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded-sm"
+              :class="statusBadgeClass(stage.urgent ? 'Mendesak' : 'Dalam Proses')"
               >{{ stage.count }}</span
             >
             <span v-else class="text-[10px] text-gray-300 font-medium">—</span>
@@ -105,6 +104,7 @@
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useBiro2Store } from '../../stores/biro2.store'

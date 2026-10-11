@@ -5,7 +5,7 @@
         <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">Tugas Operasional Biro 2</h3>
         <p class="text-xs text-gray-400 mt-0.5">Berdasarkan Activity Diagram — {{ pendingCount }} tugas menunggu</p>
       </div>
-      <span class="text-xs font-bold text-rose-600 border border-rose-200 bg-rose-50 px-2 py-1">{{ urgentCount }} Mendesak</span>
+      <span class="status-badge status-badge--red">{{ urgentCount }} Mendesak</span>
     </div>
     <div class="space-y-2">
       <div v-for="task in tasks" :key="task.id"
@@ -16,7 +16,7 @@
           <div class="flex items-center gap-2 flex-wrap">
             <p :class="task.done ? 'line-through text-gray-400' : 'text-gray-800'"
               class="text-sm font-semibold tracking-tight">{{ task.title }}</p>
-            <span :class="priorityClass(task.priority)" class="text-[10px] font-bold px-2 py-0.5 uppercase tracking-wide">{{ task.priority }}</span>
+            <span :class="priorityClass(task.priority)">{{ task.priority }}</span>
           </div>
           <p class="text-xs text-gray-500 mt-0.5 leading-relaxed">{{ task.desc }}</p>
           <div class="flex items-center gap-3 mt-1.5">
@@ -36,6 +36,7 @@
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
 import { computed } from 'vue'
 
 const tasks = [
@@ -53,9 +54,5 @@ const tasks = [
 const pendingCount = computed(() => tasks.filter(t => !t.done).length)
 const urgentCount = computed(() => tasks.filter(t => t.priority === 'Mendesak' && !t.done).length)
 
-const priorityClass = (p) => ({
-  'Mendesak': 'bg-rose-50 text-rose-700 border border-rose-200',
-  'Normal': 'bg-blue-50 text-blue-700 border border-blue-200',
-  'Opsional': 'bg-gray-100 text-gray-500 border border-gray-200',
-}[p] || 'bg-gray-100 text-gray-500')
+const priorityClass = (p) => statusBadgeClass(p === 'Opsional' ? 'Rendah' : p)
 </script>

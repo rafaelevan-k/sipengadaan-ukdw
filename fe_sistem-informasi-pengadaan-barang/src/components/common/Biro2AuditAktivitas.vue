@@ -2,7 +2,7 @@
   <section class="bg-white border border-gray-200 p-6">
     <div class="flex justify-between items-center mb-5">
       <div>
-        <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">Log Aktivitas Terkini</h3>
+        <h3 class="app-card-title">Log Aktivitas Terkini</h3>
         <p class="text-xs text-gray-400 mt-0.5">Log sistem — seluruh aktor pengadaan</p>
       </div>
       <button class="text-[11px] text-[#2F6B3F] font-semibold hover:underline">Lihat Log Lengkap →</button>

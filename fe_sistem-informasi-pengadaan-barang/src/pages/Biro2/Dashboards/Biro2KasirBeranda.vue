@@ -13,23 +13,23 @@
           class="flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
         >
           <span>{{ error }}</span>
-          <button type="button" class="shrink-0 font-bold hover:underline" @click="fetchDashboard">
+          <button type="button" class="shrink-0 app-button app-button--secondary app-button--small" @click="fetchDashboard">
             Coba lagi
           </button>
         </div>
 
         <div
           v-if="loading && !dashboard"
-          class="border border-gray-200 bg-white px-5 py-10 text-center text-sm text-gray-500"
+          class="border border-gray-200 bg-white px-5 py-10 text-center text-sm text-gray-500 app-card"
         >
           Memuat ringkasan invoice dan pembayaran...
         </div>
 
         <template v-else-if="dashboard">
           <!-- Invoice dengan jatuh tempo terdekat -->
-          <div class="border border-gray-200 bg-white">
+          <div class="border border-gray-200 bg-white app-card">
             <div
-              class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5"
+              class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5 app-card-header"
             >
               <div>
                 <h2 class="text-xs font-bold uppercase tracking-widest text-gray-700">
@@ -41,7 +41,7 @@
               </div>
               <router-link
                 to="/biro2/kasir/invoice-pembayaran"
-                class="shrink-0 text-sm font-semibold text-[#2F6B3F] hover:underline"
+                class="shrink-0 app-button app-button--secondary app-button--small"
               >
                 Kelola Invoice
               </router-link>
@@ -51,7 +51,7 @@
               Belum ada invoice yang dapat ditampilkan.
             </div>
             <div v-else class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
+              <table class="w-full text-left text-xs app-card-table">
                 <thead>
                   <tr
                     class="border-b border-gray-100 bg-gray-50/50 text-xs font-bold uppercase tracking-widest text-gray-400"
@@ -99,7 +99,7 @@
                     <td class="whitespace-nowrap px-4 py-3 text-right">
                       <router-link
                         to="/biro2/kasir/invoice-pembayaran"
-                        class="border border-[#2F6B3F] px-2.5 py-1 text-xs font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                        class="app-button app-button--primary app-button--small"
                       >
                         Bayar
                       </router-link>
@@ -127,6 +127,8 @@
 </template>
 
 <script setup lang="ts">
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../../components/Layouts/Biro2/Biro2Layout.vue'
@@ -164,15 +166,8 @@ const pagination = computed<KasirDashboardPagination>(() => {
 const statusLabel = (invoice: KasirDashboardInvoice): string =>
   invoice.attention_reason ?? invoice.status
 
-const statusClass = (invoice: KasirDashboardInvoice): string => {
-  if (invoice.is_overdue) return 'bg-rose-50 text-rose-700 border-rose-200'
-  if (invoice.statusCode === 'lunas') return 'bg-green-50 text-green-700 border-green-200'
-  if (invoice.attention_reason === 'Menunggu DP') {
-    return 'bg-amber-50 text-amber-800 border-amber-200'
-  }
-
-  return 'bg-blue-50 text-blue-700 border-blue-200'
-}
+const statusClass = (invoice: KasirDashboardInvoice): string =>
+  statusBadgeClass(invoice.is_overdue ? 'overdue' : invoice.statusCode)
 
 const dueDateClass = (status: string): string =>
   ({

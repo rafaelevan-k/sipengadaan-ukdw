@@ -32,10 +32,10 @@
 
     <!-- Form Wizard Steps (Mobile friendly) -->
     <div
-      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden app-card"
       aria-labelledby="unit-pemohon-form-title"
     >
-      <div class="border-b border-gray-200 bg-white px-6 py-4">
+      <div class="border-b border-gray-200 bg-white px-6 py-4 app-card-header">
         <h2
           id="unit-pemohon-form-title"
           class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
@@ -45,7 +45,7 @@
       </div>
 
       <!-- Steps Indicator -->
-      <div class="bg-gray-50 border-b border-gray-100 p-4 md:p-6">
+      <div class="bg-gray-50 border-b border-gray-100 p-4 md:p-6 app-card-toolbar">
         <div class="flex items-center">
           <template v-for="step in totalSteps" :key="step">
             <div
@@ -284,8 +284,9 @@
                       />
                       <button
                         @click.stop="removePhoto"
+                        aria-label="Hapus foto barang"
                         type="button"
-                        class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full p-1 shadow-md hover:bg-rose-600"
+                        class="absolute -top-2 -right-2 app-icon-button app-icon-button--danger"
                       >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path
@@ -323,8 +324,9 @@
               <button
                 v-if="form.items.length > 1"
                 @click="removeItem(index)"
+                :aria-label="`Hapus barang ${index + 1}`"
                 type="button"
-                class="absolute top-4 right-4 text-rose-500 hover:text-rose-700 bg-rose-50 p-1.5 rounded"
+                class="absolute top-4 right-4 app-icon-button app-icon-button--danger"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -488,7 +490,7 @@
             <button
               type="button"
               @click="addItem"
-              class="w-full border-2 border-dashed border-[#2F6B3F]/30 text-[#2F6B3F] font-semibold py-3 rounded-sm hover:bg-[#2F6B3F]/5 transition-colors flex items-center justify-center gap-2"
+              class="w-full app-button app-button--secondary"
             >
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -528,7 +530,7 @@
                 >Lampiran Tambahan (Opsional)</label
               >
               <div
-                class="border border-gray-300 rounded-sm px-4 py-3 bg-white flex items-center gap-3"
+                class="border border-gray-300 rounded-sm px-4 py-3 bg-white flex items-center gap-3 app-card"
               >
                 <input
                   ref="attachmentInput"
@@ -668,7 +670,7 @@
                   <div
                     v-for="(item, idx) in form.items"
                     :key="idx"
-                    class="flex justify-between items-start bg-white p-3 rounded-sm border border-gray-200"
+                    class="flex justify-between items-start bg-white p-3 rounded-sm border border-gray-200 app-card"
                   >
                     <div>
                       <p class="font-semibold text-gray-800 text-sm">{{ item.nama || '-' }}</p>
@@ -728,7 +730,7 @@
               v-if="currentStep > 1"
               type="button"
               @click="currentStep--"
-              class="w-full md:w-auto px-6 py-2.5 text-gray-600 font-bold border border-gray-300 bg-white hover:bg-gray-50 rounded-sm transition-colors text-sm"
+              class="w-full md:w-auto app-button app-button--secondary"
             >
               Kembali
             </button>
@@ -739,14 +741,14 @@
                 v-if="currentStep < totalSteps"
                 type="button"
                 @click="nextStep"
-                class="w-full md:w-auto px-6 py-2.5 text-white font-bold bg-[#2F6B3F] hover:bg-[#245230] border border-[#2F6B3F] rounded-sm transition-colors shadow-sm text-sm"
+                class="w-full md:w-auto app-button app-button--primary"
               >
                 Selanjutnya
               </button>
               <button
                 v-if="currentStep === totalSteps"
                 type="submit"
-                class="w-full md:w-auto px-6 py-2.5 font-bold bg-[#F7C85C] border border-[#eab308] hover:bg-[#eab308] text-gray-900 rounded-sm transition-colors shadow-sm flex justify-center items-center gap-2 text-sm"
+                class="w-full md:w-auto app-button app-button--primary"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -934,6 +936,10 @@ const loadRevisionRequest = async () => {
 
     if (!request || request.status_code !== 'revisi_unit_pemohon') {
       throw new Error('Permohonan ini tidak sedang menunggu revisi dari Unit Pemohon.')
+    }
+
+    if (request.can_revise === false) {
+      throw new Error('Revisi hanya dapat dilakukan oleh akun pengaju permohonan ini.')
     }
 
     const details = Array.isArray(request.detail_barang) ? request.detail_barang : []

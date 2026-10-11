@@ -4,31 +4,36 @@
       description="Daftar laporan kerusakan barang dari unit yang perlu diverifikasi secara fisik."
     />
 
-    <!-- Filters & Search -->
-    <div class="bg-white p-4 rounded-sm border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
-      <div class="relative flex-1">
-        <input type="text" v-model="searchQuery" placeholder="Cari ID, Nama Barang, Lokasi, atau Unit..." class="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-300 rounded-sm text-sm focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all" />
-        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    <section class="border border-gray-200 bg-white app-card">
+      <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+            Laporan Masuk
+          </h3>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="relative">
+            <input type="text" v-model="searchQuery" placeholder="Cari ID, Nama Barang, Lokasi, atau Unit..." class="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none transition-all" />
+            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+          <select v-model="filterStatus" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none transition-all">
+            <option value="">Semua Status</option>
+            <option value="menunggu_verifikasi">Menunggu Verifikasi</option>
+            <option value="perlu_pengecekan_ulang">Perlu Pengecekan Ulang</option>
+          </select>
+          <select v-model="filterUnit" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none transition-all">
+            <option value="">Semua Unit</option>
+            <option v-for="unit in unitOptions" :key="unit" :value="unit">{{ unit }}</option>
+          </select>
+        </div>
       </div>
-      <div class="grid grid-cols-2 md:flex gap-3">
-        <select v-model="filterStatus" class="px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-sm text-sm text-gray-700 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all">
-          <option value="">Semua Status</option>
-          <option value="menunggu_verifikasi">Menunggu Verifikasi</option>
-          <option value="perlu_pengecekan_ulang">Perlu Pengecekan Ulang</option>
-        </select>
-        <select v-model="filterUnit" class="px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-sm text-sm text-gray-700 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all">
-          <option value="">Semua Unit</option>
-          <option v-for="unit in unitOptions" :key="unit" :value="unit">{{ unit }}</option>
-        </select>
-      </div>
-    </div>
 
-    <div v-if="krtStore.error" class="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-      {{ krtStore.error }}
-    </div>
+      <div v-if="krtStore.error" class="mx-6 mt-4 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        {{ krtStore.error }}
+      </div>
 
     <!-- Main List -->
-    <div class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden">
+    <div class="overflow-hidden">
       <!-- Loading Skeleton -->
       <div
         v-if="showSkeleton"
@@ -41,7 +46,7 @@
 
         <!-- Desktop Table Skeleton -->
         <div class="hidden lg:block overflow-x-auto">
-          <table class="w-full text-left border-collapse min-w-[1000px]">
+          <table class="w-full text-left whitespace-nowrap min-w-[1000px] app-card-table">
             <thead>
               <tr class="text-xs font-bold uppercase tracking-widest border-b border-gray-100 bg-gray-50">
                 <th class="px-6 py-4"><div class="h-3 w-28 bg-gray-200 rounded-sm"></div></th>
@@ -106,7 +111,7 @@
       <template v-else>
       <!-- Desktop Table -->
       <div class="hidden lg:block overflow-x-auto">
-        <table class="w-full text-left border-collapse min-w-[1000px]">
+        <table class="w-full text-left whitespace-nowrap min-w-[1000px] app-card-table">
           <thead>
             <tr class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50">
               <th class="px-6 py-4">ID / Unit Pelapor</th>
@@ -139,7 +144,7 @@
                 <StatusBadge :status="item.status_laporan" />
               </td>
               <td class="px-6 py-4 text-center">
-                <button @click="openModal(item)" class="bg-[#2F6B3F] hover:bg-[#1e4a2a] text-white px-4 py-2 rounded-sm text-xs font-bold transition-all shadow-sm">
+                <button @click="openModal(item)" class="app-button app-button--secondary app-button--small">
                   Detail
                 </button>
               </td>
@@ -169,7 +174,7 @@
             <p class="text-gray-500">{{ item.tanggal }}</p>
             <span class="px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider" :class="getPriorityClass(displayPriority(item))">{{ displayPriority(item) }}</span>
           </div>
-          <button @click="openModal(item)" class="w-full bg-[#2F6B3F] hover:bg-[#1e4a2a] active:bg-[#15301c] text-white px-4 py-2.5 rounded-sm text-sm font-bold transition-all shadow-sm">
+          <button @click="openModal(item)" class="w-full app-button app-button--secondary">
             Lihat Detail
           </button>
         </div>
@@ -194,6 +199,7 @@
         @change="handlePageChange"
       />
     </div>
+    </section>
 
     <!-- DETAIL MODAL -->
     <div v-if="selectedItem" class="fixed inset-0 z-50 flex items-start md:items-center justify-center p-0 md:p-6" @click.self="closeModal">
@@ -207,7 +213,7 @@
             <h2 class="text-lg font-bold text-gray-800 uppercase tracking-widest">{{ verificationMode ? 'Verifikasi Laporan Kerusakan' : 'Detail Laporan Kerusakan' }}</h2>
             <p class="text-xs text-gray-500 font-bold tracking-wider mt-0.5">{{ selectedItem.id }}</p>
           </div>
-          <button @click="closeModal" class="p-2 text-gray-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors">
+          <button @click="closeModal" class="app-icon-button">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
@@ -262,7 +268,7 @@
                   <img v-if="selectedItem.foto_url" :src="selectedItem.foto_url" :alt="`Foto ${selectedItem.barang}`" class="w-full h-full object-contain" />
                   <svg v-else class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                   <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
-                    <a v-if="selectedItem.foto_url" :href="selectedItem.foto_url" target="_blank" rel="noopener" class="text-white text-sm font-medium flex items-center gap-2">
+                    <a v-if="selectedItem.foto_url" :href="selectedItem.foto_url" target="_blank" rel="noopener" class="app-button app-button--secondary app-button--small">
                       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/></svg>
                       Perbesar
                     </a>
@@ -345,7 +351,7 @@
               </div>
 
               <div class="mt-6 pt-4 border-t border-gray-200 flex gap-3 sticky bottom-0 bg-white pb-safe lg:pb-0">
-                <button type="button" @click="closeModal" class="flex-1 px-4 py-3 border border-gray-300 text-gray-700 font-bold rounded-sm hover:bg-gray-50 transition-colors uppercase tracking-widest text-xs">
+                <button type="button" @click="closeModal" class="flex-1 app-button app-button--secondary">
                   Tutup
                 </button>
                 <button
@@ -353,7 +359,7 @@
                   type="button"
                   :disabled="detailLoading"
                   @click="startVerification"
-                  class="flex-1 px-4 py-3 bg-[#2F6B3F] hover:bg-[#1e4a2a] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold rounded-sm transition-colors shadow-sm uppercase tracking-widest text-xs"
+                  class="flex-1 app-button app-button--primary"
                 >
                   Verifikasi Laporan
                 </button>
@@ -404,10 +410,10 @@
                 </div>
 
                 <div class="mt-auto pt-6 flex gap-3 sticky bottom-0 bg-white pb-safe lg:pb-0">
-                  <button type="button" @click="verificationMode = false" class="flex-1 px-4 py-3 border border-gray-300 text-gray-700 font-bold rounded-sm hover:bg-gray-50 transition-colors uppercase tracking-widest text-xs">
+                  <button type="button" @click="verificationMode = false" class="flex-1 app-button app-button--secondary">
                     Kembali ke Detail
                   </button>
-                  <button type="submit" :disabled="krtStore.saving" class="flex-1 px-4 py-3 bg-[#2F6B3F] hover:bg-[#1e4a2a] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold rounded-sm transition-colors shadow-sm uppercase tracking-widest text-xs">
+                  <button type="submit" :disabled="krtStore.saving" class="flex-1 app-button app-button--primary">
                     {{ krtStore.saving ? 'Menyimpan...' : 'Simpan Verifikasi' }}
                   </button>
                 </div>

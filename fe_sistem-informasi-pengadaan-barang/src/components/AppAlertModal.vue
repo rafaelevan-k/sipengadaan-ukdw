@@ -61,7 +61,7 @@
             <button
               v-if="!persistent"
               type="button"
-              class="ml-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-[#718077] transition-colors hover:bg-[#eef3ef] hover:text-[#255632] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C85C] focus-visible:ring-offset-2"
+              class="ml-4 app-icon-button"
               aria-label="Tutup pesan"
               @click="handleDismiss"
             >
@@ -198,14 +198,14 @@
               v-if="type === 'confirm' || type === 'warning'"
               type="button"
               @click="emit('cancel')"
-              class="w-full rounded-sm border border-[#cbd7cd] bg-white px-4 py-2.5 text-sm font-semibold text-[#435248] transition-colors hover:border-[#9fb0a2] hover:bg-[#f9fbf9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C85C] focus-visible:ring-offset-2 sm:w-auto"
+              class="w-full sm:w-auto app-button app-button--secondary"
             >
               {{ cancelText }}
             </button>
             <button
               type="button"
               @click="handleConfirm"
-              class="w-full min-w-[9rem] rounded-sm px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C85C] focus-visible:ring-offset-2 sm:w-auto"
+              class="w-full min-w-[9rem] sm:w-auto app-button"
               :class="confirmBtnClass"
             >
               {{ confirmText }}
@@ -215,7 +215,7 @@
               :href="actionUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="flex w-full items-center justify-center gap-2 rounded-sm border border-[#2F6B3F] bg-white px-4 py-2.5 text-sm font-semibold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F]/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F7C85C] focus-visible:ring-offset-2 sm:w-auto"
+              class="w-full sm:w-auto app-button app-button--secondary"
             >
               <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 5h5v5m-1.5-3.5L12 12m7-2v7a2 2 0 01-2 2H7a2 2 0 01-2-2V7a2 2 0 012-2h7" />
@@ -314,19 +314,13 @@ const confirmBtnClass = computed(() => {
   if (props.confirmButtonClass) return props.confirmButtonClass
 
   switch (props.type) {
-    case 'success':
-      return 'bg-[#2F6B3F] text-white hover:bg-[#255632]'
     case 'deleted':
-      return 'bg-rose-600 text-white hover:bg-rose-700'
     case 'error':
-      return 'bg-rose-600 text-white hover:bg-rose-700'
+      return 'app-button--danger'
     case 'warning':
-      return 'bg-[#F7C85C] text-[#243328] hover:bg-[#eab948]'
-    case 'confirm':
-      return 'bg-[#255632] text-white hover:bg-[#1c4025]'
-    case 'info':
+      return 'app-button--warning'
     default:
-      return 'bg-[#365e7d] text-white hover:bg-[#294a63]'
+      return 'app-button--primary'
   }
 })
 

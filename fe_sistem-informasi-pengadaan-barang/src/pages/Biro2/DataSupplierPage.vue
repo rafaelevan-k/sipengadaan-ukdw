@@ -8,58 +8,63 @@
       </header>
 
       <main class="mx-auto max-w-[1400px] space-y-5 px-5 py-6 lg:px-8">
-        <div
-          v-if="error && !showFormModal"
-          class="flex items-center justify-between gap-4 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-        >
-          <span>{{ error }}</span>
-          <button type="button" class="font-bold hover:underline" @click="store.fetchAll">
-            Coba lagi
-          </button>
-        </div>
-
-        <section class="border border-gray-200 bg-white p-4">
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
-            <input
-              v-model="searchQuery"
-              type="search"
-              placeholder="Cari ID, nama, atau nomor telepon..."
-              class="bg-gray-50 border border-gray-300 px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-300 focus:border-[#2F6B3F] md:col-span-2"
-            />
-            <select
-              v-model="filterJenis"
-              class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
-            >
-              <option value="">Semua Jenis Barang</option>
-              <option v-for="jenis in jenisBarangOptions" :key="jenis" :value="jenis">
-                {{ jenis }}
-              </option>
-            </select>
-            <div class="flex flex-col gap-3 sm:flex-row md:col-span-2">
-              <button
-                type="button"
-                class="flex-1 border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-200"
-                @click="resetFilters"
+        <section class="overflow-hidden border border-gray-200 bg-white app-card">
+          <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+            <div class="mb-4">
+              <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+                Data Supplier
+              </h3>
+            </div>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
+              <input
+                v-model="searchQuery"
+                type="search"
+                placeholder="Cari ID, nama, atau nomor telepon..."
+                class="bg-gray-50 border border-gray-300 px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-300 focus:border-[#2F6B3F] md:col-span-2"
+              />
+              <select
+                v-model="filterJenis"
+                class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
               >
-                Reset Filter
-              </button>
-              <button
-                type="button"
-                class="flex flex-1 items-center justify-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230]"
-                @click="openCreateModal"
-              >
-                <span class="text-lg leading-none">+</span> Tambah Supplier
-              </button>
+                <option value="">Semua Jenis Barang</option>
+                <option v-for="jenis in jenisBarangOptions" :key="jenis" :value="jenis">
+                  {{ jenis }}
+                </option>
+              </select>
+              <div class="flex flex-col gap-3 sm:flex-row md:col-span-2">
+                <button
+                  type="button"
+                  class="flex-1 app-button app-button--secondary"
+                  @click="resetFilters"
+                >
+                  Reset Filter
+                </button>
+                <button
+                  type="button"
+                  class="flex-1 app-button app-button--primary"
+                  @click="openCreateModal"
+                >
+                  <span class="text-lg leading-none">+</span> Tambah Supplier
+                </button>
+              </div>
             </div>
           </div>
-        </section>
 
-        <section class="overflow-hidden border border-gray-200 bg-white">
+          <div
+            v-if="error && !showFormModal"
+            class="mx-6 mt-4 flex items-center justify-between gap-4 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          >
+            <span>{{ error }}</span>
+            <button type="button" class="app-button app-button--secondary app-button--small" @click="store.fetchAll">
+              Coba lagi
+            </button>
+          </div>
+
           <div v-if="loading" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
             Memuat data supplier...
           </div>
           <div v-else class="overflow-x-auto">
-            <table class="w-full whitespace-nowrap text-left text-sm">
+            <table class="w-full whitespace-nowrap text-left text-sm app-card-table">
               <thead>
                 <tr
                   class="border-b border-gray-100 bg-gray-50 text-xs font-bold uppercase tracking-widest text-gray-400"
@@ -83,7 +88,7 @@
                   <td class="px-5 py-4 font-bold text-gray-800">{{ supplier.supplier_name }}</td>
                   <td class="px-5 py-4">
                     <span
-                      class="inline-block border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-700"
+                      class="status-badge status-badge--green"
                       >{{ supplier.jenis_barang }}</span
                     >
                   </td>
@@ -92,21 +97,21 @@
                     <div class="flex items-center justify-center gap-2">
                       <button
                         type="button"
-                        class="border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-600 hover:bg-gray-100"
+                        class="app-button app-button--secondary app-button--small"
                         @click="openDetailModal(supplier)"
                       >
                         Detail
                       </button>
                       <button
                         type="button"
-                        class="border border-blue-300 px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50"
+                        class="app-button app-button--secondary app-button--small"
                         @click="openEditModal(supplier)"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
-                        class="border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                        class="app-button app-button--danger app-button--small"
                         @click="openDeleteConfirmation(supplier)"
                       >
                         Delete
@@ -142,7 +147,7 @@
               {{ editingCode || 'ID Supplier dibuat otomatis setelah data disimpan.' }}
             </p>
           </div>
-          <button type="button" class="text-gray-400 hover:text-gray-600" @click="closeFormModal">
+          <button type="button" class="app-icon-button" @click="closeFormModal">
             ✕
           </button>
         </div>
@@ -229,7 +234,7 @@
           <div class="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
             <button
               type="button"
-              class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+              class="app-button app-button--secondary"
               @click="closeFormModal"
             >
               Batal
@@ -237,7 +242,7 @@
             <button
               type="submit"
               :disabled="saving"
-              class="bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:opacity-60"
+              class="app-button app-button--primary"
             >
               {{ saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Supplier' }}
             </button>
@@ -256,7 +261,7 @@
           class="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4"
         >
           <h2 class="text-sm font-bold uppercase tracking-widest text-gray-800">Detail Supplier</h2>
-          <button type="button" class="text-gray-400 hover:text-gray-600" @click="closeDetailModal">
+          <button type="button" class="app-icon-button" @click="closeDetailModal">
             ✕
           </button>
         </div>
@@ -291,14 +296,14 @@
         <div class="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
           <button
             type="button"
-            class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600"
+            class="app-button app-button--secondary"
             @click="closeDetailModal"
           >
             Tutup
           </button>
           <button
             type="button"
-            class="border border-blue-300 px-4 py-2 text-xs font-bold text-blue-600"
+            class="app-button app-button--secondary"
             @click="editFromDetail"
           >
             Edit Supplier
@@ -314,7 +319,7 @@
       :message="deleteConfirmationMessage"
       :confirm-text="deleting ? 'Menghapus...' : 'Ya, Delete'"
       cancel-text="Batal"
-      confirm-button-class="bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600"
+      confirm-button-class="app-button--danger"
       :persistent="deleting"
       @confirm="executeDelete"
       @cancel="closeDeleteConfirmation"

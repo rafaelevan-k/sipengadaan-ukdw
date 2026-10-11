@@ -70,7 +70,7 @@
             </td>
             <td class="px-4 py-4 font-semibold text-gray-800 whitespace-nowrap">{{ req.anggaran }}</td>
             <td class="px-4 py-4 whitespace-nowrap">
-              <span :class="statusClass(req.status)" class="inline-flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold uppercase tracking-wide border">
+              <span :class="statusClass(req.status)">
                 <span class="w-1.5 h-1.5 rounded-full" :class="statusDot(req.status)"></span>
                 {{ req.status }}
               </span>
@@ -97,6 +97,7 @@
 </template>
 
 <script setup>
+import { statusBadgeClass, statusDotClass } from '@/utils/statusStyle'
 import { ref, computed } from 'vue'
 
 const filterStatus = ref('')
@@ -119,27 +120,7 @@ const filteredRequests = computed(() => {
   })
 })
 
-const statusClass = (status) => {
-  const m = {
-    'Menunggu Verifikasi Biro 2': 'bg-amber-50 text-amber-800 border-amber-200',
-    'Pending Kepala Biro 2': 'bg-orange-50 text-orange-800 border-orange-200',
-    'Pending WR2': 'bg-purple-50 text-purple-800 border-purple-200',
-    'Revisi Unit Pemohon': 'bg-yellow-50 text-yellow-800 border-yellow-200',
-    'Disetujui': 'bg-green-50 text-green-800 border-green-200',
-    'Ditolak': 'bg-rose-50 text-rose-800 border-rose-200',
-  }
-  return m[status] || 'bg-gray-50 text-gray-600 border-gray-200'
-}
+const statusClass = (status) => statusBadgeClass(status)
 
-const statusDot = (status) => {
-  const m = {
-    'Menunggu Verifikasi Biro 2': 'bg-amber-500',
-    'Pending Kepala Biro 2': 'bg-orange-500',
-    'Pending WR2': 'bg-purple-500',
-    'Revisi Unit Pemohon': 'bg-yellow-500',
-    'Disetujui': 'bg-green-600',
-    'Ditolak': 'bg-rose-500',
-  }
-  return m[status] || 'bg-gray-400'
-}
+const statusDot = (status) => statusDotClass(status)
 </script>

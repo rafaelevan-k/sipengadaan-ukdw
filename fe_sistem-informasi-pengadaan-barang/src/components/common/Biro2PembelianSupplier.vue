@@ -1,6 +1,6 @@
 <template>
-  <section class="mb-6 border border-gray-200 bg-white">
-    <div class="border-b border-gray-100 px-6 py-4">
+  <section class="mb-6 border border-gray-200 bg-white app-card">
+    <div class="border-b border-gray-100 px-6 py-4 app-card-header">
       <div class="mb-4 flex items-start justify-between gap-4">
         <div>
           <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
@@ -12,7 +12,7 @@
         </div>
         <button
           type="button"
-          class="flex items-center gap-2 bg-[#2F6B3F] px-4 py-2 text-sm font-bold text-white hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-50"
+          class="app-button app-button--primary app-button--small"
           :disabled="supplierLoading"
           @click="openCreateModal()"
         >
@@ -25,7 +25,7 @@
         class="mb-4 flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
       >
         <span>{{ error }}</span>
-        <button type="button" class="shrink-0 font-bold hover:underline" @click="retryLoadData">
+        <button type="button" class="shrink-0 app-button app-button--secondary app-button--small" @click="retryLoadData">
           Coba lagi
         </button>
       </div>
@@ -68,7 +68,7 @@
         </select>
         <button
           type="button"
-          class="border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2 xl:col-span-1"
+          class="sm:col-span-2 xl:col-span-1 app-button app-button--secondary"
           :disabled="loading"
           @click="resetFilters"
         >
@@ -116,10 +116,10 @@
                 {{ p.id }}
               </p>
               <span
-                class="mt-1.5 inline-flex max-w-full items-center gap-1 border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-gray-500"
+                class="mt-1.5 max-w-full font-mono status-badge status-badge--green"
                 :title="p.permohonan_code || `PRM-${p.permohonan_id}`"
               >
-                <span class="font-sans text-[8px] font-bold uppercase tracking-wide text-gray-400"
+                <span class="font-sans"
                   >ID PRM</span
                 >
                 <span class="truncate">{{ p.permohonan_code || `PRM-${p.permohonan_id}` }}</span>
@@ -154,7 +154,7 @@
             <td class="px-5 py-4 text-right align-middle">
               <button
                 type="button"
-                class="border border-[#2F6B3F] px-3 py-1.5 text-[11px] font-bold text-[#2F6B3F] transition-colors hover:bg-[#2F6B3F] hover:text-white"
+                class="app-button app-button--secondary app-button--small"
                 @click="openDetailModal(p)"
               >
                 Detail
@@ -207,7 +207,7 @@
         </div>
         <button
           type="button"
-          class="text-xl leading-none text-gray-400 hover:text-gray-600"
+          class="app-icon-button"
           aria-label="Tutup detail"
           @click="closeDetailModal"
         >
@@ -305,14 +305,14 @@
         <template v-if="selectedPurchase.pembelian_id !== null">
           <button
             type="button"
-            class="border border-blue-300 px-4 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50"
+            class="app-button app-button--secondary"
             @click="editFromDetail"
           >
             Edit PO
           </button>
           <button
             type="button"
-            class="border border-rose-300 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+            class="app-button app-button--danger"
             @click="deleteFromDetail"
           >
             Hapus PO
@@ -321,14 +321,14 @@
         <button
           v-else-if="selectedPurchase.can_create_po !== false"
           type="button"
-          class="border border-[#2F6B3F] px-4 py-2 text-xs font-bold text-[#2F6B3F] hover:bg-[#2F6B3F] hover:text-white"
+          class="app-button app-button--primary"
           @click="createFromDetail"
         >
           Buat PO
         </button>
         <button
           type="button"
-          class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+          class="app-button app-button--secondary"
           @click="closeDetailModal"
         >
           Tutup
@@ -358,7 +358,7 @@
         </div>
         <button
           type="button"
-          class="text-xl leading-none text-gray-400 hover:text-gray-600"
+          class="app-icon-button"
           aria-label="Tutup form PO"
           @click="closeFormModal"
         >
@@ -476,14 +476,14 @@
         <div class="flex justify-end gap-2 border-t border-gray-200 pt-5">
           <button
             type="button"
-            class="border border-gray-300 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100"
+            class="app-button app-button--secondary"
             @click="closeFormModal"
           >
             Batal
           </button>
           <button
             type="submit"
-            class="bg-[#2F6B3F] px-4 py-2 text-xs font-bold text-white hover:bg-[#245230] disabled:cursor-not-allowed disabled:opacity-60"
+            class="app-button app-button--primary"
             :disabled="saving || supplierLoading"
           >
             {{ saving ? 'Menyimpan...' : editingPurchaseId ? 'Simpan Perubahan' : 'Buat PO' }}
@@ -501,7 +501,7 @@
     :persistent="deleting"
     :confirm-text="deleting ? 'Menghapus...' : 'Ya, Delete'"
     cancel-text="Batal"
-    confirm-button-class="bg-rose-600 hover:bg-rose-700 focus:ring-rose-600"
+    confirm-button-class="app-button--danger"
     @confirm="executeDelete"
     @cancel="closeDeleteConfirmation"
     @close="closeDeleteConfirmation"
@@ -519,6 +519,8 @@
 </template>
 
 <script setup lang="ts">
+import { statusBadgeClass, statusTextClass } from '@/utils/statusStyle'
+
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppAlertModal from '../AppAlertModal.vue'
@@ -832,20 +834,9 @@ const formatRupiah = (amount: number | null | undefined): string => {
   return `Rp ${new Intl.NumberFormat('id-ID').format(amount)}`
 }
 
-const approvalStatusClass = (status: string): string => {
-  const approved = ['disetujui', 'Disetujui'].includes(status)
-  return approved ? 'text-emerald-700' : 'text-amber-700'
-}
+const approvalStatusClass = (status: string | null | undefined) => statusTextClass(status)
 
-const statusClass = (status: string): string =>
-  ({
-    Dipesan: 'border-blue-200 bg-blue-50 text-blue-800',
-    Diproses: 'border-blue-200 bg-blue-50 text-blue-800',
-    'Barang Diterima': 'border-amber-200 bg-amber-50 text-amber-800',
-    Selesai: 'border-green-200 bg-green-50 text-green-800',
-    'Menunggu Pembuatan PO': 'border-amber-200 bg-amber-50 text-amber-800',
-    Dibatalkan: 'border-rose-200 bg-rose-50 text-rose-700',
-  })[status] || 'border-gray-200 bg-gray-50 text-gray-600'
+const statusClass = (status: string | null | undefined) => statusBadgeClass(status)
 
 onMounted(() => {
   void loadData(1)

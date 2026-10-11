@@ -196,7 +196,6 @@
                     <td class="whitespace-nowrap px-4 py-3">
                       <span
                         :class="statusClass(request.status)"
-                        class="border px-2 py-1 text-[9px] font-bold uppercase tracking-wide"
                         >{{ request.status }}</span
                       >
                     </td>
@@ -238,6 +237,7 @@
 </template>
 
 <script setup lang="ts">
+import { statusBadgeClass } from '@/utils/statusStyle'
 import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
@@ -346,16 +346,7 @@ const approvalRequests = computed(() =>
   })),
 )
 
-const statusClass = (status: string): string =>
-  ({
-    Diajukan: 'bg-slate-50 text-slate-700 border-slate-200',
-    'Menunggu Verifikasi': 'bg-amber-50 text-amber-800 border-amber-200',
-    'Pending Kepala Biro': 'bg-orange-50 text-orange-800 border-orange-200',
-    'Pending WR2': 'bg-purple-50 text-purple-800 border-purple-200',
-    Revisi: 'bg-yellow-50 text-yellow-800 border-yellow-200',
-    Disetujui: 'bg-green-50 text-green-800 border-green-200',
-    Ditolak: 'bg-rose-50 text-rose-800 border-rose-200',
-  })[status] ?? 'bg-gray-50 text-gray-600 border-gray-200'
+const statusClass = (status: string): string => statusBadgeClass(status)
 
 const generatedAt = computed(() => {
   if (!dashboard.value) return '-'

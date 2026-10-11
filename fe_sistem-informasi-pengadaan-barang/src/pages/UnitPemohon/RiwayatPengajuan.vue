@@ -2,10 +2,10 @@
   <div class="space-y-6">
     <!-- History Data -->
     <div
-      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden app-card"
       aria-labelledby="unit-pemohon-history-title"
     >
-      <div class="border-b border-gray-200 bg-white px-6 py-4">
+      <div class="border-b border-gray-200 bg-white px-6 py-4 app-card-header">
         <h2
           id="unit-pemohon-history-title"
           class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
@@ -14,7 +14,7 @@
         </h2>
       </div>
 
-      <div class="flex flex-col gap-3 border-b border-gray-200 bg-white p-4 sm:flex-row">
+      <div class="flex flex-col gap-3 border-b border-gray-200 bg-white p-4 sm:flex-row app-card-toolbar">
         <div class="relative flex-1">
           <input type="text" v-model="searchQuery" placeholder="Cari ID / Nama Barang..." class="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-sm text-sm focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all text-gray-700" />
           <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -31,7 +31,7 @@
           <option value="">Semua Periode</option>
           <option v-for="period in availablePeriods" :key="period.value" :value="period.value">{{ period.label }}</option>
         </select>
-        <button class="inline-flex items-center justify-center bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-4 py-2 rounded-sm font-bold transition-all shadow-sm text-xs uppercase tracking-widest gap-2">
+        <button class="app-button app-button--secondary">
           <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           Export PDF
         </button>
@@ -39,7 +39,7 @@
 
       <!-- Desktop Table -->
       <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-left border-collapse min-w-[800px]">
+        <table class="w-full text-left border-collapse min-w-[800px] app-card-table">
           <thead>
             <tr class="bg-gray-50 text-gray-500 text-xs font-bold uppercase tracking-widest border-b border-gray-100">
               <th class="px-6 py-4">ID Pengajuan</th>
@@ -70,7 +70,7 @@
                 </p>
               </td>
               <td class="px-6 py-4 text-center">
-                <button @click="openDetail(item)" class="text-gray-600 border border-gray-300 font-bold text-xs px-3 py-1.5 hover:bg-gray-100 transition-colors" title="Lihat Detail">
+                <button @click="openDetail(item)" class="app-button app-button--secondary app-button--small" title="Lihat Detail">
                   Detail
                 </button>
               </td>
@@ -113,7 +113,7 @@
             <p class="mt-1 leading-5 text-rose-900">{{ item.approval_note }}</p>
           </div>
 
-          <button @click="openDetail(item)" class="w-full py-2 bg-white border border-gray-300 text-gray-600 rounded-sm text-xs font-bold hover:bg-gray-50 transition-colors flex justify-center items-center gap-1.5 uppercase tracking-widest">
+          <button @click="openDetail(item)" class="w-full app-button app-button--secondary">
             Lihat Detail
           </button>
         </div>
@@ -130,11 +130,11 @@
       <div v-if="filteredHistory.length > 0" class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
         <p class="text-xs text-gray-500">Menampilkan <span class="font-bold text-gray-700">1</span> sampai <span class="font-bold text-gray-700">{{ filteredHistory.length }}</span> dari <span class="font-bold text-gray-700">{{ filteredHistory.length }}</span> data</p>
         <div class="flex gap-1">
-          <button disabled class="w-8 h-8 rounded-sm border border-gray-300 bg-gray-100 text-gray-400 flex items-center justify-center opacity-50 cursor-not-allowed">
+          <button disabled class="w-8 app-button app-button--secondary app-button--small app-button--page">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
           </button>
-          <button class="w-8 h-8 rounded-sm border border-[#2F6B3F] bg-[#2F6B3F] text-white flex items-center justify-center text-sm font-bold">1</button>
-          <button disabled class="w-8 h-8 rounded-sm border border-gray-300 bg-gray-100 text-gray-400 flex items-center justify-center opacity-50 cursor-not-allowed">
+          <button class="w-8 app-button app-button--primary app-button--small app-button--page">1</button>
+          <button disabled class="w-8 app-button app-button--secondary app-button--small app-button--page">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
           </button>
         </div>
@@ -144,6 +144,8 @@
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRoute } from 'vue-router';
@@ -238,11 +240,5 @@ onMounted(() => {
   unitPemohonStore.fetchHistory(routeIdentity());
 });
 
-const getStatusClass = (status) => {
-  if (status === 'Selesai') return 'bg-emerald-50 border-emerald-200 text-emerald-800';
-  if (status === 'Ditolak') return 'bg-rose-50 border-rose-200 text-rose-800';
-  if (status === 'Dibatalkan' || status === 'Ditutup') return 'bg-gray-50 border-gray-200 text-gray-700';
-  if (status === 'Arsip') return 'bg-slate-50 border-slate-200 text-slate-700';
-  return 'bg-gray-50 border-gray-200 text-gray-700';
-};
+const getStatusClass = (status) => statusBadgeClass(status);
 </script>

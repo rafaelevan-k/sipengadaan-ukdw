@@ -1,6 +1,6 @@
 <template>
-  <section class="bg-white border border-gray-200 p-6">
-    <div class="flex justify-between items-center mb-5">
+  <section class="bg-white border border-gray-200 p-6 app-card app-card-padded">
+    <div class="flex justify-between items-center mb-5 app-card-header">
       <div>
         <h3 class="text-sm font-bold text-gray-800 uppercase tracking-widest">
           Laporan Kerusakan & Verifikasi KRT
@@ -17,7 +17,7 @@
         </div>
         <button
           type="button"
-          class="self-start border border-gray-300 bg-white px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-gray-600 transition-colors hover:border-gray-500 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
+          class="self-start sm:self-auto app-button app-button--secondary"
           :disabled="!hasActiveFilters || loading"
           @click="resetFilters"
         >
@@ -122,7 +122,7 @@
             v-if="canConvert && r.convertible"
             type="button"
             :disabled="converting"
-            class="text-[11px] font-bold text-amber-700 border border-amber-300 bg-amber-50 px-2 py-1 hover:bg-amber-600 hover:text-white hover:border-amber-600 transition-colors whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
+            class="app-button app-button--secondary"
             @click="handleConversion(r)"
           >
             {{
@@ -156,6 +156,8 @@
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useKrtStore } from '@/stores/krt.store'
@@ -246,13 +248,5 @@ onMounted(() => {
   void loadData(1)
 })
 
-const reportStatusClass = (s) =>
-  ({
-    'Menunggu Verifikasi KRT': 'bg-amber-50 text-amber-800 border-amber-200',
-    'Terverifikasi Rusak': 'bg-orange-50 text-orange-800 border-orange-200',
-    'Jadi Permohonan': 'bg-green-50 text-green-800 border-green-200',
-    'Permohonan Ditolak': 'bg-rose-50 text-rose-800 border-rose-200',
-    'Tidak Perlu Pengadaan': 'bg-gray-100 text-gray-600 border-gray-200',
-    'Tidak Rusak': 'bg-gray-100 text-gray-600 border-gray-200',
-  })[s] || 'bg-gray-50 text-gray-600 border-gray-200'
+const reportStatusClass = (status) => statusBadgeClass(status)
 </script>

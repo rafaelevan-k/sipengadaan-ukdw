@@ -9,233 +9,95 @@
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-5">
-        <!-- Summary Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Total Pembayaran
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Seluruh transaksi tercatat</p>
-              </div>
-              <div class="bg-blue-50 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
+        <section class="border border-gray-200 bg-white app-card overflow-hidden">
+          <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+            <div class="mb-4">
+              <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+                Riwayat Pembayaran
+              </h3>
             </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalPembayaran
-                }}</span>
-              </div>
-            </div>
-          </div>
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Total Nominal
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Nilai yang sudah diproses</p>
-              </div>
-              <div class="bg-[#2F6B3F]/10 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-[#2F6B3F]"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalNominal
-                }}</span>
-              </div>
-            </div>
-          </div>
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Pembayaran DP
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Transaksi pembayaran DP</p>
-              </div>
-              <div class="bg-amber-50 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-amber-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalDP
-                }}</span>
-              </div>
-            </div>
-          </div>
-          <div
-            class="bg-white border border-gray-200 p-5 hover:border-gray-300 transition-colors flex flex-col h-full"
-          >
-            <div class="flex items-start justify-between mb-4">
-              <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-widest leading-tight">
-                  Pelunasan
-                </p>
-                <p class="text-xs text-gray-400 mt-0.5">Transaksi pelunasan akhir</p>
-              </div>
-              <div class="bg-emerald-50 w-7 h-7 flex items-center justify-center shrink-0">
-                <svg
-                  class="w-3.5 h-3.5 text-emerald-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </div>
-            </div>
-            <div class="flex items-end justify-between">
-              <div>
-                <span class="text-4xl font-extralight tracking-tight text-gray-900">{{
-                  totalPelunasan
-                }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Filter Toolbar -->
-        <div class="bg-white border border-gray-200 p-4">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div class="lg:col-span-4 relative">
-              <input
-                type="text"
-                v-model="searchQuery"
-                placeholder="Cari nomor invoice, supplier, atau ID pembayaran..."
-                class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
-              />
-              <svg
-                class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div class="lg:col-span-4 relative">
+                <input
+                  type="text"
+                  v-model="searchQuery"
+                  placeholder="Cari nomor invoice, supplier, atau ID pembayaran..."
+                  class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
                 />
-              </svg>
-            </div>
-            <div class="lg:col-span-2">
-              <select
-                v-model="filterJenis"
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-              >
-                <option value="">Semua Jenis</option>
-                <option value="DP 30%">DP 30%</option>
-                <option value="DP 50%">DP 50%</option>
-                <option value="Pelunasan">Pelunasan</option>
-              </select>
-            </div>
-            <div class="lg:col-span-2">
-              <select
-                v-model="filterStatus"
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-              >
-                <option value="">Semua Status</option>
-                <option value="Diproses">Diproses</option>
-                <option value="Berhasil">Berhasil</option>
-                <option value="Gagal">Gagal</option>
-                <option value="Dibatalkan">Dibatalkan</option>
-              </select>
-            </div>
-            <div class="lg:col-span-2">
-              <select
-                v-model="filterPeriode"
-                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-              >
-                <option value="">Semua Periode</option>
-                <option value="Bulan Ini">Bulan Ini</option>
-                <option value="3 Bulan Terakhir">3 Bulan Terakhir</option>
-                <option :value="`Tahun ${currentYear}`">Tahun {{ currentYear }}</option>
-              </select>
-            </div>
-            <div class="lg:col-span-2 flex gap-2">
-              <button
-                @click="resetFilters"
-                class="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 text-sm font-bold transition-colors"
-              >
-                Reset
-              </button>
-              <button
-                @click="handleExport"
-                class="flex-1 px-4 py-2 bg-[#2F6B3F] border border-[#2F6B3F] text-white text-sm font-bold hover:bg-[#245230] transition-colors flex items-center justify-center gap-2"
-              >
-                Export
-              </button>
+                <svg
+                  class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
+              </div>
+              <div class="lg:col-span-2">
+                <select
+                  v-model="filterJenis"
+                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                >
+                  <option value="">Semua Jenis</option>
+                  <option
+                    v-for="(label, type) in paymentTypeOptions"
+                    :key="type"
+                    :value="type"
+                  >
+                    {{ label }}
+                  </option>
+                </select>
+              </div>
+              <div class="lg:col-span-2">
+                <select
+                  v-model="filterStatus"
+                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                >
+                  <option value="">Semua Status</option>
+                  <option value="Diproses">Diproses</option>
+                  <option value="Berhasil">Berhasil</option>
+                  <option value="Gagal">Gagal</option>
+                  <option value="Dibatalkan">Dibatalkan</option>
+                </select>
+              </div>
+              <div class="lg:col-span-2">
+                <select
+                  v-model="filterPeriode"
+                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                >
+                  <option value="">Semua Periode</option>
+                  <option value="Bulan Ini">Bulan Ini</option>
+                  <option value="3 Bulan Terakhir">3 Bulan Terakhir</option>
+                  <option :value="`Tahun ${currentYear}`">Tahun {{ currentYear }}</option>
+                </select>
+              </div>
+              <div class="lg:col-span-2">
+                <button
+                  @click="resetFilters"
+                  class="w-full app-button app-button--secondary"
+                >
+                  Reset
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div
-          v-if="error"
-          class="flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-        >
-          <span>{{ error }}</span>
-          <button type="button" class="font-bold hover:underline" @click="loadData">Coba lagi</button>
-        </div>
+          <div
+            v-if="error"
+            class="mx-6 mt-4 flex items-center justify-between gap-3 border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          >
+            <span>{{ error }}</span>
+            <button type="button" class="app-button app-button--secondary app-button--small" @click="loadData">Coba lagi</button>
+          </div>
 
-        <!-- Main Table -->
-        <div class="bg-white border border-gray-200 overflow-hidden">
+          <!-- Main Table -->
           <div class="overflow-x-auto hidden md:block">
-            <table class="w-full text-left text-sm whitespace-nowrap">
+            <table class="w-full text-left text-sm whitespace-nowrap app-card-table">
               <thead>
                 <tr
                   class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50"
@@ -265,7 +127,7 @@
                   </td>
                   <td class="px-5 py-4">
                     <span
-                      class="px-2 py-1 text-[10px] font-bold uppercase tracking-widest border bg-gray-50 text-gray-600 border-gray-200 inline-block"
+                      class="status-badge status-badge--green"
                     >
                       {{ pay.jenis_pembayaran }}
                     </span>
@@ -287,7 +149,7 @@
                   <td class="px-5 py-4 text-center">
                     <button
                       @click="openDetail(pay)"
-                      class="text-xs font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-100 transition-colors"
+                      class="app-button app-button--secondary app-button--small"
                     >
                       Detail
                     </button>
@@ -345,7 +207,7 @@
               </div>
               <button
                 @click="openDetail(pay)"
-                class="w-full mt-3 text-xs font-bold text-gray-600 border border-gray-300 px-3 py-2 hover:bg-gray-100 transition-colors"
+                class="w-full mt-3 app-button app-button--secondary"
               >
                 Lihat Detail
               </button>
@@ -368,7 +230,7 @@
             label="pembayaran"
             @change="goToPaymentPage"
           />
-        </div>
+        </section>
       </div>
     </div>
 
@@ -386,7 +248,7 @@
           </h3>
           <button
             @click="closeDetail"
-            class="text-gray-400 hover:text-gray-600 transition-colors focus:outline-none"
+            class="app-icon-button"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -460,7 +322,7 @@
                   :href="selectedPayment.pembayaran_file_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-xs font-bold text-[#2F6B3F] border border-[#2F6B3F]/30 px-3 py-1.5 hover:bg-[#2F6B3F]/5 transition-colors inline-flex items-center gap-2"
+                  class="app-button app-button--secondary app-button--small"
                 >
                   Lihat Bukti Pembayaran PDF
                 </a>
@@ -509,7 +371,7 @@
                   :href="selectedPayment.invoice_file_url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-xs font-bold text-gray-600 border border-gray-300 px-3 py-1.5 hover:bg-gray-100 transition-colors flex items-center gap-2"
+                  class="app-button app-button--secondary app-button--small"
                 >
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
@@ -615,7 +477,7 @@
         <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end gap-3">
           <button
             @click="closeDetail"
-            class="text-xs font-bold text-gray-600 border border-gray-300 px-4 py-2 hover:bg-gray-100 transition-colors"
+            class="app-button app-button--secondary"
           >
             Tutup Detail
           </button>
@@ -623,23 +485,14 @@
       </div>
     </div>
 
-    <!-- Alert Modal Export -->
-    <AppAlertModal
-      :show="alertExport"
-      type="success"
-      title="Export Riwayat Pembayaran"
-      message="Riwayat pembayaran berhasil disiapkan untuk diekspor."
-      confirmText="Unduh Dokumen"
-      @confirm="closeExportModal"
-      @close="closeExportModal"
-    />
   </Biro2Layout>
 </template>
 
 <script setup>
+import { statusBadgeClass } from '@/utils/statusStyle'
+
 import { computed, onMounted, ref, watch } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
-import AppAlertModal from '../../components/AppAlertModal.vue'
 import AppPagination from '../../components/common/AppPagination.vue'
 import { usePaymentHistoryStore } from '../../stores/payment-history.store'
 
@@ -647,10 +500,12 @@ const store = usePaymentHistoryStore()
 const payments = computed(() => store.items)
 const loading = computed(() => store.loading)
 const error = computed(() => store.error)
-const totalPembayaran = computed(() => store.summary?.total_pembayaran ?? 0)
-const totalNominal = computed(() => compactNominal(store.summary?.total_nominal_value ?? 0))
-const totalDP = computed(() => store.summary?.pembayaran_dp ?? 0)
-const totalPelunasan = computed(() => store.summary?.pelunasan ?? 0)
+const paymentTypeOptions = computed(() => {
+  const availableTypes = store.meta?.types ?? {}
+  return Object.fromEntries(
+    Object.entries(availableTypes).filter(([type]) => type === 'dp' || type === 'pelunasan'),
+  )
+})
 
 // State Filter
 const searchQuery = ref('')
@@ -681,8 +536,6 @@ const pagination = computed(() => {
   }
 })
 
-const backendType = (value) => (value.startsWith('DP') ? 'dp' : value)
-
 const backendPeriod = (value) => {
   if (value === 'Bulan Ini') return 'bulan_ini'
   if (value === '3 Bulan Terakhir') return '3_bulan_terakhir'
@@ -695,7 +548,7 @@ const backendPeriod = (value) => {
 const loadData = async () => {
   await store.fetchAll({
     q: searchQuery.value.trim(),
-    jenis: filterJenis.value ? backendType(filterJenis.value) : undefined,
+    jenis: filterJenis.value || undefined,
     status: filterStatus.value || undefined,
     periode: backendPeriod(filterPeriode.value),
     page: currentPage.value,
@@ -728,7 +581,6 @@ const goToPaymentPage = async (page) => {
 // Modal State
 const showDetail = ref(false)
 const selectedPayment = ref(null)
-const alertExport = ref(false)
 
 const openDetail = (payment) => {
   selectedPayment.value = payment
@@ -740,23 +592,8 @@ const closeDetail = () => {
   selectedPayment.value = null
 }
 
-const handleExport = () => {
-  alertExport.value = true
-}
-
-const closeExportModal = () => {
-  alertExport.value = false
-}
-
 // Helpers
-const statusClass = (s) =>
-  ({
-    Menunggu: 'bg-gray-50 text-gray-600 border-gray-200',
-    Berhasil: 'bg-green-50 text-green-700 border-green-200',
-    Diproses: 'bg-amber-50 text-amber-700 border-amber-200',
-    Gagal: 'bg-rose-50 text-rose-700 border-rose-200',
-    Dibatalkan: 'bg-slate-50 text-slate-600 border-slate-200',
-  })[s] || 'bg-gray-50 text-gray-600 border-gray-200'
+const statusClass = (status) => statusBadgeClass(status)
 
 const historyEventVerb = (status) =>
   ({
@@ -766,23 +603,6 @@ const historyEventVerb = (status) =>
     Gagal: 'gagal',
     Dibatalkan: 'dibatalkan',
   })[status] || status
-
-const compactNominal = (amount) => {
-  const units = [
-    [1_000_000_000, 'B'],
-    [1_000_000, 'M'],
-    [1_000, 'K'],
-  ]
-
-  for (const [threshold, suffix] of units) {
-    if (amount >= threshold) {
-      const value = amount / threshold
-      return `${Number(value.toFixed(value >= 100 ? 0 : 1))}${suffix}`
-    }
-  }
-
-  return String(amount)
-}
 
 onMounted(loadData)
 </script>

@@ -2,10 +2,10 @@
   <div class="space-y-6">
     <!-- Active Requests Grid (Cards on mobile, table on desktop) -->
     <div
-      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden"
+      class="bg-white rounded-sm border border-gray-200 shadow-sm overflow-hidden app-card"
       aria-labelledby="unit-pemohon-status-title"
     >
-      <div class="border-b border-gray-200 bg-white px-6 py-4">
+      <div class="border-b border-gray-200 bg-white px-6 py-4 app-card-header">
         <h2
           id="unit-pemohon-status-title"
           class="text-xs font-bold uppercase tracking-[0.2em] text-gray-800"
@@ -14,7 +14,7 @@
         </h2>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 border-b border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[minmax(18rem,1fr)_14rem_14rem_auto]">
+      <div class="grid grid-cols-1 gap-3 border-b border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[minmax(18rem,1fr)_14rem_14rem_auto] app-card-toolbar">
         <div class="relative sm:col-span-2 lg:col-span-1">
           <input
             v-model="searchQuery"
@@ -48,7 +48,7 @@
         <button
           v-if="searchQuery || filterStatus || filterPeriod"
           type="button"
-          class="rounded-sm border border-gray-300 bg-white px-4 py-2 text-xs font-bold uppercase tracking-widest text-gray-600 transition-colors hover:bg-gray-100 sm:col-span-2 lg:col-span-1"
+          class="sm:col-span-2 lg:col-span-1 app-button app-button--secondary"
           @click="resetFilters"
         >
           Reset
@@ -57,7 +57,7 @@
 
       <!-- Desktop Table View -->
       <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-left border-collapse min-w-[800px]">
+        <table class="w-full text-left border-collapse min-w-[800px] app-card-table">
           <thead>
             <tr class="bg-gray-50 text-gray-500 text-xs font-bold uppercase tracking-widest border-b border-gray-100">
               <th class="px-6 py-4">ID Pengajuan</th>
@@ -87,13 +87,13 @@
               <td class="px-6 py-4 text-right font-medium text-gray-800">Rp {{ item.estimasi.toLocaleString('id-ID') }}</td>
               <td class="px-6 py-4 text-center">
                 <div class="flex justify-center gap-2">
-                  <button @click="openDetail(item)" class="text-gray-600 border border-gray-300 font-bold text-xs px-3 py-1.5 rounded-sm hover:bg-gray-100 transition-colors">
+                  <button @click="openDetail(item)" class="app-button app-button--secondary app-button--small">
                     Detail
                   </button>
                   <button
                     v-if="canRevise(item)"
                     @click="openRevision(item)"
-                    class="border border-amber-200 bg-white px-3 py-1.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-50"
+                    class="app-button app-button--warning app-button--small"
                   >
                     Revisi
                   </button>
@@ -154,6 +154,8 @@
 </template>
 
 <script setup>
+import { statusBadgeClass, statusDotClass } from '@/utils/statusStyle'
+
 import { ref, computed, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRoute, useRouter } from 'vue-router';
@@ -261,7 +263,8 @@ const closeDetail = () => {
   document.body.style.overflow = '';
 };
 
-const canRevise = (item) => item?.status_code === 'revisi_unit_pemohon';
+const canRevise = (item) => item?.status_code === 'revisi_unit_pemohon'
+  && item?.can_revise !== false;
 
 const openRevision = (item) => {
   if (!canRevise(item)) return;
@@ -277,26 +280,12 @@ const openRevision = (item) => {
   router.push({ name: 'UnitPemohonAjukanPengadaan', query });
 };
 
-const getStatusClass = (status) => {
-  if (status.includes('Menunggu Verifikasi') || status.includes('Pending')) return 'bg-amber-50 text-amber-800 border-amber-200';
-  if (status === 'Disetujui' || status === 'Selesai') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-  if (status === 'Revisi Diminta' || status === 'Ditolak') return 'bg-rose-50 text-rose-800 border-rose-200';
-  if (status === 'Diproses Pembelian' || status === 'Menunggu Pembayaran') return 'bg-blue-50 text-blue-800 border-blue-200';
-  if (status === 'Siap Distribusi' || status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
-  return 'bg-gray-50 text-gray-800 border-gray-200';
-};
+const getStatusClass = (status) => statusBadgeClass(status);
 
 const getStatusBorderStyle = (status) => {
   return ''; // Handled in getStatusClass
 };
 
-const getStatusDotClass = (status) => {
-  if (status.includes('Menunggu Verifikasi') || status.includes('Pending')) return 'bg-amber-500';
-  if (status === 'Disetujui' || status === 'Selesai') return 'bg-emerald-500';
-  if (status === 'Revisi Diminta' || status === 'Ditolak') return 'bg-rose-500';
-  if (status === 'Diproses Pembelian' || status === 'Menunggu Pembayaran') return 'bg-blue-500';
-  if (status === 'Siap Distribusi' || status === 'Dikirim' || status === 'Sedang Dalam Proses Distribusi') return 'bg-indigo-500';
-  return 'bg-slate-500';
-};
+const getStatusDotClass = (status) => statusDotClass(status);
 
 </script>
