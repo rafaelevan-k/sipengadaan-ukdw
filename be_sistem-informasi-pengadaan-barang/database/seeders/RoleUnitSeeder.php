@@ -45,7 +45,7 @@ class RoleUnitSeeder extends Seeder
     public function run(): void
     {
         foreach (self::definitions() as $definition) {
-            Role::query()->updateOrCreate(
+            Role::query()->firstOrCreate(
                 ['kode_unit' => $definition['kode_unit']],
                 [
                     'role_name' => $definition['nama_unit'],

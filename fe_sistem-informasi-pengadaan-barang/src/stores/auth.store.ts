@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { ApiError, getJson, postJson } from '@/services/api'
+import { ApiError, getJson, postJson, putJson } from '@/services/api'
 
 export type RoleCode =
+  | 'super_admin'
   | 'kepala_biro_2'
   | 'unit_logistik_inventaris'
   | 'unit_kasir'
@@ -20,6 +21,7 @@ export interface AuthenticatedUser {
   role_code: RoleCode | string | null
   permissions: string[]
   home_path: string
+  password_reset_required?: boolean
   has_signature?: boolean
   signature_url?: string | null
   signature_updated_at?: string | null
@@ -38,7 +40,13 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => user.value !== null)
   const roleCode = computed(() => user.value?.role_code ?? null)
-  const homePath = computed(() => user.value?.home_path ?? '/login')
+  const homePath = computed(() =>
+    user.value?.password_reset_required
+      ? '/auth/ganti-kata-sandi'
+      : roleCode.value === 'super_admin'
+        ? '/super-admin/kontrol-akun'
+        : (user.value?.home_path ?? '/login'),
+  )
 
   const fetchMe = async (): Promise<boolean> => {
     if (initialized.value) {
@@ -117,9 +125,32 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  const changePassword = async (password: string, confirmation: string): Promise<void> => {
+    loading.value = true
+    error.value = null
+    try {
+      const response = await putJson<AuthResponse>('/api/v1/auth/password', {
+        password,
+        password_confirmation: confirmation,
+      })
+      user.value = response.data
+      initialized.value = true
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Kata sandi gagal diperbarui.'
+      throw cause
+    } finally {
+      loading.value = false
+    }
+  }
+
   const canAccess = (allowedRoles: string[]): boolean => {
     if (!roleCode.value) {
       return false
+    }
+
+    // Super Admin is a separate account/unit management role, not a procurement administrator.
+    if (allowedRoles.includes('super_admin')) {
+      return allowedRoles.includes(roleCode.value)
     }
 
     return roleCode.value === 'admin' || allowedRoles.includes(roleCode.value)
@@ -137,6 +168,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     register,
     logout,
+    changePassword,
     canAccess,
   }
 })

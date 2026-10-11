@@ -20,7 +20,7 @@ class UpdatePasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['required', 'string', 'max:72'],
+            'current_password' => [$this->user()?->password_reset_required ? 'nullable' : 'required', 'string', 'max:72'],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
         ];
     }
@@ -28,6 +28,9 @@ class UpdatePasswordRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            if ($this->user()?->password_reset_required) {
+                return;
+            }
             if ($validator->errors()->has('current_password')) {
                 return;
             }

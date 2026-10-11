@@ -22,7 +22,7 @@ class EnsureUserHasRole
 
         $roleCode = $role->code();
 
-        if ($roleCode === Role::ADMIN || in_array($roleCode, $allowedRoles, true)) {
+        if (in_array($roleCode, $allowedRoles, true) || ($roleCode === Role::ADMIN && ! in_array(Role::SUPER_ADMIN, $allowedRoles, true))) {
             return $next($request);
         }
 

@@ -1,5 +1,5 @@
 <template>
-  <Biro2Layout>
+  <component :is="auth.roleCode === 'super_admin' ? SuperAdminLayout : Biro2Layout">
     <div class="bg-gray-50 min-h-full flex items-center justify-center p-8">
       <div class="bg-white border border-gray-200 shadow-sm max-w-md w-full p-8 text-center">
         <div
@@ -20,16 +20,20 @@
         </p>
 
         <button
-          @click="$router.back()"
-          class="text-sm font-bold text-white bg-[#2F6B3F] hover:bg-[#245230] px-6 py-2.5 transition-colors inline-block"
+          @click="$router.replace(auth.homePath)"
+          class="app-button app-button--primary"
         >
-          Kembali ke Halaman Sebelumnya
+          Kembali ke Halaman Utama
         </button>
       </div>
     </div>
-  </Biro2Layout>
+  </component>
 </template>
 
 <script setup>
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
+import SuperAdminLayout from '@/components/Layouts/SuperAdmin/SuperAdminLayout.vue'
+import { useAuthStore } from '@/stores/auth.store'
+
+const auth = useAuthStore()
 </script>

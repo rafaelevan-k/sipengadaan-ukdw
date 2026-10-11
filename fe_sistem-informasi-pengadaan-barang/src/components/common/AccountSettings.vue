@@ -72,9 +72,9 @@
             : 'mx-auto max-w-[1240px] space-y-6 px-5 py-6 sm:px-7 lg:px-8 lg:py-8'
       "
     >
-      <section v-if="!props.passwordOnly" class="border border-gray-200 bg-white">
-        <div class="border-b border-gray-100 px-5 py-4 lg:px-6">
-          <p class="text-xs font-bold uppercase tracking-widest text-gray-800">
+      <section v-if="!props.passwordOnly" class="border border-gray-200 bg-white app-card">
+        <div class="app-card-header">
+          <p class="app-card-title">
             Pengaturan Tanda Tangan
           </p>
           <p class="mt-1 text-xs leading-relaxed text-gray-500">
@@ -210,7 +210,7 @@
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  class="inline-flex items-center gap-2 border border-[#cddbcf] bg-white px-3 py-2 text-xs font-bold text-[#315f3d] transition-colors hover:bg-[#eff6f0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f6b3f]/35"
+                  class="app-button app-button--secondary"
                   @click="signatureInput?.click()"
                 >
                   <svg
@@ -232,7 +232,7 @@
                 <button
                   type="button"
                   :disabled="!hasSignatureDraft || loadingSignatureFile"
-                  class="inline-flex items-center gap-2 border border-transparent px-3 py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-45"
+                  class="app-button app-button--secondary"
                   @click="clearSignatureDraft"
                 >
                   Bersihkan bidang
@@ -255,7 +255,7 @@
                 v-if="hasSavedSignature"
                 type="button"
                 :disabled="deletingSignature || savingSignature"
-                class="w-fit text-xs font-semibold text-rose-600 transition-colors hover:text-rose-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                class="w-fit app-button app-button--danger"
                 @click="removeSignature"
               >
                 {{ deletingSignature ? 'Menghapus...' : 'Hapus tanda tangan tersimpan' }}
@@ -264,7 +264,7 @@
               <button
                 type="submit"
                 :disabled="!hasSignatureDraft || savingSignature || loadingSignatureFile"
-                class="inline-flex items-center justify-center gap-2 bg-[#2f6b3f] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#255833] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f6b3f]/35 disabled:cursor-not-allowed disabled:opacity-50"
+                class="app-button app-button--primary"
               >
                 <svg
                   v-if="savingSignature"
@@ -294,15 +294,9 @@
         </div>
       </section>
 
-      <section
-        :class="
-          props.edgeLayout
-            ? 'overflow-hidden rounded-sm border border-gray-200 bg-white shadow-sm'
-            : 'border border-gray-200 bg-white'
-        "
-      >
-        <div class="border-b border-gray-100 px-5 py-4 lg:px-6">
-          <p class="text-xs font-bold uppercase tracking-widest text-gray-800">
+      <section class="app-card">
+        <div class="app-card-header">
+          <p class="app-card-title">
             Reset Kata Sandi
           </p>
           <p class="mt-1 text-xs leading-relaxed text-gray-500">
@@ -327,7 +321,7 @@
                   />
                   <button
                     type="button"
-                    class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-[#2f6b3f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f6b3f]/35"
+                    class="absolute inset-y-0 right-0 w-10 app-input-button"
                     :aria-label="
                       passwordVisible.current
                         ? 'Sembunyikan kata sandi saat ini'
@@ -383,7 +377,7 @@
                   />
                   <button
                     type="button"
-                    class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-[#2f6b3f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f6b3f]/35"
+                    class="absolute inset-y-0 right-0 w-10 app-input-button"
                     :aria-label="
                       passwordVisible.new
                         ? 'Sembunyikan kata sandi baru'
@@ -441,7 +435,7 @@
                   />
                   <button
                     type="button"
-                    class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-[#2f6b3f] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f6b3f]/35"
+                    class="absolute inset-y-0 right-0 w-10 app-input-button"
                     :aria-label="
                       passwordVisible.confirmation
                         ? 'Sembunyikan konfirmasi kata sandi'
@@ -540,7 +534,7 @@
             <button
               type="submit"
               :disabled="!canSavePassword || savingPassword"
-              class="inline-flex shrink-0 items-center justify-center gap-2 bg-[#315f3d] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#274e31] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f6b3f]/35 disabled:cursor-not-allowed disabled:opacity-50"
+              class="shrink-0 app-button app-button--primary"
             >
               <svg
                 v-if="savingPassword"
@@ -923,7 +917,7 @@ const removeSignature = async (): Promise<void> => {
       'Tanda tangan tersimpan akan dihapus dari akun ini. Anda dapat mengatur tanda tangan baru kapan saja.',
     confirmText: 'Hapus tanda tangan',
     cancelText: 'Batal',
-    confirmButtonClass: 'bg-rose-600 text-white hover:bg-rose-700 focus:ring-rose-600',
+    confirmButtonClass: 'app-button--danger',
   })
   if (!confirmed) return
 

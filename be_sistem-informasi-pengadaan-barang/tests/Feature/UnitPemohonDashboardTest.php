@@ -11,8 +11,10 @@ use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
 use Carbon\Carbon;
-use Database\Seeders\KepalaBiro2DemoSeeder;
+use Database\Seeders\AuthenticationDemoSeeder;
+use Database\Seeders\ProcurementFlowSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class UnitPemohonDashboardTest extends TestCase
@@ -124,15 +126,18 @@ class UnitPemohonDashboardTest extends TestCase
     public function test_it_uses_the_seeded_fti_account_when_authentication_is_not_available(): void
     {
         Carbon::setTestNow('2035-08-25 09:00:00');
-        $this->seed(KepalaBiro2DemoSeeder::class);
+        Storage::fake('public');
+        Storage::fake('local');
+        $this->seed(AuthenticationDemoSeeder::class);
+        $this->seed(ProcurementFlowSeeder::class);
 
         $this->getJson('/api/v1/dashboard/unit-pemohon')
             ->assertOk()
             ->assertJsonPath('data.profile.unit', 'Fakultas Teknologi Informasi')
-            ->assertJsonPath('data.summary.pengajuan_aktif', 2)
-            ->assertJsonPath('data.summary.menunggu_verifikasi', 2)
-            ->assertJsonPath('data.summary.total_pengajuan', 3)
-            ->assertJsonCount(3, 'data.recent_requests');
+            ->assertJsonPath('data.summary.pengajuan_aktif', 4)
+            ->assertJsonPath('data.summary.menunggu_verifikasi', 1)
+            ->assertJsonPath('data.summary.total_pengajuan', 4)
+            ->assertJsonCount(4, 'data.recent_requests');
     }
 
     private function createUser(string $name, string $email): User

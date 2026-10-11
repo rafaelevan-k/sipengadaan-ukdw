@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountSessionIsCurrent;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->appendToGroup('web', EnsureAccountSessionIsCurrent::class);
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
         ]);

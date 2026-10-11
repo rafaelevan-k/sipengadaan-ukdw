@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Identity\UnitPemohonIdentityService;
+use App\Services\Identity\UnitProcurementAccessService;
 use Carbon\CarbonInterface;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,6 +69,7 @@ class DistributionMonitoringService
     public function __construct(
         private readonly UnitPemohonIdentityService $identity,
         private readonly AuditLogService $auditLog,
+        private readonly UnitProcurementAccessService $access,
     ) {}
 
     /**
@@ -91,7 +93,7 @@ class DistributionMonitoringService
         $rows = $query
             ->forPage($pagination['current_page'], $limit)
             ->get()
-            ->map(fn (DistribusiBarang $distribution): array => $this->distributionRow($distribution));
+            ->map(fn (DistribusiBarang $distribution): array => $this->distributionRow($distribution, $user));
 
         return [
             'items' => $rows->values()->all(),
@@ -107,7 +109,7 @@ class DistributionMonitoringService
                 'total' => $total,
                 'limit' => $limit,
                 'pagination' => $pagination,
-                'scope' => $user ? 'saya' : 'semua',
+                'scope' => $user ? $this->access->scopeName($user) : 'semua',
                 'statuses' => self::STATUS_LABELS,
                 'generated_at' => now()->toIso8601String(),
             ],
@@ -183,7 +185,7 @@ class DistributionMonitoringService
                 'pembelian.permohonanPengadaan.detailBarangPengadaan',
             ]);
 
-            return $this->distributionRow($distribution);
+            return $this->distributionRow($distribution, $user);
         });
     }
 
@@ -197,8 +199,7 @@ class DistributionMonitoringService
                 ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI));
 
         if ($user !== null) {
-            $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $request
-                ->where('user_id', $user->user_id));
+            $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $this->access->constrain($request, $user));
             $query->whereIn(
                 'distribusi_status',
                 $this->statusVariants(self::STATUS_TERLIHAT_UNIT_PEMOHON)
@@ -240,8 +241,7 @@ class DistributionMonitoringService
             ->orderByDesc('distribusi_id');
 
         if ($user !== null) {
-            $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $request
-                ->where('user_id', $user->user_id));
+            $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $this->access->constrain($request, $user));
             $query->whereIn(
                 'distribusi_status',
                 $this->statusVariants(self::STATUS_TERLIHAT_UNIT_PEMOHON)
@@ -268,7 +268,7 @@ class DistributionMonitoringService
     /**
      * @return array<string, mixed>
      */
-    private function distributionRow(DistribusiBarang $distribution): array
+    private function distributionRow(DistribusiBarang $distribution, ?User $viewer = null): array
     {
         $purchase = $distribution->pembelian;
         $request = $purchase?->permohonanPengadaan;
@@ -297,6 +297,10 @@ class DistributionMonitoringService
                 ?? ucfirst(str_replace('_', ' ', $status)),
             'statusCode' => $status,
             'active' => in_array($status, self::STATUS_AKTIF, true),
+            'can_confirm_receipt' => $viewer !== null
+                && (int) $request?->user_id === (int) $viewer->user_id
+                && in_array($status, ['dikirim', 'sedang_dalam_proses_distribusi'], true)
+                && $this->normalisePurchaseStatus($purchase?->pembelian_status) === 'selesai',
             'can_update_status' => $status === 'siap_distribusi'
                 && $this->normalisePurchaseStatus($purchase?->pembelian_status) === 'selesai',
             'supplier_id' => $purchase?->supplier_id,
@@ -475,8 +479,7 @@ class DistributionMonitoringService
             ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI)
             ->whereDoesntHave('distribusiBarang')
             ->get(['pembelian_id'])
-            ->each(fn (Pembelian $purchase): ?DistribusiBarang =>
-                $this->ensureCompletedPurchaseDistribution($purchase));
+            ->each(fn (Pembelian $purchase): ?DistribusiBarang => $this->ensureCompletedPurchaseDistribution($purchase));
     }
 
     /**

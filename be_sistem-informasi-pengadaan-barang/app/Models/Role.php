@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 
 class Role extends Model
 {
+    public const SUPER_ADMIN = 'super_admin';
+
     public const KEPALA_BIRO_2 = 'kepala_biro_2';
 
     public const UNIT_LOGISTIK_INVENTARIS = 'unit_logistik_inventaris';
@@ -28,6 +30,7 @@ class Role extends Model
      * @var array<string, string>
      */
     private const DISPLAY_NAMES = [
+        self::SUPER_ADMIN => 'Super Admin',
         self::KEPALA_BIRO_2 => 'Kepala Biro 2',
         self::UNIT_LOGISTIK_INVENTARIS => 'Unit Logistik & Inventaris',
         self::UNIT_KASIR => 'Unit Kasir',
@@ -41,6 +44,11 @@ class Role extends Model
      * @var array<string, array<int, string>>
      */
     private const PERMISSIONS = [
+        self::SUPER_ADMIN => [
+            'account.view',
+            'account.password.reset',
+            'unit.manage',
+        ],
         self::KEPALA_BIRO_2 => [
             'dashboard.biro2.view',
             'procurement.incoming.view',
@@ -125,12 +133,46 @@ class Role extends Model
         return [
             'urutan' => 'integer',
             'aktif' => 'boolean',
+            'unit_aliases' => 'array',
+            'merged_into_id' => 'integer',
         ];
     }
 
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'role_id', 'role_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Role $role): void {
+            $role->access_code ??= $role->code();
+        });
+    }
+
+    /** @return array<int, string> */
+    public function unitValues(): array
+    {
+        return array_values(array_unique(array_filter([
+            $this->kode_unit,
+            $this->role_name,
+            ...($this->unit_aliases ?? []),
+        ])));
+    }
+
+    public static function resolveUnit(?string $value, bool $includeMerged = false): ?self
+    {
+        $key = mb_strtolower(trim((string) $value));
+        if ($key === '') {
+            return null;
+        }
+        $unit = static::query()->unit()->get()->first(fn (self $unit): bool => in_array($key, array_map(fn (string $alias): string => mb_strtolower(trim($alias)), $unit->unitValues()), true)
+        );
+        if (! $includeMerged && $unit?->merged_into_id !== null) {
+            return static::query()->unit()->aktif()->find($unit->merged_into_id);
+        }
+
+        return $includeMerged || $unit?->aktif ? $unit : null;
     }
 
     public function scopeUnit(Builder $query): Builder
@@ -156,18 +198,14 @@ class Role extends Model
             return null;
         }
 
-        return self::query()
-            ->unit()
-            ->aktif()
-            ->where(static function (Builder $query) use ($value): void {
-                $query->where('kode_unit', $value)
-                    ->orWhere('role_name', $value);
-            })
-            ->value('role_name');
+        return self::resolveUnit($value, true)?->role_name;
     }
 
     public function code(): string
     {
+        if (filled($this->access_code)) {
+            return $this->access_code;
+        }
         $name = strtolower(trim((string) $this->role_name));
         $name = str_replace(['_', '-'], ' ', $name);
         $name = preg_replace('/\s+/', ' ', $name) ?: $name;
@@ -175,6 +213,7 @@ class Role extends Model
         $name = preg_replace('/\s+/', ' ', $name) ?: $name;
 
         return match ($name) {
+            'super admin', 'superadmin', 'super administrator' => self::SUPER_ADMIN,
             'admin', 'administrator' => self::ADMIN,
             'kepala', 'kepala biro', 'kepala biro 2' => self::KEPALA_BIRO_2,
             'logistik', 'unit logistik', 'unit logistik inventaris',

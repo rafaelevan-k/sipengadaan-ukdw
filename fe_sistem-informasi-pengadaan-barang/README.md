@@ -1,5 +1,7 @@
 # fe_sistem-informasi-pengadaan-barang
 
+Frontend role Super Admin: [panduan demo dan kontrak API](docs/super-admin.md). Jalankan `npm run dev` lalu buka `/super-admin/demo` untuk mencoba kontrol akun dan unit tanpa backend baru.
+
 This template should help get you started developing with Vue 3 in Vite.
 
 ## Recommended IDE Setup

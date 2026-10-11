@@ -5,6 +5,7 @@ namespace App\Services\Dashboard;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Services\Identity\UnitPemohonIdentityService;
+use App\Services\Identity\UnitProcurementAccessService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -31,6 +32,7 @@ class UnitPemohonDashboardService
 
     public function __construct(
         private readonly UnitPemohonIdentityService $identity,
+        private readonly UnitProcurementAccessService $access,
     ) {}
 
     /**
@@ -64,8 +66,7 @@ class UnitPemohonDashboardService
      */
     private function loadRequests(User $user): Collection
     {
-        return PermohonanPengadaan::query()
-            ->where('user_id', $user->user_id)
+        return $this->access->constrain(PermohonanPengadaan::query(), $user)
             ->with([
                 'user',
                 'detailBarangPengadaan',

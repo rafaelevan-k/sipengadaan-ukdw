@@ -118,6 +118,15 @@ class ProcurementHistoryApiTest extends TestCase
             ->assertJsonPath('meta.pagination.total', 1)
             ->assertJsonPath('meta.pagination.per_page', 1);
 
+        $this->assertSame(
+            ['lainnya', 'peralatan_ti'],
+            collect($response->json('meta.filters.categories'))->pluck('value')->all()
+        );
+        $this->assertSame(
+            ['selesai', 'ditolak'],
+            collect($response->json('meta.filters.statuses'))->pluck('value')->all()
+        );
+
         $this->assertNotSame($rejected->permohonan_id, $response->json('data.0.permohonan_id'));
         $this->assertNotSame($active->permohonan_id, $response->json('data.0.permohonan_id'));
 

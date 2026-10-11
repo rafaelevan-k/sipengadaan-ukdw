@@ -584,7 +584,7 @@ class AuthenticationApiTest extends TestCase
     {
         Storage::fake('local');
         $head = $this->createAccount(Role::KEPALA_BIRO_2, 'Kepala Signature', '9100000022');
-        $requester = $this->createAccount(Role::UNIT_PEMOHON, 'Pemohon Signature', '9100000023');
+        $nonSignatory = $this->createAccount(Role::UNIT_KASIR, 'Kasir Signature', '9100000023');
 
         $uploaded = $this->actingAs($head)
             ->post('/api/v1/auth/signature', [
@@ -622,14 +622,14 @@ class AuthenticationApiTest extends TestCase
         $this->assertNull($head->fresh()->tanda_tangan_file);
         Storage::disk('local')->assertMissing($newPath);
 
-        $this->actingAs($requester)
+        $this->actingAs($nonSignatory)
             ->post('/api/v1/auth/signature', [
                 'signature' => UploadedFile::fake()->image('tidak-diizinkan.png', 420, 180),
             ])
             ->assertForbidden();
     }
 
-    public function test_authorized_signatories_can_reset_their_password_after_verification(): void
+    public function test_authenticated_accounts_can_change_their_password_after_verification(): void
     {
         $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Password', '9100000024');
         $requester = $this->createAccount(Role::UNIT_PEMOHON, 'Pemohon Password', '9100000025');
@@ -654,13 +654,15 @@ class AuthenticationApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['current_password']);
 
+        Auth::guard('web')->logout();
+        $this->flushSession();
         $this->actingAs($requester)
             ->putJson('/api/v1/auth/password', [
                 'current_password' => 'password',
                 'password' => 'password-baru-pemohon',
                 'password_confirmation' => 'password-baru-pemohon',
             ])
-            ->assertForbidden();
+            ->assertOk();
     }
 
     private function createAccount(

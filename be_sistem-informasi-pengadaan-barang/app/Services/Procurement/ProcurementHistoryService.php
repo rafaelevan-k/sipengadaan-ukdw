@@ -5,7 +5,6 @@ namespace App\Services\Procurement;
 use App\Models\ApprovalPengadaan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
-use App\Models\Supplier;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,17 +13,6 @@ use Illuminate\Support\Collection;
 class ProcurementHistoryService
 {
     private const DEFAULT_PER_PAGE = 5;
-
-    /**
-     * @var array<string, string>
-     */
-    private const CATEGORY_LABELS = [
-        'peralatan_ti' => 'Peralatan TI',
-        'perlengkapan_lab' => 'Perlengkapan Lab',
-        'atk' => 'ATK',
-        'perabotan' => 'Perabotan',
-        'infrastruktur' => 'Infrastruktur',
-    ];
 
     /**
      * @var array<string, string>
@@ -42,6 +30,7 @@ class ProcurementHistoryService
      */
     public function daftar(array $filters = []): array
     {
+        $filterOptions = $this->availableHistoryOptions();
         $page = max((int) ($filters['page'] ?? 1), 1);
         $perPage = min(max((int) ($filters['per_page'] ?? self::DEFAULT_PER_PAGE), 1), 100);
         $year = $this->nullableYear($filters['tahun'] ?? null);
@@ -90,14 +79,8 @@ class ProcurementHistoryService
                 'summary' => $this->summary($rows),
                 'filters' => [
                     'years' => $this->availableYears(),
-                    'categories' => $this->availableCategories(),
-                    'statuses' => collect(self::STATUS_LABELS)
-                        ->map(fn (string $label, string $value): array => [
-                            'value' => $value,
-                            'label' => $label,
-                        ])
-                        ->values()
-                        ->all(),
+                    'categories' => $filterOptions['categories'],
+                    'statuses' => $filterOptions['statuses'],
                 ],
                 'pagination' => [
                     'current_page' => $page,
@@ -207,7 +190,8 @@ class ProcurementHistoryService
                 ->orWhereHas('user', fn (Builder $user): Builder => $user
                     ->where('email', 'like', "%{$search}%"))
                 ->orWhereHas('detailBarangPengadaan', fn (Builder $detail): Builder => $detail
-                    ->where('nama_barang', 'like', "%{$search}%"))
+                    ->where('nama_barang', 'like', "%{$search}%")
+                    ->orWhere('vendor_rekomendasi_user', 'like', "%{$search}%"))
                 ->orWhereHas('pembelian.supplier', fn (Builder $supplier): Builder => $supplier
                     ->where('supplier_name', 'like', "%{$search}%")
                     ->orWhere('jenis_barang', 'like', "%{$search}%"));
@@ -250,6 +234,9 @@ class ProcurementHistoryService
             ->sortByDesc(fn (Pembelian $purchase): int => $this->dateTimestamp($purchase->tgl_pesan))
             ->values();
         $primaryPurchase = $purchases->first();
+        $selectedSupplier = $primaryPurchase?->supplier?->supplier_name;
+        $recommendedSupplier = $this->recommendedSupplierLabel($details);
+        $supplierName = $selectedSupplier ?: $recommendedSupplier;
         $invoices = $purchases->flatMap(fn (Pembelian $purchase): Collection => $purchase->invoice);
         $distributions = $purchases->flatMap(fn (Pembelian $purchase): Collection => $purchase->distribusiBarang);
         $payments = $invoices->flatMap(fn ($invoice): Collection => $invoice->pembayaran);
@@ -284,7 +271,8 @@ class ProcurementHistoryService
             'anggaran_value' => $estimate,
             'total_realisasi' => $this->moneyLabel($realisasiValue),
             'total_realisasi_value' => $realisasiValue,
-            'supplier' => $primaryPurchase?->supplier?->supplier_name,
+            'supplier' => $supplierName,
+            'supplier_source' => $selectedSupplier ? 'po' : ($recommendedSupplier ? 'rekomendasi' : null),
             'supplier_id' => $primaryPurchase?->supplier_id,
             'supplier_code' => $primaryPurchase?->supplier?->kodeSupplier(),
             'kategori' => $category,
@@ -319,6 +307,23 @@ class ProcurementHistoryService
         }
 
         return $row;
+    }
+
+    /**
+     * Before a purchase order exists, show the supplier recommendation entered
+     * by the requester. It is informational and does not mean a supplier has
+     * been formally selected for a purchase.
+     */
+    private function recommendedSupplierLabel(Collection $details): ?string
+    {
+        $suppliers = $details
+            ->pluck('vendor_rekomendasi_user')
+            ->map(fn (mixed $supplier): string => trim((string) $supplier))
+            ->filter()
+            ->unique(fn (string $supplier): string => mb_strtolower($supplier))
+            ->values();
+
+        return $suppliers->isEmpty() ? null : $suppliers->implode(', ');
     }
 
     /**
@@ -622,28 +627,49 @@ class ProcurementHistoryService
     }
 
     /**
-     * @return array<int, array{value: string, label: string}>
+     * Build category and status choices from the current final history rows,
+     * so selectors only contain filters that can return matching records.
+     *
+     * @return array{
+     *     categories: array<int, array{value: string, label: string}>,
+     *     statuses: array<int, array{value: string, label: string}>
+     * }
      */
-    private function availableCategories(): array
+    private function availableHistoryOptions(): array
     {
-        $labels = collect(array_values(self::CATEGORY_LABELS));
+        $rows = $this->baseQuery()
+            ->whereIn('permohonan_status', $this->historyStatusVariants())
+            ->get()
+            ->map(fn (PermohonanPengadaan $request): array => $this->row($request));
 
-        Supplier::query()
-            ->whereNotNull('jenis_barang')
-            ->where('jenis_barang', '<>', '')
-            ->pluck('jenis_barang')
-            ->each(fn (mixed $label) => $labels->push(trim((string) $label)));
-
-        return $labels
-            ->push('Lainnya')
+        $categories = $rows
+            ->pluck('kategori')
+            ->map(fn (mixed $category): string => trim((string) $category))
             ->filter()
-            ->unique(fn (string $label): string => $this->normaliseCategory($label))
+            ->unique(fn (string $category): string => $this->normaliseCategory($category))
+            ->sortBy(fn (string $category): string => strtolower($category))
             ->map(fn (string $label): array => [
                 'value' => $this->normaliseCategory($label),
                 'label' => $label,
             ])
             ->values()
             ->all();
+
+        $statuses = collect(self::STATUS_LABELS)
+            ->filter(fn (string $label, string $value): bool => $rows->contains(
+                fn (array $row): bool => $row['status_filter'] === $value
+            ))
+            ->map(fn (string $label, string $value): array => [
+                'value' => $value,
+                'label' => $label,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'categories' => $categories,
+            'statuses' => $statuses,
+        ];
     }
 
     /**

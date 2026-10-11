@@ -133,7 +133,9 @@ const form = reactive({
 const handleLogin = async () => {
   try {
     const user = await auth.login(form.email, form.password)
-    await router.replace(user.home_path)
+    form.password = ''
+    await router.replace(auth.homePath)
+    if (user.password_reset_required) return
     const roleName = user.role?.trim() || user.role_code?.replaceAll('_', ' ') || 'Pengguna'
 
     void showSuccess(

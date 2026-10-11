@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
+    "test:super-admin": "node --experimental-strip-types --test tests/superAdmin.*.test.mjs",
+    "test:ui": "node --experimental-strip-types --test tests/statusStyle.test.mjs",
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {

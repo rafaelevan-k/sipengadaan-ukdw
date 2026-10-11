@@ -24,7 +24,8 @@ class AuthenticatedUserResource extends JsonResource
             'role' => $role?->role_name,
             'role_code' => $roleCode,
             'permissions' => $role?->permissions() ?? [],
-            'home_path' => $this->homePath($roleCode),
+            'home_path' => $this->password_reset_required ? '/auth/ganti-kata-sandi' : $this->homePath($roleCode),
+            'password_reset_required' => (bool) $this->password_reset_required,
             'has_signature' => $this->tanda_tangan_file !== null,
             'signature_url' => $this->tanda_tangan_file !== null
                 ? '/api/v1/auth/signature'
@@ -36,6 +37,7 @@ class AuthenticatedUserResource extends JsonResource
     private function homePath(?string $roleCode): string
     {
         return match ($roleCode) {
+            Role::SUPER_ADMIN => '/super-admin/kontrol-akun',
             Role::UNIT_PEMOHON => '/unit-pemohon/ajukan-pengadaan',
             Role::UNIT_KRT => '/krt/laporan-masuk',
             Role::UNIT_LOGISTIK_INVENTARIS => '/biro2/logistik/pengajuan-masuk',

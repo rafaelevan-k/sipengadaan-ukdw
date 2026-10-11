@@ -54,6 +54,7 @@ export interface UnitPemohonRecentRequest {
 
 export interface UnitPemohonRequest extends UnitPemohonRecentRequest {
   user_id: number
+  can_revise?: boolean
   unit: string
   pengaju: string | null
   nama_pengaju: string | null

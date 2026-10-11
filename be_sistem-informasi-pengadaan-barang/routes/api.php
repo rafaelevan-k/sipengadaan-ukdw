@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\PembayaranController;
 use App\Http\Controllers\Api\V1\PembelianController;
 use App\Http\Controllers\Api\V1\PermohonanPengadaanController;
 use App\Http\Controllers\Api\V1\RiwayatPengadaanController;
+use App\Http\Controllers\Api\V1\SuperAdminController;
 use App\Http\Controllers\Api\V1\SupplierController;
 use App\Http\Controllers\Api\V1\UnitKerjaController;
 use App\Http\Controllers\Api\V1\UnitPemohonDashboardController;
@@ -30,8 +31,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])
             ->name('api.v1.auth.register');
         Route::post('/login', [AuthController::class, 'login'])
+            ->middleware('throttle:auth-login')
             ->name('api.v1.auth.login');
         Route::middleware('auth')->group(function (): void {
+            Route::put('/password', [AuthController::class, 'updatePassword'])
+                ->middleware('throttle:10,1')
+                ->name('api.v1.auth.password.update');
             Route::get('/me', [AuthController::class, 'me'])
                 ->name('api.v1.auth.me');
             Route::post('/logout', [AuthController::class, 'logout'])
@@ -39,8 +44,6 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware(['auth', 'role:kepala_biro_2,wakil_rektor_2,unit_pemohon'])->group(function (): void {
-            Route::put('/password', [AuthController::class, 'updatePassword'])
-                ->name('api.v1.auth.password.update');
             Route::get('/signature', [AuthController::class, 'signature'])
                 ->name('api.v1.auth.signature.show');
             Route::post('/signature', [AuthController::class, 'updateSignature'])
@@ -51,6 +54,14 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::middleware(['web', 'auth'])->group(function (): void {
+        Route::prefix('super-admin')->middleware('role:super_admin')->group(function (): void {
+            Route::get('/directory', [SuperAdminController::class, 'directory']);
+            Route::post('/accounts/{userId}/reset-password', [SuperAdminController::class, 'resetPassword'])
+                ->whereNumber('userId')->middleware('throttle:super-admin-reset');
+            Route::post('/units', [SuperAdminController::class, 'createUnit']);
+            Route::post('/units/merge', [SuperAdminController::class, 'mergeUnits']);
+            Route::patch('/units/{unitId}', [SuperAdminController::class, 'renameUnit'])->whereNumber('unitId');
+        });
         Route::get('/dashboard/kepala-biro-2', KepalaBiro2DashboardController::class)
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
             ->name('api.v1.dashboard.kepala-biro-2');

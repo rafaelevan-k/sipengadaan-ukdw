@@ -1,10 +1,11 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import biro2Routes from './biro2.router';
-import wr2Routes from './wr2.router';
-import LoginPage from '../pages/Auth/LoginPage.vue';
-import RegisterPage from '../pages/Auth/RegisterPage.vue';
-import unitPemohonRoutes from './unitPemohon.router';
-import krtRoutes from './krt.router';
+import { createRouter, createWebHistory } from 'vue-router'
+import biro2Routes from './biro2.router'
+import wr2Routes from './wr2.router'
+import LoginPage from '../pages/Auth/LoginPage.vue'
+import RegisterPage from '../pages/Auth/RegisterPage.vue'
+import unitPemohonRoutes from './unitPemohon.router'
+import krtRoutes from './krt.router'
+import superAdminRoutes from './superAdmin.router'
 import { useAuthStore } from '@/stores/auth.store'
 
 const router = createRouter({
@@ -12,27 +13,36 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/login'
+      redirect: '/login',
     },
     {
       path: '/login',
       name: 'Login',
-      component: LoginPage
+      component: LoginPage,
     },
     {
       path: '/register',
       name: 'Register',
-      component: RegisterPage
+      component: RegisterPage,
+    },
+    {
+      path: '/auth/ganti-kata-sandi',
+      name: 'ForcePasswordChange',
+      component: () => import('../pages/Auth/ForcePasswordChangePage.vue'),
     },
     ...biro2Routes,
     ...wr2Routes,
     ...unitPemohonRoutes,
-    ...krtRoutes
-  ]
-});
+    ...krtRoutes,
+    ...superAdminRoutes,
+  ],
+})
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
+
+  // Preview has its own synthetic data and never creates an authenticated session.
+  if (import.meta.env.DEV && to.meta.superAdminDemo === true) return true
 
   if (!auth.initialized) {
     await auth.fetchMe()
@@ -51,6 +61,13 @@ router.beforeEach(async (to) => {
     }
   }
 
+  if (auth.user?.password_reset_required && to.name !== 'ForcePasswordChange') {
+    return { name: 'ForcePasswordChange' }
+  }
+  if (!auth.user?.password_reset_required && to.name === 'ForcePasswordChange') {
+    return auth.homePath
+  }
+
   const allowedRoles = to.matched.flatMap((record) => {
     const roles = record.meta.allowedRoles
     return Array.isArray(roles) ? roles.map(String) : []
@@ -63,4 +80,4 @@ router.beforeEach(async (to) => {
   return true
 })
 
-export default router;
+export default router

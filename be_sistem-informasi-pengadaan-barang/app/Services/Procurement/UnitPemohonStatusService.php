@@ -9,6 +9,7 @@ use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Identity\UnitPemohonIdentityService;
+use App\Services\Identity\UnitProcurementAccessService;
 use Illuminate\Database\Eloquent\Builder;
 
 class UnitPemohonStatusService
@@ -69,6 +70,7 @@ class UnitPemohonStatusService
 
     public function __construct(
         private readonly UnitPemohonIdentityService $identity,
+        private readonly UnitProcurementAccessService $access,
     ) {}
 
     /**
@@ -104,7 +106,10 @@ class UnitPemohonStatusService
         $rows = (clone $query)
             ->forPage($page, $limit)
             ->get()
-            ->map(fn (PermohonanPengadaan $request): array => $this->row($request))
+            ->map(fn (PermohonanPengadaan $request): array => $this->row($request) + [
+                'can_revise' => (int) $request->user_id === (int) $user->user_id
+                    && $request->statusNormal() === 'revisi_unit_pemohon',
+            ])
             ->values();
 
         return [
@@ -130,7 +135,7 @@ class UnitPemohonStatusService
                     'from' => $total === 0 ? null : (($page - 1) * $limit) + 1,
                     'to' => $total === 0 ? null : min($page * $limit, $total),
                 ],
-                'scope' => 'saya',
+                'scope' => $this->access->scopeName($user),
                 'status' => $statusFilter,
                 'filters' => [
                     'years' => $this->availableYears($user),
@@ -165,8 +170,7 @@ class UnitPemohonStatusService
 
     private function baseQuery(User $user): Builder
     {
-        return PermohonanPengadaan::query()
-            ->where('user_id', $user->user_id)
+        return $this->access->constrain(PermohonanPengadaan::query(), $user)
             ->with([
                 'user.role',
                 'detailBarangPengadaan',
@@ -547,8 +551,7 @@ class UnitPemohonStatusService
      */
     private function availableYears(User $user): array
     {
-        return PermohonanPengadaan::query()
-            ->where('user_id', $user->user_id)
+        return $this->access->constrain(PermohonanPengadaan::query(), $user)
             ->whereNotNull('tgl_pengajuan')
             ->get(['permohonan_id', 'tgl_pengajuan'])
             ->map(fn (PermohonanPengadaan $request): ?int => $request->tgl_pengajuan?->year)

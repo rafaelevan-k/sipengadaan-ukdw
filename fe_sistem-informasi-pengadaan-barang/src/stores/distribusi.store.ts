@@ -29,6 +29,7 @@ export interface DistributionMonitoringItem {
   statusCode: DistributionStatusCode | string
   active: boolean
   can_update_status?: boolean
+  can_confirm_receipt?: boolean
   supplier_id: number
   supplier_code: string | null
   supplier: string

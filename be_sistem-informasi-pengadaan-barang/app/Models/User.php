@@ -27,6 +27,7 @@ class User extends Authenticatable
     protected $fillable = [
         'role_id',
         'unit_pemohon',
+        'unit_id',
         'email',
         'password',
         'tanda_tangan_file',
@@ -40,6 +41,10 @@ class User extends Authenticatable
      */
     protected $hidden = [
         'password',
+        'password_reset_token',
+        'auth_version',
+        'temporary_password_expires_at',
+        'temporary_password_used_at',
     ];
 
     /**
@@ -53,12 +58,36 @@ class User extends Authenticatable
             'created_at' => 'datetime',
             'password' => 'hashed',
             'tanda_tangan_diperbarui_pada' => 'datetime',
+            'unit_id' => 'integer',
+            'auth_version' => 'integer',
+            'password_reset_required' => 'boolean',
+            'password_reset_at' => 'datetime',
+            'temporary_password_expires_at' => 'datetime',
+            'temporary_password_used_at' => 'datetime',
         ];
     }
 
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id', 'role_id');
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Role::class, 'unit_id', 'role_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user): void {
+            if ($user->isDirty('unit_pemohon') && ! $user->isDirty('unit_id')) {
+                $unit = Role::resolveUnit($user->unit_pemohon);
+                $user->unit_id = $unit?->role_id;
+                if ($unit !== null) {
+                    $user->unit_pemohon = $unit->kode_unit;
+                }
+            }
+        });
     }
 
     public function permohonanPengadaan(): HasMany

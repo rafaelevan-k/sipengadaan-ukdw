@@ -96,8 +96,9 @@ class AnggaranUnitMetricsService
             ->where(static function (Builder $query) use ($unitValues): void {
                 $query
                     ->whereIn('unit_pemohon', $unitValues)
-                    ->orWhereHas('user', static function (Builder $userQuery) use ($unitValues): void {
-                        $userQuery->whereIn('unit_pemohon', $unitValues);
+                    ->orWhere(static function (Builder $legacy) use ($unitValues): void {
+                        $legacy->where(static fn (Builder $snapshot) => $snapshot->whereNull('unit_pemohon')->orWhere('unit_pemohon', ''))
+                            ->whereHas('user', static fn (Builder $user) => $user->whereIn('unit_pemohon', $unitValues));
                     });
             })
             ->with('pembelian.invoice')
@@ -112,14 +113,9 @@ class AnggaranUnitMetricsService
      */
     private function unitValues(string $unit): array
     {
-        $role = Role::query()
-            ->unit()
-            ->where(static function (Builder $query) use ($unit): void {
-                $query->where('kode_unit', $unit)->orWhere('role_name', $unit);
-            })
-            ->first(['kode_unit', 'role_name']);
+        $role = Role::resolveUnit($unit, true);
 
-        return collect([$unit, $role?->kode_unit, $role?->role_name])
+        return collect([$unit, ...($role?->unitValues() ?? [])])
             ->map(static fn (mixed $value): string => trim((string) $value))
             ->filter()
             ->unique()

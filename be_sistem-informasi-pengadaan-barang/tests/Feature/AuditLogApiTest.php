@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
+use App\Models\User;
 use Carbon\CarbonImmutable;
-use Database\Seeders\KepalaBiro2DemoSeeder;
+use Database\Seeders\AuthenticationDemoSeeder;
+use Database\Seeders\ProcurementFlowSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -17,34 +19,35 @@ class AuditLogApiTest extends TestCase
     public function test_audit_log_endpoint_returns_recent_seeded_activities_and_metadata(): void
     {
         Storage::fake('public');
-        $this->seed(KepalaBiro2DemoSeeder::class);
-        $this->seed(KepalaBiro2DemoSeeder::class);
+        $this->seed(AuthenticationDemoSeeder::class);
+        $this->seed(ProcurementFlowSeeder::class);
+        $total = AuditLog::count();
+        $latest = AuditLog::orderByDesc('created_at')->orderByDesc('audit_id')->firstOrFail();
+        $this->seed(ProcurementFlowSeeder::class);
 
         $this->getJson('/api/v1/audit-log')
             ->assertOk()
             ->assertJsonCount(8, 'data')
-            ->assertJsonPath('data.0.actor', 'Biro 2')
-            ->assertJsonPath('data.0.module_code', 'distribusi')
-            ->assertJsonPath('data.0.reference', fn (?string $reference): bool => str_starts_with(
-                (string) $reference,
-                'DST-'
-            ))
-            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('data.0.actor', $latest->actor_name)
+            ->assertJsonPath('data.0.module_code', $latest->module)
+            ->assertJsonPath('data.0.reference', $latest->reference)
+            ->assertJsonPath('meta.total', $total)
             ->assertJsonPath('meta.limit', 8)
-            ->assertJsonPath('meta.summary.total', 12)
-            ->assertJsonPath('meta.summary.berhasil', 12)
+            ->assertJsonPath('meta.summary.total', $total)
+            ->assertJsonPath('meta.summary.berhasil', $total)
             ->assertJsonPath('meta.summary.gagal', 0);
     }
 
     public function test_audit_log_endpoint_supports_module_and_search_filters(): void
     {
         Storage::fake('public');
-        $this->seed(KepalaBiro2DemoSeeder::class);
+        $this->seed(AuthenticationDemoSeeder::class);
+        $this->seed(ProcurementFlowSeeder::class);
 
         $this->getJson('/api/v1/audit-log?module=invoice')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.reference', 'INV-DEMO-KB2-001');
+            ->assertJsonCount(6, 'data')
+            ->assertJsonPath('data.0.reference', fn (string $reference): bool => str_starts_with($reference, 'INV/DEMO-FLOW/'));
 
         $this->getJson('/api/v1/audit-log?q=Perpustakaan')
             ->assertOk()
@@ -78,9 +81,12 @@ class AuditLogApiTest extends TestCase
     public function test_approval_action_creates_an_audit_record(): void
     {
         Storage::fake('public');
-        $this->seed(KepalaBiro2DemoSeeder::class);
+        $this->seed(AuthenticationDemoSeeder::class);
+        $this->seed(ProcurementFlowSeeder::class);
+        $this->actingAs(User::where('email', 'logistik@sip.ukdw.ac.id')->firstOrFail());
+        $count = AuditLog::count();
         $target = PermohonanPengadaan::query()
-            ->where('alasan', 'Upgrade infrastruktur laboratorium bisnis digital untuk semester baru.')
+            ->where('nomor_tor_kas_bon_permintaan', ProcurementFlowSeeder::reference(1))
             ->firstOrFail();
 
         $this->postJson("/api/v1/permohonan-pengadaan/{$target->permohonan_id}/approval", [
@@ -92,6 +98,6 @@ class AuditLogApiTest extends TestCase
             'action' => 'approve',
             'reference' => $target->kodePermohonan(),
         ]);
-        $this->assertSame(13, AuditLog::query()->count());
+        $this->assertSame($count + 1, AuditLog::query()->count());
     }
 }

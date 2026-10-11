@@ -62,6 +62,10 @@ class PermohonanPengadaanResource extends JsonResource
             'prioritas_code' => $this->prioritasNormal(),
             'status' => $this->statusLabel($status),
             'status_code' => $status,
+            'can_revise' => $status === 'revisi_unit_pemohon'
+                && $request->user() !== null
+                && (int) $this->user_id === (int) $request->user()->user_id
+                && in_array($request->user()->role?->code(), [Role::UNIT_PEMOHON, Role::WAKIL_REKTOR_2], true),
             'pendingDi' => $this->pendingDi($status),
             'sla' => $sla['label'],
             'slaOverdue' => $sla['overdue'],

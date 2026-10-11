@@ -2,8 +2,8 @@
 
 namespace App\Services\Procurement;
 
-use App\Models\ApprovalPengadaan;
 use App\Models\AnggaranUnit;
+use App\Models\ApprovalPengadaan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -605,6 +605,7 @@ class ProcurementReportService
         if ($limit !== null) {
             $grouped = $grouped->take($limit);
         }
+
         return $grouped
             ->values()
             ->map(function (array $unit) use ($budgetAmounts): array {
@@ -800,7 +801,7 @@ class ProcurementReportService
     {
         $roles = Role::query()
             ->unit()
-            ->get(['kode_unit', 'role_name', 'aktif']);
+            ->get(['kode_unit', 'role_name', 'aktif', 'unit_aliases']);
         $data = [
             'amounts' => [],
             'labels' => [],
@@ -818,7 +819,7 @@ class ProcurementReportService
                     'budget_value' => 0,
                 ];
 
-                collect([$role->kode_unit, $role->role_name])
+                collect($role->unitValues())
                     ->map(static fn (mixed $unit): string => trim((string) $unit))
                     ->filter()
                     ->unique()
@@ -834,10 +835,8 @@ class ProcurementReportService
             ->get(['nama_unit', 'total_anggaran'])
             ->each(function (AnggaranUnit $budget) use ($roles, &$data): void {
                 $budgetKey = $this->unitKey((string) $budget->nama_unit);
-                $role = $roles->first(fn (Role $role): bool => in_array($budgetKey, [
-                    $this->unitKey((string) $role->kode_unit),
-                    $this->unitKey((string) $role->role_name),
-                ], true));
+                $role = $roles->first(fn (Role $role): bool => in_array($budgetKey,
+                    array_map(fn (string $value): string => $this->unitKey($value), $role->unitValues()), true));
                 $name = trim((string) ($role?->role_name ?: $budget->nama_unit));
                 $key = $this->unitKey($name);
                 $amount = (float) $budget->total_anggaran;
@@ -848,7 +847,7 @@ class ProcurementReportService
                     'budget_value' => (float) (($data['units'][$key]['budget_value'] ?? 0) + $amount),
                 ];
 
-                collect([$budget->nama_unit, $role?->kode_unit, $role?->role_name])
+                collect([$budget->nama_unit, ...($role?->unitValues() ?? [])])
                     ->map(static fn (mixed $unit): string => trim((string) $unit))
                     ->filter()
                     ->unique()

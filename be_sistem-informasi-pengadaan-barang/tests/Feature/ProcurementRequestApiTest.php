@@ -8,7 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\KepalaBiro2RoleSeeder;
-use Database\Seeders\UnitPemohonDemoSeeder;
+use Database\Seeders\UnitPemohonAccountSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -497,42 +497,29 @@ class ProcurementRequestApiTest extends TestCase
 
     public function test_unit_and_biro_two_seeders_can_be_run_separately(): void
     {
-        $this->seed(UnitPemohonDemoSeeder::class);
+        $this->seed(UnitPemohonAccountSeeder::class);
 
-        $this->assertDatabaseCount('users', 5);
-        $this->assertDatabaseCount('permohonan_pengadaan', 10);
-        $this->assertDatabaseHas('supplier', [
-            'supplier_name' => 'Supplier Demo Unit Pemohon',
-        ]);
-        $this->assertDatabaseHas('distribusi_barang', [
-            'penerima' => 'BAA',
-            'distribusi_status' => 'siap_distribusi',
-        ]);
-        $this->assertDatabaseHas('distribusi_barang', [
-            'penerima' => 'Bagian Kemahasiswaan',
-            'distribusi_status' => 'dikirim',
-        ]);
-        $this->assertDatabaseHas('distribusi_barang', [
-            'penerima' => 'FTI',
-            'distribusi_status' => 'diterima_unit',
-        ]);
+        $this->assertDatabaseCount('users', 6);
+        $this->assertDatabaseCount('permohonan_pengadaan', 0);
+        $this->assertDatabaseCount('supplier', 0);
+        $this->assertDatabaseCount('distribusi_barang', 0);
         $this->assertDatabaseMissing('users', [
             'email' => 'kepala.biro2@demo.sip-ukdw.test',
         ]);
 
-        $unitUsers = User::query()->whereNotNull('unit_pemohon')->get();
+        $unitUsers = User::query()->whereHas('role', fn ($query) => $query->where('role_name', 'Unit Pemohon'))->get();
         $this->assertCount(5, $unitUsers);
 
-        $this->seed(UnitPemohonDemoSeeder::class);
-        $this->assertDatabaseCount('users', 5);
-        $this->assertDatabaseCount('permohonan_pengadaan', 10);
+        $this->seed(UnitPemohonAccountSeeder::class);
+        $this->assertDatabaseCount('users', 6);
+        $this->assertDatabaseCount('permohonan_pengadaan', 0);
 
         $this->seed(KepalaBiro2RoleSeeder::class);
         $this->assertDatabaseHas('users', [
             'email' => 'kepalabiro2@sip.ukdw.ac.id',
             'unit_pemohon' => null,
         ]);
-        $this->assertDatabaseCount('permohonan_pengadaan', 10);
+        $this->assertDatabaseCount('permohonan_pengadaan', 0);
     }
 
     private function createUnitUser(string $unit): User

@@ -13,6 +13,7 @@ use App\Http\Resources\ProcurementTimelineResource;
 use App\Http\Resources\UnitPemohonStatusResource;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
+use App\Services\Identity\UnitProcurementAccessService;
 use App\Services\Procurement\IncomingRequestService;
 use App\Services\Procurement\ProcurementHistoryService;
 use App\Services\Procurement\ProcurementPipelineService;
@@ -28,7 +29,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class PermohonanPengadaanController extends Controller
 {
     public function __construct(
-        private readonly IncomingRequestService $service
+        private readonly IncomingRequestService $service,
+        private readonly UnitProcurementAccessService $access,
     ) {}
 
     public function index(
@@ -45,8 +47,8 @@ class PermohonanPengadaanController extends Controller
             ], 403);
         }
 
-        // A requester must never be able to broaden the collection by
-        // omitting scope=saya. WR2 keeps the own-submission view by default;
+        // Requesters are always constrained to their unit and merger history,
+        // even when scope is omitted. WR2 keeps its personal view by default;
         // its approval queue is an explicit, separately scoped collection.
         if ($roleCode === Role::UNIT_PEMOHON
             || ($roleCode === Role::WAKIL_REKTOR_2 && ($filters['scope'] ?? null) !== 'approval_wr2')) {
@@ -194,8 +196,9 @@ class PermohonanPengadaanController extends Controller
     }
 
     /**
-     * Kepala Biro 2 and Logistics need cross-unit visibility. Requester roles
-     * can only inspect records that belong to their authenticated account.
+     * Kepala Biro 2 and Logistics need cross-unit visibility. Unit Pemohon
+     * can inspect its unit and merged sources; WR2 retains its personal view
+     * and the separately authorized final approval queue.
      */
     private function assertCanView(PermohonanPengadaan $permohonanPengadaan): void
     {
@@ -222,12 +225,12 @@ class PermohonanPengadaanController extends Controller
             return;
         }
 
-        if ($user !== null && (int) $permohonanPengadaan->user_id === (int) $user->user_id) {
+        if ($this->access->canView($user, $permohonanPengadaan)) {
             return;
         }
 
         throw new AuthorizationException(
-            'Permohonan hanya dapat dilihat oleh akun pemiliknya.'
+            'Permohonan tidak termasuk dalam cakupan akses unit atau akun Anda.'
         );
     }
 }

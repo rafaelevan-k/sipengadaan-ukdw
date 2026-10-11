@@ -7,15 +7,14 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\UpdateElectronicSignatureRequest;
 use App\Http\Requests\Auth\UpdatePasswordRequest;
-use App\Models\User;
 use App\Http\Resources\AuthenticatedUserResource;
+use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Auth\AuthenticationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -82,6 +81,7 @@ class AuthController extends Controller
     public function updatePassword(
         UpdatePasswordRequest $request,
         AuditLogService $auditLog,
+        AuthenticationService $authentication,
     ): JsonResponse {
         $user = $request->user();
 
@@ -89,13 +89,7 @@ class AuthController extends Controller
             abort(401);
         }
 
-        $user->forceFill([
-            'password' => Hash::make((string) $request->validated('password')),
-        ])->save();
-
-        // Keep the current verified session alive, but rotate its identifier
-        // after this sensitive account change.
-        $request->session()->regenerate();
+        $user = $authentication->changePassword($request, $request->validated());
 
         $auditLog->record([
             'module' => 'auth',
@@ -107,7 +101,8 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Kata sandi berhasil diperbarui.',
-        ]);
+            'data' => (new AuthenticatedUserResource($user))->resolve($request),
+        ], 200, ['Cache-Control' => 'private, no-store, max-age=0']);
     }
 
     public function updateSignature(
