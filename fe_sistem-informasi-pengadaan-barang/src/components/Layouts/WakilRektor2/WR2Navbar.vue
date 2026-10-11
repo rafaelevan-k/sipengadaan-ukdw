@@ -24,12 +24,13 @@
         <div class="hidden h-6 w-px bg-gray-200 lg:block"></div>
         <div class="flex items-center space-x-2 cursor-pointer group">
           <div class="text-right hidden md:block">
-            <p class="text-xs font-bold text-gray-800 leading-tight">Prof. Dr. Antonius</p>
+            <p class="text-xs font-bold text-gray-800 leading-tight">Wakil Rektor 2</p>
           </div>
           <div
             class="w-8 h-8 rounded bg-[#2F6B3F] text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm"
+            aria-label="Wakil Rektor 2"
           >
-            PA
+            WR2
           </div>
         </div>
       </div>

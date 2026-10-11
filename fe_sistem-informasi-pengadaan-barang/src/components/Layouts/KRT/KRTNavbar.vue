@@ -1,43 +1,50 @@
 <template>
-  <header class="bg-white border-b border-gray-200 sticky top-0 z-10 hidden md:block">
-    <div class="flex items-center justify-between px-6 py-3">
-      <!-- Left side (breadcrumbs) -->
-      <div class="flex-1 flex items-center">
-        <nav class="flex text-sm font-medium text-gray-500 tracking-tight">
-          <router-link to="/krt/laporan-masuk" class="text-[#2F6B3F] hover:underline cursor-pointer">Unit KRT</router-link>
-          <span class="mx-2 text-gray-400">/</span>
-          <span class="text-[#2F6B3F] cursor-default">{{ route.meta?.title || 'Utama' }}</span>
-          <span class="mx-2 text-gray-400">/</span>
-          <span class="text-gray-800">{{ route.meta?.subtitle || 'Laporan Masuk' }}</span>
-        </nav>
-      </div>
-
-      <!-- Right side -->
-      <div class="flex items-center gap-4">
-        <!-- Profile Dropdown -->
-        <div class="flex items-center gap-2 cursor-pointer p-1 pr-2 rounded-full hover:bg-gray-50 transition-colors border border-transparent hover:border-gray-200">
-          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#2F6B3F] to-[#1e4a2a] flex items-center justify-center text-white font-bold text-xs shadow-sm">
-            KRT
-          </div>
-          <div class="hidden sm:block text-left">
-            <p class="text-xs font-bold text-gray-800 leading-none mb-0.5">Unit Kerumahtanggaan</p>
-            <p class="text-[10px] text-gray-500 leading-none">Inspeksi & Verifikasi</p>
-          </div>
-          <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-        </div>
-      </div>
+  <header
+    class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)] shrink-0"
+  >
+    <div class="flex min-w-0 flex-1 items-center">
+      <nav class="min-w-0" aria-label="Breadcrumb">
+        <ol class="flex min-w-0 items-center overflow-hidden text-sm font-medium tracking-tight">
+          <template v-for="(item, index) in breadcrumbs" :key="`${index}-${item.label}`">
+            <li class="min-w-0 shrink-0">
+              <RouterLink
+                v-if="item.to"
+                :to="item.to"
+                class="text-[#2F6B3F] hover:underline focus:outline-none focus:ring-2 focus:ring-[#2F6B3F]/30"
+              >
+                {{ item.label }}
+              </RouterLink>
+              <span
+                v-else
+                class="block max-w-40 truncate"
+                :class="item.current ? 'text-gray-800' : 'text-[#2F6B3F]'"
+                :aria-current="item.current ? 'page' : undefined"
+              >
+                {{ item.label }}
+              </span>
+            </li>
+            <li
+              v-if="index < breadcrumbs.length - 1"
+              class="mx-2 shrink-0 text-gray-400"
+              aria-hidden="true"
+            >
+              /
+            </li>
+          </template>
+        </ol>
+      </nav>
     </div>
-  </header>
 
-  <!-- Mobile Header -->
-  <header class="bg-gradient-to-r from-[#2F6B3F] to-[#1e4a2a] sticky top-0 z-10 md:hidden shadow-md">
-    <div class="flex items-center justify-between px-4 py-3">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded bg-white p-1 flex items-center justify-center shadow-sm shrink-0">
-          <img src="@/assets/logo-ukdw.svg" alt="Logo UKDW" class="w-full h-full object-contain">
+    <div class="flex items-center space-x-6">
+      <div class="flex items-center space-x-2">
+        <div class="hidden text-right md:block">
+          <p class="text-xs font-bold leading-tight text-gray-800">Unit KRT</p>
         </div>
-        <div>
-          <h1 class="text-white font-bold text-[11px] tracking-wide leading-tight">Universitas Kristen<br>Duta Wacana</h1>
+        <div
+          class="flex h-8 w-8 items-center justify-center rounded bg-[#2F6B3F] text-xs font-bold uppercase text-white shadow-sm"
+          aria-label="Unit KRT"
+        >
+          KRT
         </div>
       </div>
     </div>
@@ -45,7 +52,21 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
+const homeRoute = { name: 'KRTLaporanMasuk' }
+
+const breadcrumbs = computed(() => {
+  const title = typeof route.meta.title === 'string' ? route.meta.title : 'Utama'
+  const subtitle = typeof route.meta.subtitle === 'string' ? route.meta.subtitle : 'Laporan Masuk'
+  const items = [{ label: 'Unit KRT', to: homeRoute }]
+
+  if (title !== 'Utama') items.push({ label: title })
+
+  items.push({ label: subtitle, current: true })
+
+  return items
+})
 </script>

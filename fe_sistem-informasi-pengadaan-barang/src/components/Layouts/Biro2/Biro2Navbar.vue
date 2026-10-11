@@ -45,12 +45,13 @@
         <div v-if="isKepalaBiro2" class="hidden h-6 w-px bg-gray-200 lg:block"></div>
         <div class="flex items-center space-x-2 cursor-pointer group">
           <div class="text-right hidden md:block">
-            <p class="text-xs font-bold text-gray-800 leading-tight">Dr. Budi Santoso</p>
+            <p class="text-xs font-bold text-gray-800 leading-tight">{{ accountIdentity.name }}</p>
           </div>
           <div
             class="w-8 h-8 rounded bg-[#2F6B3F] text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm"
+            :aria-label="accountIdentity.name"
           >
-            BS
+            {{ accountIdentity.initials }}
           </div>
         </div>
       </div>
@@ -66,6 +67,17 @@ import { getCurrentDateTime } from '../../../helper/helper'
 const route = useRoute()
 const currentDateTime = ref(getCurrentDateTime())
 const isKepalaBiro2 = computed(() => route.path.startsWith('/biro2/kepala'))
+const accountIdentity = computed(() => {
+  if (route.path.startsWith('/biro2/logistik')) {
+    return { name: 'Unit Logistik', initials: 'UL' }
+  }
+
+  if (route.path.startsWith('/biro2/kasir')) {
+    return { name: 'Unit Kasir', initials: 'UK' }
+  }
+
+  return { name: 'Kepala Biro 2', initials: 'KB2' }
+})
 
 const homeRoute = computed(() => {
   if (route.path.startsWith('/biro2/logistik')) return { name: 'LogistikPengajuanMasuk' }
