@@ -14,6 +14,12 @@ class ProcurementHistoryService
 {
     private const DEFAULT_PER_PAGE = 5;
 
+    private const CATEGORY_LABELS = [
+        'peralatan' => 'Peralatan',
+        'perabotan' => 'Perabotan',
+        'alat_tulis_kantor' => 'Alat Tulis Kantor',
+    ];
+
     /**
      * @var array<string, string>
      */
@@ -241,7 +247,11 @@ class ProcurementHistoryService
         $distributions = $purchases->flatMap(fn (Pembelian $purchase): Collection => $purchase->distribusiBarang);
         $payments = $invoices->flatMap(fn ($invoice): Collection => $invoice->pembayaran);
         $statusCode = $this->requestStatus($request);
-        $category = trim((string) ($primaryPurchase?->supplier?->jenis_barang ?? '')) ?: 'Lainnya';
+        $itemCategory = $details->pluck('kategori_barang')
+            ->map(fn (mixed $value): string => trim((string) $value))
+            ->first(fn (string $value): bool => $value !== '');
+        $category = $itemCategory ?: trim((string) ($primaryPurchase?->supplier?->jenis_barang ?? ''));
+        $category = self::CATEGORY_LABELS[$this->normaliseCategory($category)] ?? ($category ?: 'Lainnya');
         $invoiceValue = round((float) $invoices->sum(fn ($invoice): float => (float) $invoice->total), 2);
         $estimate = (float) ($request->estimasi_anggaran ?? 0);
         $realisasiValue = $invoiceValue > 0 ? $invoiceValue : $estimate;
@@ -541,7 +551,9 @@ class ProcurementHistoryService
         $normalised = strtolower(trim($category));
         $normalised = preg_replace('/[^a-z0-9]+/i', '_', $normalised) ?? '';
 
-        return trim($normalised, '_');
+        $normalised = trim($normalised, '_');
+
+        return $normalised === 'atk' ? 'alat_tulis_kantor' : $normalised;
     }
 
     private function normalisePurchaseStatus(?string $status): string
@@ -627,8 +639,8 @@ class ProcurementHistoryService
     }
 
     /**
-     * Build category and status choices from the current final history rows,
-     * so selectors only contain filters that can return matching records.
+     * Use the supported item categories and derive status choices from the
+     * current final history rows.
      *
      * @return array{
      *     categories: array<int, array{value: string, label: string}>,
@@ -642,14 +654,9 @@ class ProcurementHistoryService
             ->get()
             ->map(fn (PermohonanPengadaan $request): array => $this->row($request));
 
-        $categories = $rows
-            ->pluck('kategori')
-            ->map(fn (mixed $category): string => trim((string) $category))
-            ->filter()
-            ->unique(fn (string $category): string => $this->normaliseCategory($category))
-            ->sortBy(fn (string $category): string => strtolower($category))
-            ->map(fn (string $label): array => [
-                'value' => $this->normaliseCategory($label),
+        $categories = collect(self::CATEGORY_LABELS)
+            ->map(fn (string $label, string $value): array => [
+                'value' => $value,
                 'label' => $label,
             ])
             ->values()

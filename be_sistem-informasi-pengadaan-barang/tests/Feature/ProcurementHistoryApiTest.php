@@ -119,7 +119,7 @@ class ProcurementHistoryApiTest extends TestCase
             ->assertJsonPath('meta.pagination.per_page', 1);
 
         $this->assertSame(
-            ['lainnya', 'peralatan_ti'],
+            ['peralatan', 'perabotan', 'alat_tulis_kantor'],
             collect($response->json('meta.filters.categories'))->pluck('value')->all()
         );
         $this->assertSame(
@@ -192,6 +192,48 @@ class ProcurementHistoryApiTest extends TestCase
             fn (array $step): bool => $step['done'] === true
         ));
         $this->assertSame('2035-08-21', $response->json('data.tgl_selesai_iso'));
+    }
+
+    public function test_it_resolves_stationery_categories_from_items_and_legacy_suppliers(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $user = $this->createUser('history-category');
+        $marker = 'History category '.uniqid();
+
+        $withoutSupplier = $this->createRequest(
+            $user, '2035-08-12', 'ditolak', $marker.' without supplier', 'Kertas ATK', 'Unit ATK'
+        );
+        $withoutSupplier->detailBarangPengadaan()->update(['kategori_barang' => 'alat_tulis_kantor']);
+
+        $generalSupplier = $this->createRequest(
+            $user, '2035-08-13', 'selesai', $marker.' general supplier', 'Pena ATK', 'Unit ATK'
+        );
+        $generalSupplier->detailBarangPengadaan()->update(['kategori_barang' => 'alat_tulis_kantor']);
+        $this->completeRequest($generalSupplier, 'Lainnya', '2035-08-21');
+
+        $legacySupplier = $this->createRequest(
+            $user, '2035-08-14', 'selesai', $marker.' legacy supplier', 'Buku ATK', 'Unit ATK'
+        );
+        $this->completeRequest($legacySupplier, 'ATK', '2035-08-21');
+
+        $this->createRequest(
+            $user, '2035-08-15', 'ditolak', $marker.' uncategorized', 'Tablet tanpa kategori', 'Unit ATK'
+        );
+
+        $response = $this->getJson(
+            '/api/v1/riwayat-pengadaan?q='.urlencode($marker).'&tahun=2035&kategori=alat_tulis_kantor'
+        )->assertOk()->assertJsonCount(3, 'data');
+
+        foreach ($response->json('data') as $row) {
+            $this->assertSame('alat_tulis_kantor', $row['kategori_code']);
+            $this->assertSame('Alat Tulis Kantor', $row['kategori']);
+        }
+
+        $this->assertSame([
+            ['value' => 'peralatan', 'label' => 'Peralatan'],
+            ['value' => 'perabotan', 'label' => 'Perabotan'],
+            ['value' => 'alat_tulis_kantor', 'label' => 'Alat Tulis Kantor'],
+        ], $response->json('meta.filters.categories'));
     }
 
     private function createUser(string $suffix): User
