@@ -28,7 +28,7 @@
           <label class="relative block min-w-0 flex-1">
             <span class="sr-only">Cari permintaan</span>
             <svg
-              class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+              class="absolute left-3 h-4 w-4 text-gray-400 top-1/2 -translate-y-1/2 pointer-events-none"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -45,34 +45,38 @@
               v-model="searchQuery"
               type="search"
               placeholder="Cari ID, unit, barang, atau alasan..."
-              class="w-full border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-xs text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
+              class="app-filter-input w-full app-filter-input--icon"
             />
           </label>
           <label class="block w-full lg:w-48">
             <span class="sr-only">Unit pemohon</span>
-            <select
+            <AppFilterSelect
               v-model="filterUnit"
-              class="w-full border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
-            >
-              <option value="">Semua unit</option>
-              <option v-for="unit in unitOptions" :key="unit" :value="unit">{{ unit }}</option>
-            </select>
+              label="Filter unit pemohon"
+              class="w-full"
+              :options="[
+                { value: '', label: 'Semua unit' },
+                ...(unitOptions).map((unit) => ({ value: unit, label: String(unit) })),
+              ]"
+            />
           </label>
           <label class="block w-full lg:w-40">
             <span class="sr-only">Prioritas</span>
-            <select
+            <AppFilterSelect
               v-model="filterPriority"
-              class="w-full border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
-            >
-              <option value="">Semua prioritas</option>
-              <option value="tinggi">Tinggi</option>
-              <option value="sedang">Sedang</option>
-              <option value="rendah">Rendah</option>
-            </select>
+              label="Filter prioritas"
+              class="w-full"
+              :options="[
+                { value: '', label: 'Semua prioritas' },
+                { value: 'tinggi', label: 'Tinggi' },
+                { value: 'sedang', label: 'Sedang' },
+                { value: 'rendah', label: 'Rendah' },
+              ]"
+            />
           </label>
           <button
             type="button"
-            class="w-full shrink-0 border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-100 lg:w-auto"
+            class="w-full shrink-0 border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-bold text-gray-600 transition-colors hover:bg-gray-100 lg:w-auto app-filter-reset"
             @click="resetFilters"
           >
             Reset filter
@@ -881,6 +885,7 @@
 </template>
 
 <script setup lang="ts">
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppPagination from '../../components/common/AppPagination.vue'

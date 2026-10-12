@@ -73,6 +73,20 @@
   border-bottom: 1px solid #edf0f4;
   vertical-align: middle;
 }
+.app-card-table--readable {
+  font-size: 13px;
+}
+.app-card-table--readable th {
+  padding-block: 14px;
+  font-size: 12px;
+}
+.app-card-table--readable .status-badge,
+.app-card-table--readable .app-button--small {
+  font-size: 12px;
+}
+.app-card-table--readable .purchase-reference-badge {
+  font-size: 11px;
+}
 .app-card-table tbody tr:last-child td {
   border-bottom: 0;
 }
@@ -233,6 +247,9 @@
   letter-spacing: normal;
   text-transform: none;
   white-space: nowrap;
+}
+.app-card-table .invoice-payment-type-badge {
+  font-size: 11px;
 }
 .status-badge--green,
 .sa-badge {

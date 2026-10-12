@@ -51,14 +51,14 @@
             id="invoice-period-filter"
             v-model="filterPeriod"
             type="month"
-            class="border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
+            class="app-filter-input"
             aria-label="Pilih bulan dan tahun invoice"
             @change="applyPeriodFilter"
           />
           <button
             v-if="filterPeriod"
             type="button"
-            class="app-button app-button--secondary"
+            class="app-button app-button--secondary app-filter-reset"
             @click="clearPeriodFilter"
           >
             Reset Filter
@@ -112,7 +112,7 @@
             <td class="whitespace-nowrap px-4 py-4 text-gray-500">{{ inv.tanggal }}</td>
             <td class="px-4 py-4">
               <span
-                class="status-badge status-badge--green"
+                class="status-badge status-badge--green invoice-payment-type-badge"
               >
                 {{ inv.jenis }}
               </span>
@@ -120,7 +120,7 @@
             <td class="px-4 py-4">
               <span
                 :class="invStatusClass(inv.status)"
-                class="border px-2 py-1 text-[10px] font-bold uppercase tracking-wide"
+                class="border px-2 py-1 text-[11px] font-bold uppercase tracking-wide"
               >
                 {{ inv.status }}
               </span>

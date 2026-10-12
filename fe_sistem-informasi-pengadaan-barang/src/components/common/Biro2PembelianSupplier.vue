@@ -40,35 +40,29 @@
           type="search"
           placeholder="Cari ID PO, barang, atau supplier..."
           aria-label="Cari pembelian"
-          class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-300 focus:border-[#2F6B3F] xl:col-span-2"
+          class="app-filter-input xl:col-span-2"
         />
-        <select
+        <AppFilterSelect
           v-model="selectedStatus"
           aria-label="Filter status pembelian"
-          class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
-        >
-          <option value="">Semua Status</option>
-          <option v-for="status in filterStatusOptions" :key="status.value" :value="status.value">
-            {{ status.label }}
-          </option>
-        </select>
-        <select
+          label="Filter status pembelian"
+          :options="[
+            { value: '', label: 'Semua Status' },
+            ...(filterStatusOptions).map((status) => ({ value: status.value, label: String(status.label) })),
+          ]"
+        />
+        <AppFilterSelect
           v-model="selectedSupplierId"
           aria-label="Filter supplier"
-          class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
-        >
-          <option :value="null">Semua Supplier</option>
-          <option
-            v-for="supplier in suppliers"
-            :key="supplier.supplier_id"
-            :value="supplier.supplier_id"
-          >
-            {{ supplier.supplier_name }}
-          </option>
-        </select>
+          label="Filter supplier"
+          :options="[
+            { value: null, label: 'Semua Supplier' },
+            ...(suppliers).map((supplier) => ({ value: supplier.supplier_id, label: String(supplier.supplier_name) })),
+          ]"
+        />
         <button
           type="button"
-          class="sm:col-span-2 xl:col-span-1 app-button app-button--secondary"
+          class="sm:col-span-2 xl:col-span-1 app-button app-button--secondary app-filter-reset"
           :disabled="loading"
           @click="resetFilters"
         >
@@ -81,7 +75,9 @@
       Memuat data pembelian dari database...
     </div>
     <div v-else class="overflow-x-auto">
-      <table class="w-full min-w-[930px] table-fixed border-collapse text-left text-xs">
+      <table
+        class="w-full min-w-[930px] table-fixed border-collapse text-left text-sm app-card-table--readable"
+      >
         <caption class="sr-only">
           Daftar PO pembelian
         </caption>
@@ -95,7 +91,7 @@
         </colgroup>
         <thead>
           <tr
-            class="border-b border-gray-100 bg-gray-50/60 text-[10px] font-bold uppercase tracking-widest text-gray-400"
+            class="border-b border-gray-100 bg-gray-50/60 text-xs font-bold uppercase tracking-widest text-gray-400"
           >
             <th class="whitespace-nowrap px-5 py-3.5">ID PBL</th>
             <th class="whitespace-nowrap px-5 py-3.5">Barang</th>
@@ -112,15 +108,15 @@
             class="transition-colors hover:bg-[#f7faf7]"
           >
             <td class="px-5 py-4 align-middle">
-              <p class="truncate font-mono text-sm font-bold tracking-tight text-gray-800" :title="p.id">
+              <p class="truncate font-mono text-[13px] font-bold tracking-tight text-gray-800" :title="p.id">
                 {{ p.id }}
               </p>
               <span
-                class="mt-1.5 max-w-full font-mono status-badge status-badge--green"
+                class="mt-1.5 max-w-full font-mono status-badge status-badge--green purchase-reference-badge"
                 :title="p.permohonan_code || `PRM-${p.permohonan_id}`"
               >
                 <span class="font-sans"
-                  >ID PRM</span
+                  >ID</span
                 >
                 <span class="truncate">{{ p.permohonan_code || `PRM-${p.permohonan_id}` }}</span>
               </span>
@@ -129,24 +125,24 @@
               <p class="line-clamp-2 font-semibold leading-5 text-gray-800" :title="p.barang">
                 {{ p.barang }}
               </p>
-              <p class="mt-1 text-[10px] text-gray-400">{{ p.qty }}</p>
+              <p class="mt-1 text-xs text-gray-400">{{ p.qty }}</p>
             </td>
             <td class="px-5 py-4 align-middle">
               <p class="line-clamp-2 font-semibold leading-5 text-gray-800" :title="p.supplier">
                 {{ p.supplier }}
               </p>
-              <p class="mt-1 truncate text-[10px] text-gray-400" :title="p.supplierType">
+              <p class="mt-1 truncate text-xs text-gray-400" :title="p.supplierType">
                 {{ p.supplierType }}
               </p>
             </td>
             <td class="px-5 py-4 align-middle">
               <p class="whitespace-nowrap font-medium text-gray-600">{{ p.tanggal }}</p>
-              <p class="mt-1 text-[10px] text-gray-400">Tanggal pemesanan</p>
+              <p class="mt-1 text-xs text-gray-400">Tanggal pemesanan</p>
             </td>
             <td class="px-5 py-4 align-middle">
               <span
                 :class="statusClass(p.status)"
-                class="inline-flex max-w-full border px-2 py-1 text-[10px] font-bold uppercase leading-4 tracking-wide"
+                class="inline-flex max-w-full border px-2 py-1 text-xs font-bold uppercase leading-4 tracking-wide"
               >
                 {{ p.status }}
               </span>
@@ -519,6 +515,7 @@
 </template>
 
 <script setup lang="ts">
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass, statusTextClass } from '@/utils/statusStyle'
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'

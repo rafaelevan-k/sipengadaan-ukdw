@@ -17,7 +17,7 @@
         </div>
         <button
           type="button"
-          class="self-start sm:self-auto app-button app-button--secondary"
+          class="self-start sm:self-auto app-button app-button--secondary app-filter-reset"
           :disabled="!hasActiveFilters || loading"
           @click="resetFilters"
         >
@@ -26,52 +26,47 @@
       </div>
 
       <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-        <label class="block">
-          <span class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
-            >Unit</span
-          >
-          <select
+        <div class="block">
+          <AppFilterSelect
             v-model="selectedUnit"
-            class="w-full border border-gray-300 bg-white px-3 py-2 text-xs text-gray-700 outline-none transition-colors focus:border-emerald-600 disabled:cursor-not-allowed disabled:bg-gray-100"
             :disabled="loading"
             @change="handleFilterChange"
-          >
-            <option value="">Semua Unit</option>
-            <option v-for="unit in unitOptions" :key="unit" :value="unit">{{ unit }}</option>
-          </select>
-        </label>
+            label="Filter unit pemohon"
+            class="w-full"
+            :options="[
+              { value: '', label: 'Semua Unit' },
+              ...(unitOptions).map((unit) => ({ value: unit, label: String(unit) })),
+            ]"
+          />
+        </div>
 
-        <label class="block">
-          <span class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
-            >Status</span
-          >
-          <select
+        <div class="block">
+          <AppFilterSelect
             v-model="selectedStatus"
-            class="w-full border border-gray-300 bg-white px-3 py-2 text-xs text-gray-700 outline-none transition-colors focus:border-emerald-600 disabled:cursor-not-allowed disabled:bg-gray-100"
             :disabled="loading"
             @change="handleFilterChange"
-          >
-            <option value="">Semua Status</option>
-            <option v-for="status in statusOptions" :key="status.value" :value="status.value">
-              {{ status.label }}
-            </option>
-          </select>
-        </label>
+            label="Filter status"
+            class="w-full"
+            :options="[
+              { value: '', label: 'Semua Status' },
+              ...(statusOptions).map((status) => ({ value: status.value, label: String(status.label) })),
+            ]"
+          />
+        </div>
 
-        <label class="block">
-          <span class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-gray-500"
-            >Urutkan</span
-          >
-          <select
+        <div class="block">
+          <AppFilterSelect
             v-model="selectedSort"
-            class="w-full border border-gray-300 bg-white px-3 py-2 text-xs text-gray-700 outline-none transition-colors focus:border-emerald-600 disabled:cursor-not-allowed disabled:bg-gray-100"
             :disabled="loading"
             @change="handleFilterChange"
-          >
-            <option value="terbaru">Terbaru</option>
-            <option value="terlama">Terlama</option>
-          </select>
-        </label>
+            label="Urutkan laporan"
+            class="w-full"
+            :options="[
+              { value: 'terbaru', label: 'Terbaru' },
+              { value: 'terlama', label: 'Terlama' },
+            ]"
+          />
+        </div>
       </div>
     </div>
 
@@ -156,6 +151,7 @@
 </template>
 
 <script setup>
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onMounted, ref } from 'vue'

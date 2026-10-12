@@ -106,17 +106,17 @@
                 >
                   Periode tahun <span class="text-[#2F6B3F]">(wajib)</span>
                 </label>
-                <select
+                <AppFilterSelect
                   id="archive-export-year"
                   ref="periodSelect"
                   v-model.number="selectedYear"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
                   @change="applyFilters"
-                >
-                  <option v-for="year in yearOptions" :key="year" :value="year">
-                    Tahun {{ year }}
-                  </option>
-                </select>
+                  label="Filter tahun"
+                  class="w-full"
+                  :options="[
+                    ...(yearOptions).map((year) => ({ value: year, label: 'Tahun ' + String(year) })),
+                  ]"
+                />
               </div>
 
               <div v-if="useUnitFilter" class="w-full sm:w-64">
@@ -126,16 +126,16 @@
                 >
                   Unit pemohon
                 </label>
-                <select
+                <AppFilterSelect
                   id="archive-export-unit"
                   v-model="exportUnit"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
-                >
-                  <option value="">Semua Unit</option>
-                  <option v-for="unit in exportUnitOptions" :key="unit.value" :value="unit.value">
-                    {{ unit.label }}
-                  </option>
-                </select>
+                  label="Filter unit pemohon"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Unit' },
+                    ...(exportUnitOptions).map((unit) => ({ value: unit.value, label: String(unit.label) })),
+                  ]"
+                />
               </div>
 
               <div v-if="useCategoryFilter" class="w-full sm:w-56">
@@ -145,20 +145,16 @@
                 >
                   Kategori barang
                 </label>
-                <select
+                <AppFilterSelect
                   id="archive-export-category"
                   v-model="exportCategory"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
-                >
-                  <option value="">Semua Barang</option>
-                  <option
-                    v-for="category in exportCategoryOptions"
-                    :key="category.value"
-                    :value="category.value"
-                  >
-                    {{ category.label }}
-                  </option>
-                </select>
+                  label="Filter kategori barang"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Barang' },
+                    ...(exportCategoryOptions).map((category) => ({ value: category.value, label: String(category.label) })),
+                  ]"
+                />
               </div>
 
               <div class="lg:ml-auto">
@@ -383,17 +379,17 @@
                 >
                   Unit
                 </label>
-                <select
+                <AppFilterSelect
                   id="report-table-unit"
                   v-model="tableUnit"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
                   @change="applyTableFilters"
-                >
-                  <option value="">Semua Unit</option>
-                  <option v-for="unit in tableUnitOptions" :key="unit.value" :value="unit.value">
-                    {{ unit.label }}
-                  </option>
-                </select>
+                  label="Filter unit pemohon"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Unit' },
+                    ...(tableUnitOptions).map((unit) => ({ value: unit.value, label: String(unit.label) })),
+                  ]"
+                />
               </div>
 
               <div>
@@ -403,21 +399,17 @@
                 >
                   Kategori barang
                 </label>
-                <select
+                <AppFilterSelect
                   id="report-table-category"
                   v-model="tableCategory"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
                   @change="applyTableFilters"
-                >
-                  <option value="">Semua Barang</option>
-                  <option
-                    v-for="category in tableCategoryOptions"
-                    :key="category.value"
-                    :value="category.value"
-                  >
-                    {{ category.label }}
-                  </option>
-                </select>
+                  label="Filter kategori barang"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Barang' },
+                    ...(tableCategoryOptions).map((category) => ({ value: category.value, label: String(category.label) })),
+                  ]"
+                />
               </div>
 
               <div>
@@ -427,21 +419,17 @@
                 >
                   Supplier
                 </label>
-                <select
+                <AppFilterSelect
                   id="report-table-supplier"
                   v-model="tableSupplierId"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
                   @change="applyTableFilters"
-                >
-                  <option :value="null">Semua Supplier</option>
-                  <option
-                    v-for="supplier in tableSupplierOptions"
-                    :key="supplier.value"
-                    :value="supplier.value"
-                  >
-                    {{ supplier.label }}
-                  </option>
-                </select>
+                  label="Filter supplier"
+                  class="w-full"
+                  :options="[
+                    { value: null, label: 'Semua Supplier' },
+                    ...(tableSupplierOptions).map((supplier) => ({ value: supplier.value, label: String(supplier.label) })),
+                  ]"
+                />
               </div>
 
               <div>
@@ -451,17 +439,17 @@
                 >
                   Status
                 </label>
-                <select
+                <AppFilterSelect
                   id="report-table-status"
                   v-model="tableStatus"
-                  class="w-full border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:ring-1 focus:ring-[#2F6B3F]"
                   @change="applyTableFilters"
-                >
-                  <option value="">Semua Status</option>
-                  <option v-for="status in tableStatusOptions" :key="status.value" :value="status.value">
-                    {{ status.label }}
-                  </option>
-                </select>
+                  label="Filter status akhir"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Status' },
+                    ...(tableStatusOptions).map((status) => ({ value: status.value, label: String(status.label) })),
+                  ]"
+                />
               </div>
             </div>
 
@@ -469,7 +457,7 @@
               <button
                 type="button"
                 :disabled="!hasTableFilters || archiveStore.loading"
-                class="border border-gray-300 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-600 transition-colors hover:border-[#8BBC97] hover:text-[#2F6B3F] disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-300"
+                class="border border-gray-300 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-600 transition-colors hover:border-[#8BBC97] hover:text-[#2F6B3F] disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-300 app-filter-reset"
                 @click="resetTableFilters"
               >
                 Reset filter
@@ -773,6 +761,7 @@
 </template>
 
 <script setup>
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'

@@ -21,12 +21,12 @@
                 <input
                   type="text"
                   placeholder="Cari ID Pengajuan, Barang atau Supplier..."
-                  class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
+                  class="app-filter-input w-full app-filter-input--icon"
                   v-model="searchQuery"
                   @input="scheduleSearch"
                 />
                 <svg
-                  class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
+                  class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -40,42 +40,40 @@
                 </svg>
               </div>
               <div>
-                <select
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                <AppFilterSelect
                   v-model="selectedYear"
                   @change="applyFilters"
-                >
-                  <option value="">Tahun</option>
-                  <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
-                </select>
+                  label="Filter tahun"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Tahun' },
+                    ...(yearOptions).map((year) => ({ value: year, label: String(year) })),
+                  ]"
+                />
               </div>
               <div>
-                <select
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                <AppFilterSelect
                   v-model="selectedCategory"
                   @change="applyFilters"
-                >
-                  <option value="">Kategori</option>
-                  <option
-                    v-for="category in categoryOptions"
-                    :key="category.value"
-                    :value="category.value"
-                  >
-                    {{ category.label }}
-                  </option>
-                </select>
+                  label="Filter kategori barang"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Kategori' },
+                    ...(categoryOptions).map((category) => ({ value: category.value, label: String(category.label) })),
+                  ]"
+                />
               </div>
               <div>
-                <select
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
+                <AppFilterSelect
                   v-model="selectedStatus"
                   @change="applyFilters"
-                >
-                  <option value="">Status Akhir</option>
-                  <option v-for="status in statusOptions" :key="status.value" :value="status.value">
-                    {{ status.label }}
-                  </option>
-                </select>
+                  label="Filter status"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Status Akhir' },
+                    ...(statusOptions).map((status) => ({ value: status.value, label: String(status.label) })),
+                  ]"
+                />
               </div>
             </div>
           </div>
@@ -296,6 +294,7 @@
 </template>
 
 <script setup>
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'

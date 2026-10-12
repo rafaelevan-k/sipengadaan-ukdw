@@ -6,52 +6,56 @@
       </div>
 
       <div class="flex flex-col gap-4 border-b border-gray-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div class="flex min-w-0 flex-1 flex-col flex-wrap gap-3 sm:flex-row sm:items-center">
           <div class="relative w-full sm:w-64">
             <input
               v-model="searchQuery"
               type="search"
               aria-label="Cari pengajuan"
-              class="w-full rounded border border-gray-200 bg-gray-50 py-1.5 pr-3 pl-8 text-xs focus:border-[#2F6B3F] focus:outline-none"
+              class="app-filter-input w-full app-filter-input--icon"
               placeholder="Cari ID permohonan, barang..."
             />
-            <svg class="absolute top-2 left-2.5 h-3.5 w-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="absolute left-2.5 h-3.5 w-3.5 text-gray-400 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
 
-          <select
+          <AppFilterSelect
             v-model="statusFilter"
+            class="w-full sm:w-44"
             aria-label="Filter status pengajuan"
-            class="rounded border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs focus:border-[#2F6B3F] focus:outline-none"
-          >
-            <option value="semua">Semua Status</option>
-            <option value="aktif">Sedang Berjalan</option>
-            <option value="selesai">Selesai</option>
-            <option value="ditolak">Ditolak</option>
-          </select>
+            label="Filter status pengajuan"
+            :options="[
+              { value: 'semua', label: 'Semua Status' },
+              { value: 'aktif', label: 'Sedang Berjalan' },
+              { value: 'selesai', label: 'Selesai' },
+              { value: 'ditolak', label: 'Ditolak' },
+            ]"
+          />
 
-          <select
+          <AppFilterSelect
             v-model="categoryFilter"
+            class="w-full sm:w-44"
             aria-label="Filter kategori barang"
-            class="rounded border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs focus:border-[#2F6B3F] focus:outline-none"
-          >
-            <option value="semua">Semua Kategori</option>
-            <option value="peralatan">Peralatan</option>
-            <option value="perabotan">Perabotan</option>
-            <option value="alat_tulis_kantor">Alat Tulis Kantor</option>
-          </select>
+            label="Filter kategori barang"
+            :options="[
+              { value: 'semua', label: 'Semua Kategori' },
+              { value: 'peralatan', label: 'Peralatan' },
+              { value: 'perabotan', label: 'Perabotan' },
+              { value: 'alat_tulis_kantor', label: 'Alat Tulis Kantor' },
+            ]"
+          />
 
-          <select
+          <AppFilterSelect
             v-model="yearFilter"
+            class="w-full sm:w-44"
             aria-label="Filter periode tahun pengajuan"
-            class="rounded border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs focus:border-[#2F6B3F] focus:outline-none"
-          >
-            <option value="">Semua Periode</option>
-            <option v-for="year in availableYears" :key="year" :value="String(year)">
-              {{ year }}
-            </option>
-          </select>
+            label="Filter periode tahun pengajuan"
+            :options="[
+              { value: '', label: 'Semua Periode' },
+              ...(availableYears).map((year) => ({ value: String(year), label: String(year) })),
+            ]"
+          />
         </div>
 
         <router-link
@@ -165,6 +169,7 @@
 </template>
 
 <script setup lang="ts">
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'

@@ -9,26 +9,36 @@
       </div>
 
       <div class="px-8 py-6 max-w-[1400px] mx-auto space-y-5">
-        <!-- PROCUREMENT TAG MOSAIC -->
-        <section aria-label="Ringkasan status pengajuan">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <article
-              v-for="kpi in kpiCards"
-              :key="kpi.key"
-              class="app-card app-card-padded"
-            >
-              <div class="flex min-h-28 flex-col gap-4">
-                <div class="flex items-start justify-between gap-4">
-                  <h2 class="app-card-title">{{ kpi.label }}</h2>
-                </div>
-                <div class="mt-auto">
-                  <span class="block text-4xl font-light tracking-tight text-slate-900">
-                    {{ kpi.value }}
-                  </span>
-                  <p class="mt-2 text-xs text-slate-500">{{ kpi.sublabel }}</p>
-                </div>
-              </div>
-            </article>
+        <!-- PROCUREMENT ANNOUNCEMENTS -->
+        <section
+          aria-label="Pengumuman pengadaan"
+          class="overflow-hidden border border-[#dbe8dd] bg-[#f7faf7] shadow-sm app-card"
+        >
+          <div class="border-b border-gray-100 px-6 py-4 app-card-header">
+            <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
+              Pengumuman
+            </h3>
+          </div>
+
+          <div class="p-5 sm:p-6">
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-3" role="list">
+              <article
+                v-for="announcement in announcements"
+                :key="announcement.title"
+                class="flex min-h-24 flex-col justify-center border border-[#dbe8dd] bg-white/80 px-4 py-4"
+                role="listitem"
+              >
+                <p class="text-center text-[10px] font-bold uppercase tracking-[0.14em] text-[#2F6B3F]">
+                  {{ announcement.title }}
+                </p>
+                <p class="mt-2 text-center text-base font-bold uppercase tracking-widest text-gray-400">
+                  {{ announcement.value }}
+                </p>
+                <p class="mt-1 text-center text-xs font-bold uppercase tracking-widest text-gray-400">
+                  {{ announcement.description }}
+                </p>
+              </article>
+            </div>
           </div>
         </section>
 
@@ -118,10 +128,10 @@
                   v-model="searchQuery"
                   type="text"
                   placeholder="Cari ID Pengajuan atau Barang..."
-                  class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
+                  class="app-filter-input w-full app-filter-input--icon"
                 />
                 <svg
-                  class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
+                  class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -135,40 +145,45 @@
                 </svg>
               </div>
               <div>
-                <select
+                <AppFilterSelect
                   v-model="filterStatus"
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                >
-                  <option value="">Status (Semua)</option>
-                  <option>Menunggu Verifikasi</option>
-                  <option>Pending Kepala Biro</option>
-                  <option>Pending WR2</option>
-                </select>
+                  label="Filter status"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Status' },
+                    { value: 'Menunggu Verifikasi', label: 'Menunggu Verifikasi' },
+                    { value: 'Pending Kepala Biro', label: 'Pending Kepala Biro' },
+                    { value: 'Pending WR2', label: 'Pending WR2' },
+                  ]"
+                />
               </div>
               <div>
-                <select
+                <AppFilterSelect
                   v-model="filterUnit"
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                >
-                  <option value="">Unit Pemohon</option>
-                  <option>FTI</option>
-                  <option>BAA</option>
-                </select>
+                  label="Filter unit pemohon"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Unit' },
+                    ...(unitOptions).map((unit) => ({ value: unit, label: String(unit) })),
+                  ]"
+                />
               </div>
               <div>
-                <select
+                <AppFilterSelect
                   v-model="filterPriority"
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                >
-                  <option value="">Prioritas</option>
-                  <option>Tinggi</option>
-                  <option>Sedang</option>
-                  <option>Rendah</option>
-                </select>
+                  label="Filter prioritas"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Prioritas' },
+                    { value: 'Tinggi', label: 'Tinggi' },
+                    { value: 'Sedang', label: 'Sedang' },
+                    { value: 'Rendah', label: 'Rendah' },
+                  ]"
+                />
               </div>
               <div>
                 <button
-                  class="w-full app-button app-button--secondary"
+                  class="w-full app-button app-button--secondary app-filter-reset"
                   @click="resetFilters"
                 >
                   Reset Filter
@@ -180,7 +195,9 @@
           <!-- MAIN TABLE -->
           <div class="overflow-hidden">
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm whitespace-nowrap app-card-table">
+              <table
+                class="w-full text-left text-sm whitespace-nowrap app-card-table app-card-table--readable"
+              >
                 <thead>
                   <tr
                     class="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 bg-gray-50"
@@ -200,14 +217,14 @@
                     class="hover:bg-gray-50/50 transition-colors"
                   >
                     <td class="px-5 py-4">
-                      <p class="font-mono text-gray-500 text-xs">{{ req.id }}</p>
-                      <p class="font-bold text-gray-800 text-xs mt-1">{{ req.unit }}</p>
-                      <p class="text-xs text-gray-400 mt-0.5">{{ req.tanggal }}</p>
+                      <p class="font-mono text-gray-500 text-[13px]">{{ req.id }}</p>
+                      <p class="font-bold text-gray-800 text-[13px] mt-1">{{ req.unit }}</p>
+                      <p class="text-[13px] text-gray-400 mt-0.5">{{ req.tanggal }}</p>
                     </td>
                     <td class="px-5 py-4">
                       <p class="font-bold text-gray-800">{{ req.barang }}</p>
                       <p
-                        class="text-xs text-gray-500 mt-1 max-w-[200px] truncate"
+                        class="text-[13px] text-gray-500 mt-1 max-w-[200px] truncate"
                         :title="req.alasan"
                       >
                         {{ req.alasan }}
@@ -217,7 +234,7 @@
                     <td class="px-5 py-4">
                       <span
                         :class="priorityClass(req.prioritas)"
-                        class="px-2 py-1 text-[10px] font-bold uppercase tracking-widest border"
+                        class="px-2 py-1 text-xs font-bold uppercase tracking-widest border"
                         >{{ req.prioritas }}</span
                       >
                     </td>
@@ -225,16 +242,16 @@
                       <p>
                         <span
                           :class="statusClass(req.status)"
-                          class="text-[10px] font-bold px-2 py-1 border uppercase tracking-wider inline-block"
+                          class="text-xs font-bold px-2 py-1 border uppercase tracking-wider inline-block"
                           >{{ req.status }}</span
                         >
                       </p>
-                      <p class="text-xs text-gray-500 mt-1">Pending: {{ req.pendingDi }}</p>
+                      <p class="text-[13px] text-gray-500 mt-1">Pending: {{ req.pendingDi }}</p>
                       <p
                         :class="
                           req.slaOverdue ? 'text-rose-600 font-bold' : 'text-amber-600 font-medium'
                         "
-                        class="text-xs mt-1"
+                        class="text-[13px] mt-1"
                       >
                         {{ req.sla }}
                       </p>
@@ -943,6 +960,7 @@
 </template>
 
 <script setup>
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -962,6 +980,7 @@ const searchQuery = ref('')
 const filterStatus = ref('')
 const filterUnit = ref('')
 const filterPriority = ref('')
+const unitOptions = computed(() => meta.value?.filters.units ?? [])
 const currentPage = ref(1)
 const requestsPerPage = 10
 const selectedRequest = ref(null)
@@ -1214,26 +1233,27 @@ const handleAction = async (action, req) => {
   await showSuccess('Aksi Berhasil', `${action} berhasil diproses untuk ${req.id}`)
 }
 
-const kpiCards = ref([
-  {
-    key: 'baru',
-    label: 'Permohonan Baru',
-    sublabel: 'Masuk Hari Ini',
-    value: 0,
-  },
-  {
-    key: 'approval',
-    label: 'Menunggu Verifikasi',
-    sublabel: 'Kepala Biro 2',
-    value: 0,
-  },
-  {
-    key: 'sla',
-    label: 'SLA Mendekati Deadline',
-    sublabel: 'Kurang dari 24 Jam',
-    value: 0,
-  },
-])
+const announcements = computed(() => {
+  const summary = meta.value?.summary ?? {}
+
+  return [
+    {
+      title: 'Permohonan Baru',
+      value: summary.permohonan_baru ?? 0,
+      description: 'Masuk Hari Ini',
+    },
+    {
+      title: 'Menunggu Verifikasi',
+      value: summary.menunggu_approval ?? 0,
+      description: 'Kepala Biro 2',
+    },
+    {
+      title: 'SLA Mendekati Deadline',
+      value: summary.sla_mendekati_deadline ?? 0,
+      description: 'Kurang dari 24 Jam',
+    },
+  ]
+})
 
 const incomingRequests = computed(() => items.value)
 const urgentItems = computed(() => meta.value?.urgent_items ?? [])
@@ -1264,24 +1284,6 @@ const pagination = computed(() => {
 const handlePageChange = (page) => {
   void fetchData(false, page)
 }
-
-watch(
-  meta,
-  (responseMeta) => {
-    if (!responseMeta) return
-
-    const values = {
-      baru: responseMeta.summary.permohonan_baru,
-      approval: responseMeta.summary.menunggu_approval,
-      sla: responseMeta.summary.sla_mendekati_deadline,
-    }
-
-    kpiCards.value.forEach((card) => {
-      card.value = values[card.key] ?? 0
-    })
-  },
-  { immediate: true },
-)
 
 watch(
   () => route.query.permohonan_id,

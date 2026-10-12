@@ -20,21 +20,20 @@
                 v-model="searchQuery"
                 type="search"
                 placeholder="Cari ID, nama, atau nomor telepon..."
-                class="bg-gray-50 border border-gray-300 px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-300 focus:border-[#2F6B3F] md:col-span-2"
+                class="app-filter-input md:col-span-2"
               />
-              <select
+              <AppFilterSelect
                 v-model="filterJenis"
-                class="border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none focus:border-[#2F6B3F]"
-              >
-                <option value="">Semua Jenis Barang</option>
-                <option v-for="jenis in jenisBarangOptions" :key="jenis" :value="jenis">
-                  {{ jenis }}
-                </option>
-              </select>
+                label="Filter jenis"
+                :options="[
+                  { value: '', label: 'Semua Jenis Barang' },
+                  ...(jenisBarangOptions).map((jenis) => ({ value: jenis, label: String(jenis) })),
+                ]"
+              />
               <div class="flex flex-col gap-3 sm:flex-row md:col-span-2">
                 <button
                   type="button"
-                  class="flex-1 app-button app-button--secondary"
+                  class="flex-1 app-button app-button--secondary app-filter-reset"
                   @click="resetFilters"
                 >
                   Reset Filter
@@ -64,7 +63,9 @@
             Memuat data supplier...
           </div>
           <div v-else class="overflow-x-auto">
-            <table class="w-full whitespace-nowrap text-left text-sm app-card-table">
+            <table
+              class="w-full whitespace-nowrap text-left text-sm app-card-table app-card-table--readable"
+            >
               <thead>
                 <tr
                   class="border-b border-gray-100 bg-gray-50 text-xs font-bold uppercase tracking-widest text-gray-400"
@@ -82,7 +83,7 @@
                   :key="supplier.supplier_id"
                   class="transition-colors hover:bg-gray-50/60"
                 >
-                  <td class="px-5 py-4 font-mono text-xs font-bold text-[#2F6B3F]">
+                  <td class="px-5 py-4 font-mono text-[13px] font-bold text-[#2F6B3F]">
                     {{ supplier.supplier_code }}
                   </td>
                   <td class="px-5 py-4 font-bold text-gray-800">{{ supplier.supplier_name }}</td>
@@ -339,6 +340,7 @@
 </template>
 
 <script setup lang="ts">
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppAlertModal from '../../components/AppAlertModal.vue'

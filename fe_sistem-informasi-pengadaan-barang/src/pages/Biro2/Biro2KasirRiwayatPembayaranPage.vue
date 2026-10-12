@@ -22,10 +22,10 @@
                   type="text"
                   v-model="searchQuery"
                   placeholder="Cari nomor invoice, supplier, atau ID pembayaran..."
-                  class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-300 text-sm focus:ring-1 focus:ring-[#2F6B3F] outline-none text-gray-700 placeholder-gray-400"
+                  class="app-filter-input w-full app-filter-input--icon"
                 />
                 <svg
-                  class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
+                  class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -39,47 +39,47 @@
                 </svg>
               </div>
               <div class="lg:col-span-2">
-                <select
+                <AppFilterSelect
                   v-model="filterJenis"
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                >
-                  <option value="">Semua Jenis</option>
-                  <option
-                    v-for="(label, type) in paymentTypeOptions"
-                    :key="type"
-                    :value="type"
-                  >
-                    {{ label }}
-                  </option>
-                </select>
+                  label="Filter jenis"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Jenis' },
+                    ...paymentTypeOptions,
+                  ]"
+                />
               </div>
               <div class="lg:col-span-2">
-                <select
+                <AppFilterSelect
                   v-model="filterStatus"
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                >
-                  <option value="">Semua Status</option>
-                  <option value="Diproses">Diproses</option>
-                  <option value="Berhasil">Berhasil</option>
-                  <option value="Gagal">Gagal</option>
-                  <option value="Dibatalkan">Dibatalkan</option>
-                </select>
+                  label="Filter status"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Status' },
+                    { value: 'Diproses', label: 'Diproses' },
+                    { value: 'Berhasil', label: 'Berhasil' },
+                    { value: 'Gagal', label: 'Gagal' },
+                    { value: 'Dibatalkan', label: 'Dibatalkan' },
+                  ]"
+                />
               </div>
               <div class="lg:col-span-2">
-                <select
+                <AppFilterSelect
                   v-model="filterPeriode"
-                  class="w-full px-3 py-2 bg-gray-50 border border-gray-300 text-sm text-gray-700 focus:ring-1 focus:ring-[#2F6B3F] outline-none"
-                >
-                  <option value="">Semua Periode</option>
-                  <option value="Bulan Ini">Bulan Ini</option>
-                  <option value="3 Bulan Terakhir">3 Bulan Terakhir</option>
-                  <option :value="`Tahun ${currentYear}`">Tahun {{ currentYear }}</option>
-                </select>
+                  label="Filter periode"
+                  class="w-full"
+                  :options="[
+                    { value: '', label: 'Semua Periode' },
+                    { value: 'Bulan Ini', label: 'Bulan Ini' },
+                    { value: '3 Bulan Terakhir', label: '3 Bulan Terakhir' },
+                    { value: `Tahun ${currentYear}`, label: 'Tahun ' + String(currentYear) },
+                  ]"
+                />
               </div>
               <div class="lg:col-span-2">
                 <button
                   @click="resetFilters"
-                  class="w-full app-button app-button--secondary"
+                  class="w-full app-button app-button--secondary app-filter-reset"
                 >
                   Reset
                 </button>
@@ -489,6 +489,7 @@
 </template>
 
 <script setup>
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onMounted, ref, watch } from 'vue'
@@ -502,9 +503,9 @@ const loading = computed(() => store.loading)
 const error = computed(() => store.error)
 const paymentTypeOptions = computed(() => {
   const availableTypes = store.meta?.types ?? {}
-  return Object.fromEntries(
-    Object.entries(availableTypes).filter(([type]) => type === 'dp' || type === 'pelunasan'),
-  )
+  return Object.entries(availableTypes)
+    .filter(([type]) => type === 'dp' || type === 'pelunasan')
+    .map(([type, label]) => ({ value: type, label: String(label) }))
 })
 
 // State Filter
