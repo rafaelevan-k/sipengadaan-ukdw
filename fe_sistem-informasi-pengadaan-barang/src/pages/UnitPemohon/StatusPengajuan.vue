@@ -21,34 +21,29 @@
             type="search"
             placeholder="Cari ID atau barang..."
             aria-label="Cari pengajuan"
-            class="w-full rounded-sm border border-gray-300 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white focus:ring-1 focus:ring-[#2F6B3F]"
+            class="w-full app-filter-input app-filter-input--icon"
           />
           <svg class="absolute left-3 top-2.5 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
         </div>
-        <select
+        <AppFilterSelect
           v-model="filterStatus"
-          aria-label="Filter status pengajuan"
-          class="w-full rounded-sm border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white focus:ring-1 focus:ring-[#2F6B3F]"
-        >
-          <option value="">Semua Status</option>
-          <option v-for="status in availableStatuses" :key="status" :value="status">
-            {{ status }}
-          </option>
-        </select>
-        <select
+          label="Filter status pengajuan"
+          class="w-full"
+          :options="[
+            { value: '', label: 'Semua Status' },
+            ...availableStatuses.map((status) => ({ value: status, label: status })),
+          ]"
+        />
+        <AppFilterSelect
           v-model="filterPeriod"
-          aria-label="Filter periode pengajuan"
-          class="w-full rounded-sm border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white focus:ring-1 focus:ring-[#2F6B3F]"
-        >
-          <option value="">Semua Periode</option>
-          <option v-for="period in availablePeriods" :key="period.value" :value="period.value">
-            {{ period.label }}
-          </option>
-        </select>
+          label="Filter periode pengajuan"
+          class="w-full"
+          :options="[{ value: '', label: 'Semua Periode' }, ...availablePeriods]"
+        />
         <button
           v-if="searchQuery || filterStatus || filterPeriod"
           type="button"
-          class="sm:col-span-2 lg:col-span-1 app-button app-button--secondary"
+          class="sm:col-span-2 lg:col-span-1 app-button app-button--secondary app-filter-reset"
           @click="resetFilters"
         >
           Reset
@@ -154,6 +149,7 @@
 </template>
 
 <script setup>
+import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
 import { statusBadgeClass, statusDotClass } from '@/utils/statusStyle'
 
 import { ref, computed, onMounted } from 'vue';
