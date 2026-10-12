@@ -33,12 +33,6 @@ class PopulateKrtDemoData extends Command
             $users = $this->ensurePemohonUsers($pemohonRole);
             $krt = $this->ensureKrtUser($krtRole);
             $catalog = $this->catalog();
-            $statuses = [
-                'menunggu_verifikasi_biro_2',
-                'menunggu_approval_kepala_biro_2',
-                'menunggu_approval_wr2',
-                'diproses_pembelian',
-            ];
             $png = base64_decode(
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
                 true
@@ -67,9 +61,9 @@ class PopulateKrtDemoData extends Command
                 if (! $isActive && $index % 6 !== 0) {
                     $requestNumber = 'TOR/DEMO/KRT/'.$today->format('Y').'/'.str_pad((string) $index, 3, '0', STR_PAD_LEFT);
                     $budget = $itemDefinition['budget'] + ($index * 175000);
-                    $requestStatus = $isActive
-                        ? $statuses[($index - 1) % count($statuses)]
-                        : ($status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK ? 'diproses_pembelian' : 'selesai');
+                    $requestStatus = $status === LaporanKerusakan::STATUS_TERVERIFIKASI_RUSAK
+                        ? 'diproses_pembelian'
+                        : 'ditolak';
 
                     $request = PermohonanPengadaan::query()->updateOrCreate(
                         [

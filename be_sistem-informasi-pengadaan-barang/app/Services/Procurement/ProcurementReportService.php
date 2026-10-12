@@ -334,7 +334,16 @@ class ProcurementReportService
      */
     private function isFinalDetailedReport(array $row): bool
     {
-        return in_array($row['status_filter'] ?? '', array_keys(self::STATUS_LABELS), true);
+        $status = $row['status_filter'] ?? '';
+
+        if (! in_array($status, array_keys(self::STATUS_LABELS), true)) {
+            return false;
+        }
+
+        // A completed procurement must have an official supplier selected on its PO.
+        // Keep legacy/inconsistent rows out of the final report until their source data is fixed.
+        return $status !== 'selesai'
+            || ($row['pembelian_id'] !== null && $row['supplier_id'] !== null);
     }
 
     /**
