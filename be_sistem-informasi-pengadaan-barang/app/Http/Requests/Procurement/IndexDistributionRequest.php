@@ -25,6 +25,7 @@ class IndexDistributionRequest extends FormRequest
             'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
             'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'sort' => ['sometimes', Rule::in(['terbaru', 'terlama'])],
         ];
     }
 }

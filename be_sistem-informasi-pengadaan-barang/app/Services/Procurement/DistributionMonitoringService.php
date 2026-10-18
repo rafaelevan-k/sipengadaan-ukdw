@@ -29,6 +29,11 @@ class DistributionMonitoringService
             'Sedang Dalam Proses Distribusi',
             'sedang dalam proses distribusi',
         ],
+        'barang_belum_lengkap_sesuai' => [
+            'barang_belum_lengkap_sesuai',
+            'Barang Belum Lengkap/Sesuai',
+            'barang belum lengkap/sesuai',
+        ],
         'diterima_unit' => ['diterima_unit', 'Diterima Unit', 'diterima unit'],
         'tertunda' => ['tertunda', 'Tertunda'],
     ];
@@ -41,6 +46,7 @@ class DistributionMonitoringService
         'siap_distribusi' => 'Siap Distribusi',
         'dikirim' => 'Dikirim',
         'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
+        'barang_belum_lengkap_sesuai' => 'Barang Belum Lengkap/Sesuai',
         'diterima_unit' => 'Diterima Unit',
         'tertunda' => 'Tertunda',
     ];
@@ -50,12 +56,14 @@ class DistributionMonitoringService
         'siap_distribusi',
         'dikirim',
         'sedang_dalam_proses_distribusi',
+        'barang_belum_lengkap_sesuai',
         'tertunda',
     ];
 
     private const STATUS_TERLIHAT_UNIT_PEMOHON = [
         'dikirim',
         'sedang_dalam_proses_distribusi',
+        'barang_belum_lengkap_sesuai',
         'diterima_unit',
     ];
 
@@ -230,6 +238,7 @@ class DistributionMonitoringService
      */
     private function distributionQuery(array $filters, ?User $user = null): Builder
     {
+        $sortDirection = ($filters['sort'] ?? 'terbaru') === 'terlama' ? 'asc' : 'desc';
         $query = DistribusiBarang::query()
             ->with([
                 'pembelian.supplier',
@@ -237,8 +246,8 @@ class DistributionMonitoringService
             ])
             ->whereHas('pembelian', fn (Builder $purchase): Builder => $purchase
                 ->whereIn('pembelian_status', self::STATUS_PEMBELIAN_SELESAI))
-            ->orderByDesc('distribusi_tgl')
-            ->orderByDesc('distribusi_id');
+            ->orderBy('distribusi_tgl', $sortDirection)
+            ->orderBy('distribusi_id', $sortDirection);
 
         if ($user !== null) {
             $query->whereHas('pembelian.permohonanPengadaan', fn (Builder $request): Builder => $this->access->constrain($request, $user));
@@ -286,6 +295,14 @@ class DistributionMonitoringService
                 : null,
             'permohonan_code' => $request?->kodePermohonan(),
             'barang' => $detail?->nama_barang ?? 'Detail barang belum tersedia',
+            'daftar_barang' => $request?->detailBarangPengadaan
+                ->map(fn ($item): array => [
+                    'detail_id' => $item->detail_id,
+                    'nama_barang' => $item->nama_barang,
+                    'jumlah' => $item->detail_jumlah,
+                    'satuan' => $item->satuan ?: $item->unit_desc ?: 'unit',
+                    'spesifikasi' => $item->spesifikasi,
+                ])->values()->all() ?? [],
             'qty' => $detail ? $detail->detail_jumlah.' unit' : '—',
             'qty_value' => $detail?->detail_jumlah,
             'jumlah' => $detail?->detail_jumlah,
@@ -301,7 +318,11 @@ class DistributionMonitoringService
                 && (int) $request?->user_id === (int) $viewer->user_id
                 && in_array($status, ['dikirim', 'sedang_dalam_proses_distribusi'], true)
                 && $this->normalisePurchaseStatus($purchase?->pembelian_status) === 'selesai',
-            'can_update_status' => $status === 'siap_distribusi'
+            'can_update_status' => in_array(
+                $status,
+                ['siap_distribusi', 'barang_belum_lengkap_sesuai'],
+                true
+            )
                 && $this->normalisePurchaseStatus($purchase?->pembelian_status) === 'selesai',
             'supplier_id' => $purchase?->supplier_id,
             'supplier_code' => $purchase?->supplier?->kodeSupplier(),
@@ -386,6 +407,7 @@ class DistributionMonitoringService
             'siap distribusi', 'siap_distribusi' => 'siap_distribusi',
             'dikirim' => 'dikirim',
             'sedang dalam proses distribusi', 'sedang_dalam_proses_distribusi' => 'sedang_dalam_proses_distribusi',
+            'barang belum lengkap/sesuai', 'barang_belum_lengkap_sesuai' => 'barang_belum_lengkap_sesuai',
             'diterima unit', 'diterima_unit' => 'diterima_unit',
             'tertunda' => 'tertunda',
             'aktif' => 'aktif',
@@ -483,7 +505,7 @@ class DistributionMonitoringService
     }
 
     /**
-     * Move a completed purchase from the warehouse queue to distribution.
+     * Update a completed purchase distribution status from the warehouse queue.
      * Unit Pemohon visibility is intentionally tied to this transition.
      *
      * @return array<string, mixed>
@@ -492,8 +514,13 @@ class DistributionMonitoringService
     {
         $targetStatus = $this->normaliseStatus($status);
 
-        if ($targetStatus !== 'sedang_dalam_proses_distribusi') {
-            throw new DomainException('Status berikutnya harus Sedang Dalam Proses Distribusi.');
+        $allowedNextStatuses = [
+            'sedang_dalam_proses_distribusi',
+            'barang_belum_lengkap_sesuai',
+        ];
+
+        if (! in_array($targetStatus, $allowedNextStatuses, true)) {
+            throw new DomainException('Status distribusi yang dipilih tidak valid.');
         }
 
         $updated = DB::transaction(function () use ($distribution, $targetStatus): DistribusiBarang {
@@ -517,9 +544,13 @@ class DistributionMonitoringService
                 return $lockedDistribution;
             }
 
-            if ($currentStatus !== 'siap_distribusi') {
+            if (! in_array(
+                $currentStatus,
+                ['siap_distribusi', 'barang_belum_lengkap_sesuai'],
+                true
+            )) {
                 throw new DomainException(
-                    'Status hanya dapat diubah dari Siap Distribusi menjadi Sedang Dalam Proses Distribusi.'
+                    'Status hanya dapat diubah dari Siap Distribusi atau Barang Belum Lengkap/Sesuai.'
                 );
             }
 
@@ -532,16 +563,20 @@ class DistributionMonitoringService
                 $lockedDistribution->distribusi_tgl,
                 $lockedDistribution->distribusi_id
             );
+            $statusLabel = self::STATUS_LABELS[$targetStatus];
+            $isIncomplete = $targetStatus === 'barang_belum_lengkap_sesuai';
             $this->auditLog->record([
                 'user_id' => $actor?->user_id,
                 'actor_name' => $actor?->email ?? 'Biro 2',
                 'actor_role' => $actor?->role?->role_name ?? 'Biro 2',
                 'module' => 'distribusi',
-                'action' => 'process',
-                'action_label' => 'memulai proses distribusi',
+                'action' => $isIncomplete ? 'mark_incomplete' : 'process',
+                'action_label' => $isIncomplete
+                    ? 'menandai barang belum lengkap/sesuai'
+                    : 'memulai proses distribusi',
                 'reference' => $reference,
-                'description' => $reference.' -> status diubah menjadi Sedang Dalam Proses Distribusi.',
-                'event_key' => 'distribusi.proses.'.$lockedDistribution->distribusi_id,
+                'description' => $reference.' -> status diubah menjadi '.$statusLabel.'.',
+                'event_key' => 'distribusi.status.'.$lockedDistribution->distribusi_id.'.'.$targetStatus,
             ]);
 
             return $lockedDistribution->refresh()->load([

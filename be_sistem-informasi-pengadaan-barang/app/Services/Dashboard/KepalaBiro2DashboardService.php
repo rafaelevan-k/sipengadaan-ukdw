@@ -83,6 +83,8 @@ class KepalaBiro2DashboardService
         'Dikirim',
         'sedang_dalam_proses_distribusi',
         'Sedang Dalam Proses Distribusi',
+        'barang_belum_lengkap_sesuai',
+        'Barang Belum Lengkap/Sesuai',
         'tertunda',
         'Tertunda',
     ];

@@ -48,6 +48,7 @@ const redStatuses = new Set([
   'jatuh tempo terlewat',
   'tinggi',
   'mendesak',
+  'barang belum lengkap/sesuai',
 ])
 
 // Pending, revision, partial payment, shipping and unknown statuses all

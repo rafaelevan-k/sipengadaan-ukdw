@@ -73,6 +73,13 @@ class DistribusiBarangApiTest extends TestCase
 
         $user = $this->createUser();
         $request = $this->createRequest($user);
+        $secondItem = DetailBarangPengadaan::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'nama_barang' => 'Kursi Distribusi API',
+            'detail_jumlah' => 12,
+            'satuan' => 'buah',
+            'spesifikasi' => 'Kursi kerja dengan sandaran.',
+        ]);
         $supplier = Supplier::query()->create([
             'supplier_name' => 'Supplier Distribusi API '.uniqid(),
             'alamat' => 'Yogyakarta',
@@ -112,6 +119,17 @@ class DistribusiBarangApiTest extends TestCase
         $items = collect($response->json('data'))->keyBy('distribusi_id');
 
         $this->assertSame('Meja Distribusi API', $items[$ready->distribusi_id]['barang']);
+        $this->assertSame('Unit Distribusi API', $items[$ready->distribusi_id]['unit_pemohon']);
+        $this->assertCount(2, $items[$ready->distribusi_id]['daftar_barang']);
+        $details = collect($items[$ready->distribusi_id]['daftar_barang'])->keyBy('detail_id');
+        $this->assertSame([
+            'detail_id' => $secondItem->detail_id,
+            'nama_barang' => 'Kursi Distribusi API',
+            'jumlah' => 12,
+            'satuan' => 'buah',
+            'spesifikasi' => 'Kursi kerja dengan sandaran.',
+        ], $details[$secondItem->detail_id]);
+        $this->assertSame('Unit', $details->first()['satuan']);
         $this->assertSame('Unit Search Distribusi', $items[$ready->distribusi_id]['unit']);
         $this->assertSame('Siap Distribusi', $items[$ready->distribusi_id]['status']);
         $this->assertSame('siap_distribusi', $items[$ready->distribusi_id]['statusCode']);

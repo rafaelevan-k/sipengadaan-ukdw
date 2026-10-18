@@ -7,8 +7,11 @@ export type DistributionStatusCode =
   | 'siap_distribusi'
   | 'dikirim'
   | 'sedang_dalam_proses_distribusi'
+  | 'barang_belum_lengkap_sesuai'
   | 'diterima_unit'
   | 'tertunda'
+
+export type DistributionSortOrder = 'terbaru' | 'terlama'
 
 export interface DistributionMonitoringItem {
   distribusi_id: number
@@ -18,6 +21,13 @@ export interface DistributionMonitoringItem {
   pembelian_code: string | null
   permohonan_code: string | null
   barang: string
+  daftar_barang: Array<{
+    detail_id: number
+    nama_barang: string
+    jumlah: number
+    satuan: string
+    spesifikasi: string | null
+  }>
   qty: string
   qty_value: number | null
   jumlah: number | null
@@ -42,6 +52,7 @@ export interface DistributionSummary {
   siap_distribusi: number
   dikirim: number
   sedang_dalam_proses_distribusi: number
+  barang_belum_lengkap_sesuai: number
   diterima_unit: number
   tertunda: number
   aktif: number
@@ -96,6 +107,7 @@ export interface DistributionFilters {
   email?: string
   page?: number
   limit?: number
+  sort?: DistributionSortOrder
 }
 
 const toQueryString = (filters: DistributionFilters): string => {
@@ -124,10 +136,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
   const confirmingId = ref<number | null>(null)
   const updatingId = ref<number | null>(null)
 
-  const identityQuery = (
-    identity?: DistributionIdentity,
-    includeScope = true,
-  ): string => {
+  const identityQuery = (identity?: DistributionIdentity, includeScope = true): string => {
     const params = new URLSearchParams()
 
     if (includeScope) {
@@ -178,9 +187,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
       unitSummary.value = response.meta.summary
       return true
     } catch (cause) {
-      unitError.value = cause instanceof Error
-        ? cause.message
-        : 'Status distribusi gagal dimuat.'
+      unitError.value = cause instanceof Error ? cause.message : 'Status distribusi gagal dimuat.'
       return false
     } finally {
       unitLoading.value = false
@@ -200,7 +207,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
         `/api/v1/distribusi-barang/${distributionId}/terima${query ? `?${query}` : ''}`,
         {},
       )
-      const index = unitItems.value.findIndex(item => item.distribusi_id === distributionId)
+      const index = unitItems.value.findIndex((item) => item.distribusi_id === distributionId)
 
       if (index >= 0) {
         unitItems.value[index] = response.data
@@ -223,6 +230,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
 
   const updateStatus = async (
     distributionId: number,
+    status: 'sedang_dalam_proses_distribusi' | 'barang_belum_lengkap_sesuai',
   ): Promise<DistributionMonitoringItem | false> => {
     updatingId.value = distributionId
     error.value = null
@@ -230,7 +238,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
     try {
       const response = await patchJson<ItemResponse>(
         `/api/v1/distribusi-barang/${distributionId}/status`,
-        { status: 'sedang_dalam_proses_distribusi' },
+        { status },
       )
       const index = items.value.findIndex((item) => item.distribusi_id === distributionId)
 
@@ -243,9 +251,7 @@ export const useDistribusiStore = defineStore('distribusi', () => {
       if (cause instanceof ApiError) {
         error.value = cause.message
       } else {
-        error.value = cause instanceof Error
-          ? cause.message
-          : 'Status distribusi gagal diperbarui.'
+        error.value = cause instanceof Error ? cause.message : 'Status distribusi gagal diperbarui.'
       }
 
       return false

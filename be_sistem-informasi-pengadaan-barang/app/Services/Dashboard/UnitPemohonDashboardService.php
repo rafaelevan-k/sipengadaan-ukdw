@@ -221,6 +221,7 @@ class UnitPemohonDashboardService
             'siap_distribusi' => 'Siap Distribusi',
             'dikirim' => 'Dikirim',
             'sedang_dalam_proses_distribusi' => 'Sedang Dalam Proses Distribusi',
+            'barang_belum_lengkap_sesuai' => 'Barang Belum Lengkap/Sesuai',
             'diterima_unit' => 'Selesai',
             default => match ($requestStatus) {
                 'diajukan', 'menunggu_verifikasi_biro_2' => 'Menunggu Verifikasi',
@@ -243,6 +244,7 @@ class UnitPemohonDashboardService
         ?string $purchaseStatus,
     ): string {
         return match (true) {
+            $distributionStatus === 'barang_belum_lengkap_sesuai' => 'Biro 2 / Gudang',
             $distributionStatus === 'siap_distribusi' => 'Gudang / Biro 2',
             in_array($distributionStatus, ['dikirim', 'sedang_dalam_proses_distribusi'], true) => 'Unit Pemohon',
             $distributionStatus === 'diterima_unit' => '—',

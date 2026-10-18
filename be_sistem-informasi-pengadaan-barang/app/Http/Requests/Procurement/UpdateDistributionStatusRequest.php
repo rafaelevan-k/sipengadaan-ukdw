@@ -21,7 +21,10 @@ class UpdateDistributionStatusRequest extends FormRequest
             'status' => [
                 'required',
                 'string',
-                Rule::in(['sedang_dalam_proses_distribusi']),
+                Rule::in([
+                    'sedang_dalam_proses_distribusi',
+                    'barang_belum_lengkap_sesuai',
+                ]),
             ],
         ];
     }
