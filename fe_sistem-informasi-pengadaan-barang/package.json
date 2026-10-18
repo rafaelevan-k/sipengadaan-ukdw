@@ -11,10 +11,13 @@
     "type-check": "vue-tsc --build",
     "test:super-admin": "node --experimental-strip-types --test tests/superAdmin.*.test.mjs",
     "test:ui": "node --experimental-strip-types --test tests/statusStyle.test.mjs",
+    "test:procurement-pdf": "node --experimental-strip-types --test tests/procurementReportPdf.test.mjs",
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
     "dayjs": "^1.11.20",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "pinia": "^3.0.4",
     "vue": "^3.5.32",
     "vue-router": "^4.6.4"

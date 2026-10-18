@@ -194,12 +194,16 @@
               <p v-else-if="exportFeedback" class="font-medium text-emerald-700">
                 {{ exportFeedback }}
               </p>
-              <p v-else class="text-gray-400">
-                File mencakup semua data dalam cakupan filter, tanpa batas halaman tabel.
-              </p>
             </div>
           </div>
         </section>
+
+        <ProcurementPdfExportCard
+          v-if="props.showExport && props.showPdfExport"
+          v-model:year="selectedYear"
+          :years="yearOptions"
+          @update:year="applyFilters"
+        />
 
         <!-- CHARTS SECTION -->
         <section v-if="props.showAnalytics" class="bg-white border border-gray-200 shadow-sm">
@@ -762,6 +766,7 @@
 
 <script setup>
 import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
+import ProcurementPdfExportCard from '@/components/common/ProcurementPdfExportCard.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 import { computed, onMounted, ref } from 'vue'
 import Biro2Layout from '../../components/Layouts/Biro2/Biro2Layout.vue'
@@ -777,6 +782,10 @@ const props = defineProps({
     default: true,
   },
   showExport: {
+    type: Boolean,
+    default: true,
+  },
+  showPdfExport: {
     type: Boolean,
     default: true,
   },

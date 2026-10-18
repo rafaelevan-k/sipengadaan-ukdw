@@ -8,6 +8,11 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue(), vueJsx(), vueDevTools()],
+  // The PDF exporter is loaded on demand. Prepare both libraries together at
+  // startup so its first import never races a dependency-cache rebuild.
+  optimizeDeps: {
+    include: ['jspdf', 'jspdf-autotable'],
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

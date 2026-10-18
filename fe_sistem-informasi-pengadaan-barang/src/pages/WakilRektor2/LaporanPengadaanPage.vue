@@ -2,6 +2,7 @@
   <ProcurementReport
     :embedded="true"
     :show-page-header="false"
+    :show-pdf-export="false"
     :show-detailed-table="false"
   />
 </template>
