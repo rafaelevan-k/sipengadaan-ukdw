@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Models\DetailBarangPengadaan;
+use App\Models\Invoice;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -110,6 +111,90 @@ class KasirInvoicePaymentApiTest extends TestCase
         $this->assertDatabaseMissing('invoice', [
             'pembelian_id' => $purchase->pembelian_id,
         ]);
+    }
+
+    public function test_used_purchase_options_and_duplicate_uploads_are_rejected_for_head_and_cashier(): void
+    {
+        Storage::fake('public');
+
+        foreach ([Role::KEPALA_BIRO_2, Role::UNIT_KASIR] as $roleCode) {
+            $account = $this->createAccount($roleCode, 'Upload Invoice Unik '.$roleCode);
+            $purchase = $this->createPurchase('diproses_pembelian', 'PO Invoice Unik '.$roleCode);
+            $this->actingAs($account);
+            $options = $this->getJson('/api/v1/invoice/pembelian-options')->assertOk()->json('data');
+            $this->assertContains($purchase->pembelian_id, array_column($options, 'pembelian_id'));
+
+            $payload = [
+                'pembelian_id' => $purchase->pembelian_id,
+                'invoice_nomor' => 'INV-UNIQUE-'.uniqid(),
+                'tgl' => '2036-06-12',
+                'tgl_jatuh_tempo' => '2036-06-20',
+                'total' => 12_500_000,
+                'invoice_file' => UploadedFile::fake()->create('invoice-unique.pdf', 100, 'application/pdf'),
+            ];
+            $created = $this->post('/api/v1/invoice', $payload, ['Accept' => 'application/json'])
+                ->assertCreated();
+            $invoiceId = $created->json('data.invoice_id');
+            $files = Storage::disk('public')->allFiles('invoice');
+
+            $options = $this->getJson('/api/v1/invoice/pembelian-options')->assertOk()->json('data');
+            $this->assertNotContains($purchase->pembelian_id, array_column($options, 'pembelian_id'));
+            if ($roleCode === Role::UNIT_KASIR) {
+                $options = $this->getJson('/api/v1/pembelian')->assertOk()->json('data');
+                $this->assertNotContains($purchase->pembelian_id, array_column($options, 'pembelian_id'));
+            }
+
+            // A different invoice number must not bypass uniqueness per PO.
+            $payload['invoice_nomor'] = 'INV-DUPLICATE-'.uniqid();
+            $payload['invoice_file'] = UploadedFile::fake()->create('invoice-duplicate.pdf', 100, 'application/pdf');
+            $this->post('/api/v1/invoice', $payload, ['Accept' => 'application/json'])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['pembelian_id']);
+            $this->assertSame(1, Invoice::query()->where('pembelian_id', $purchase->pembelian_id)->count());
+            $this->assertSame($files, Storage::disk('public')->allFiles('invoice'));
+
+            if ($roleCode === Role::KEPALA_BIRO_2) {
+                unset($payload['invoice_file']);
+                $this->putJson('/api/v1/invoice/'.$invoiceId, $payload)
+                    ->assertOk()
+                    ->assertJsonPath('data.pembelian_id', $purchase->pembelian_id);
+
+                $this->deleteJson('/api/v1/invoice/'.$invoiceId)->assertOk();
+                $options = $this->getJson('/api/v1/invoice/pembelian-options')->assertOk()->json('data');
+                $this->assertContains($purchase->pembelian_id, array_column($options, 'pembelian_id'));
+            }
+        }
+    }
+
+    public function test_head_cannot_move_an_invoice_to_a_purchase_that_already_has_an_invoice(): void
+    {
+        $head = $this->createAccount(Role::KEPALA_BIRO_2, 'Kepala Edit Invoice Unik');
+        $firstPurchase = $this->createPurchase('diproses_pembelian', 'PO Edit Pertama');
+        $secondPurchase = $this->createPurchase('diproses_pembelian', 'PO Edit Kedua');
+        $firstInvoice = Invoice::query()->create([
+            'pembelian_id' => $firstPurchase->pembelian_id,
+            'invoice_nomor' => 'INV-MOVE-FIRST-'.uniqid(),
+            'tgl' => '2036-06-12',
+            'tgl_jatuh_tempo' => '2036-06-20',
+            'total' => 1_000_000,
+        ]);
+        Invoice::query()->create([
+            'pembelian_id' => $secondPurchase->pembelian_id,
+            'invoice_nomor' => 'INV-MOVE-SECOND-'.uniqid(),
+            'tgl' => '2036-06-12',
+            'tgl_jatuh_tempo' => '2036-06-20',
+            'total' => 1_000_000,
+        ]);
+
+        $this->actingAs($head)->putJson('/api/v1/invoice/'.$firstInvoice->invoice_id, [
+            'pembelian_id' => $secondPurchase->pembelian_id,
+            'invoice_nomor' => $firstInvoice->invoice_nomor,
+            'tgl' => '2036-06-12',
+            'tgl_jatuh_tempo' => '2036-06-20',
+            'total' => 1_000_000,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['pembelian_id']);
+
+        $this->assertSame($firstPurchase->pembelian_id, $firstInvoice->fresh()->pembelian_id);
     }
 
     private function createPurchase(string $requestStatus, string $label): Pembelian

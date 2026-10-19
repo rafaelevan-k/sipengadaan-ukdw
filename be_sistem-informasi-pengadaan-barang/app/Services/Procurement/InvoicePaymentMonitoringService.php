@@ -396,6 +396,7 @@ class InvoicePaymentMonitoringService
 
         try {
             return DB::transaction(function () use ($data, $filePath, $actor): Invoice {
+                $this->ensurePurchaseHasNoOtherInvoice((int) $data['pembelian_id']);
                 $invoice = Invoice::query()->create([
                     'pembelian_id' => (int) $data['pembelian_id'],
                     'invoice_nomor' => $data['invoice_nomor'],
@@ -465,6 +466,7 @@ class InvoicePaymentMonitoringService
 
         try {
             DB::transaction(function () use ($invoice, $attributes, $newFilePath): void {
+                $this->ensurePurchaseHasNoOtherInvoice((int) $attributes['pembelian_id'], $invoice->invoice_id);
                 $invoice->update($attributes);
 
                 $this->auditLog->record([
@@ -644,6 +646,24 @@ class InvoicePaymentMonitoringService
 
         if ($filePath !== null) {
             Storage::disk('public')->delete($filePath);
+        }
+    }
+
+    private function ensurePurchaseHasNoOtherInvoice(int $pembelianId, ?int $invoiceId = null): void
+    {
+        // Serialize uploads and moves targeting the same PO, including when
+        // two requests passed form validation before either invoice was saved.
+        Pembelian::query()->lockForUpdate()->findOrFail($pembelianId);
+        $existing = Invoice::query()
+            ->where('pembelian_id', $pembelianId)
+            ->when($invoiceId !== null, fn (Builder $query): Builder => $query->where('invoice_id', '!=', $invoiceId))
+            ->lockForUpdate()
+            ->first(['invoice_id']);
+
+        if ($existing !== null) {
+            throw new DomainException(
+                'Pembelian ini sudah memiliki invoice. Gunakan Edit Invoice untuk memperbarui invoice yang ada.'
+            );
         }
     }
 

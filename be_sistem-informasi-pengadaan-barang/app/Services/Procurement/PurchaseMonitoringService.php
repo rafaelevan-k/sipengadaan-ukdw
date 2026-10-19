@@ -318,6 +318,7 @@ class PurchaseMonitoringService
     private function invoiceRows(array $filters): array
     {
         return $this->purchaseQuery($filters, true)
+            ->whereDoesntHave('invoice')
             ->orderByDesc('tgl_pesan')
             ->orderByDesc('pembelian_id')
             ->get()

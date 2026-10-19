@@ -386,34 +386,28 @@
 
           <div>
             <label class="form-label" for="invoice-pembelian">Pembelian</label>
-            <select
+            <AppFilterSelect
               id="invoice-pembelian"
+              ref="purchaseSelect"
               v-model.number="invoiceForm.pembelian_id"
-              required
-              class="form-control"
-              :class="{ 'border-rose-400': fieldError('pembelian_id') }"
+              :options="purchaseSelectOptions"
+              label="Pilih Pembelian"
+              :placeholder="purchaseLoading ? 'Memuat daftar pembelian...' : 'Pilih pembelian...'"
+              searchable
+              search-placeholder="Cari nomor PO, barang, atau supplier..."
+              aria-required="true"
+              :aria-invalid="Boolean(fieldError('pembelian_id'))"
+              :disabled="purchaseLoading"
               @change="syncInvoiceNumber"
-            >
-              <option :value="null">Pilih pembelian...</option>
-              <option v-if="purchaseLoading" disabled :value="null">
-                Memuat daftar pembelian...
-              </option>
-              <option
-                v-for="purchase in purchaseOptions"
-                :key="purchase.pembelian_id ?? purchase.id"
-                :value="purchase.pembelian_id"
-              >
-                {{ purchase.id }} - {{ purchase.barang }} - {{ purchase.supplier }}
-              </option>
-            </select>
+            />
             <p v-if="fieldError('pembelian_id')" class="field-error">
               {{ fieldError('pembelian_id') }}
             </p>
             <p
-              v-else-if="purchaseOptions.length === 0 && !purchaseLoading"
+              v-else-if="purchaseSelectOptions.length === 0 && !purchaseLoading"
               class="mt-1 text-xs text-amber-600"
             >
-              Belum ada pembelian aktif yang dapat dipilih.
+              Tidak ada pembelian yang belum memiliki invoice.
             </p>
           </div>
 
@@ -922,6 +916,7 @@
 </template>
 
 <script setup lang="ts">
+import AppFilterSelect from './AppFilterSelect.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -1006,6 +1001,21 @@ const pagination = computed<InvoicePagination>(() => {
 const purchaseOptions = computed(() =>
   purchaseItems.value.filter((item) => item.pembelian_id !== null),
 )
+const purchaseSelect = ref<InstanceType<typeof AppFilterSelect> | null>(null)
+const purchaseSelectOptions = computed(() => {
+  const options = purchaseOptions.value.map((purchase) => ({
+    value: purchase.pembelian_id,
+    label: `${purchase.id} - ${purchase.barang} - ${purchase.supplier}`,
+  }))
+  const currentInvoice = invoices.value.find((invoice) => invoice.invoice_id === editingInvoiceId.value)
+  if (currentInvoice && !options.some((option) => option.value === currentInvoice.pembelian_id)) {
+    options.unshift({
+      value: currentInvoice.pembelian_id,
+      label: `${currentInvoice.pembelian_code ?? currentInvoice.pembelian_id} - ${currentInvoice.barang} - ${currentInvoice.supplier}`,
+    })
+  }
+  return options
+})
 const selectedInvoiceId = ref<number | null>(null)
 const selectedInvoice = computed(
   () => items.value.find((item) => item.invoice_id === selectedInvoiceId.value) ?? null,
@@ -1156,6 +1166,7 @@ const openCreateInvoiceModal = (): void => {
   editingInvoiceFileName.value = null
   Object.assign(invoiceForm, emptyInvoiceForm())
   showInvoiceModal.value = true
+  void purchaseStore.fetchAll({ for_invoice: true })
 }
 
 const openEditInvoiceModal = (invoice: InvoiceMonitoringItem): void => {
@@ -1171,6 +1182,7 @@ const openEditInvoiceModal = (invoice: InvoiceMonitoringItem): void => {
     invoice_file: null,
   })
   showInvoiceModal.value = true
+  void purchaseStore.fetchAll({ for_invoice: true })
 }
 
 const closeInvoiceModal = (): void => {
@@ -1197,7 +1209,10 @@ const invoiceNumberFromPurchase = (purchase: PurchaseMonitoringItem | null): str
 }
 
 const syncInvoiceNumber = (): void => {
-  invoiceForm.invoice_nomor = invoiceNumberFromPurchase(selectedPurchase.value)
+  const currentInvoice = invoices.value.find((invoice) => invoice.invoice_id === editingInvoiceId.value)
+  invoiceForm.invoice_nomor = currentInvoice?.pembelian_id === invoiceForm.pembelian_id
+    ? currentInvoice.invoice_nomor
+    : invoiceNumberFromPurchase(selectedPurchase.value)
 }
 
 const openDetailModal = (invoice: InvoiceMonitoringItem): void => {
@@ -1219,6 +1234,11 @@ const editFromDetail = (): void => {
 
 const submitInvoice = async (): Promise<void> => {
   resetMessages()
+  if (!invoiceForm.pembelian_id) {
+    validationErrors.value = { pembelian_id: ['Pembelian wajib dipilih.'] }
+    purchaseSelect.value?.focus()
+    return
+  }
   const action = editingInvoiceId.value ? 'update' : 'create'
   const payload: InvoicePayload = {
     pembelian_id: Number(invoiceForm.pembelian_id),
@@ -1230,6 +1250,7 @@ const submitInvoice = async (): Promise<void> => {
   }
   const saved = await store.saveInvoice(payload, editingInvoiceId.value ?? undefined)
 
+  await purchaseStore.fetchAll({ for_invoice: true })
   if (!saved) return
 
   closeInvoiceModal()
@@ -1335,6 +1356,7 @@ const executeDelete = async (): Promise<void> => {
   deleteTarget.value = null
 
   if (target.type === 'invoice') {
+    await purchaseStore.fetchAll({ for_invoice: true })
     closeDetailModal()
     showFeedback(
       'deleted',

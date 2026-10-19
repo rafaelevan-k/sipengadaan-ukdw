@@ -20,6 +20,7 @@ class UpsertInvoiceRequest extends FormRequest
     {
         $invoice = $this->route('invoice');
         $uniqueNumber = Rule::unique('invoice', 'invoice_nomor');
+        $uniquePurchase = Rule::unique('invoice', 'pembelian_id');
         $fileRules = [
             'file',
             'mimes:pdf',
@@ -29,6 +30,7 @@ class UpsertInvoiceRequest extends FormRequest
 
         if ($invoice instanceof Invoice) {
             $uniqueNumber->ignore($invoice->invoice_id, 'invoice_id');
+            $uniquePurchase->ignore($invoice->invoice_id, 'invoice_id');
         }
 
         return [
@@ -38,6 +40,7 @@ class UpsertInvoiceRequest extends FormRequest
                 'integer',
                 Rule::exists('pembelian', 'pembelian_id')
                     ->where(fn ($query) => $query->whereNotIn('pembelian_status', ['dibatalkan', 'Dibatalkan'])),
+                $uniquePurchase,
             ],
             'invoice_nomor' => ['required', 'string', 'max:100', $uniqueNumber],
             'tgl' => ['required', 'date_format:Y-m-d'],
@@ -57,6 +60,7 @@ class UpsertInvoiceRequest extends FormRequest
         return [
             'invoice_id.prohibited' => 'ID internal invoice tidak boleh diisi atau diubah.',
             'pembelian_id.exists' => 'Pembelian tidak ditemukan atau sudah dibatalkan.',
+            'pembelian_id.unique' => 'Pembelian ini sudah memiliki invoice. Gunakan Edit Invoice untuk memperbarui invoice yang ada.',
             'invoice_nomor.unique' => 'Nomor invoice sudah terdaftar.',
             'tgl.date_format' => 'Tanggal upload invoice harus menggunakan format YYYY-MM-DD.',
             'tgl_jatuh_tempo.date_format' => 'Tanggal jatuh tempo harus menggunakan format YYYY-MM-DD.',

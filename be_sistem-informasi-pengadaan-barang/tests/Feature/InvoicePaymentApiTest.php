@@ -10,7 +10,9 @@ use App\Models\PermohonanPengadaan;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Procurement\InvoicePaymentMonitoringService;
 use Carbon\Carbon;
+use DomainException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -586,6 +588,48 @@ class InvoicePaymentApiTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['invoice_id', 'pembayaran_jenis', 'pembayaran_file']);
+    }
+
+    public function test_invoice_service_rechecks_duplicate_purchase_and_cleans_up_rejected_files(): void
+    {
+        Storage::fake('public');
+        $request = $this->createRequest($this->createUser());
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier Invoice Guard '.uniqid(),
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-222222',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+        $purchase = Pembelian::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2036-06-10',
+            'pembelian_status' => 'diproses',
+        ]);
+        $service = app(InvoicePaymentMonitoringService::class);
+        $payload = [
+            'pembelian_id' => $purchase->pembelian_id,
+            'invoice_nomor' => 'INV-SERVICE-FIRST-'.uniqid(),
+            'tgl' => '2036-06-12',
+            'tgl_jatuh_tempo' => '2036-06-20',
+            'total' => 1_000_000,
+            'invoice_file' => UploadedFile::fake()->create('invoice-first.pdf', 100, 'application/pdf'),
+        ];
+        $original = $service->createInvoice($payload);
+        $files = Storage::disk('public')->allFiles('invoice');
+        $payload['invoice_nomor'] = 'INV-SERVICE-DUPLICATE-'.uniqid();
+        $payload['invoice_file'] = UploadedFile::fake()->create('invoice-duplicate.pdf', 100, 'application/pdf');
+
+        try {
+            $service->createInvoice($payload);
+            $this->fail('A second invoice for the same purchase must be rejected by the service.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('sudah memiliki invoice', $exception->getMessage());
+        }
+
+        $this->assertSame(1, Invoice::query()->where('pembelian_id', $purchase->pembelian_id)->count());
+        $this->assertDatabaseHas('invoice', ['invoice_id' => $original->invoice_id]);
+        $this->assertSame($files, Storage::disk('public')->allFiles('invoice'));
     }
 
     private function createUser(): User
