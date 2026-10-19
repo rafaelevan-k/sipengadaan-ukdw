@@ -76,6 +76,11 @@ class PermohonanPengadaanController extends Controller
         ]);
     }
 
+    public function pendingCounts(): JsonResponse
+    {
+        return response()->json(['data' => $this->service->pendingCounts()]);
+    }
+
     public function store(
         StoreProcurementRequest $request,
         ProcurementRequestService $service,

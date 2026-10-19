@@ -13,6 +13,7 @@ let routes
 let Sidebar
 let useAuthStore
 let usePembelianStore
+let useIncomingRequestStore
 
 before(async () => {
   server = await createServer({
@@ -28,6 +29,7 @@ before(async () => {
   ;({ default: Sidebar } = await server.ssrLoadModule('/src/components/Layouts/Biro2/Biro2Sidebar.vue'))
   ;({ useAuthStore } = await server.ssrLoadModule('/src/stores/auth.store.ts'))
   ;({ usePembelianStore } = await server.ssrLoadModule('/src/stores/pembelian.store.ts'))
+  ;({ useIncomingRequestStore } = await server.ssrLoadModule('/src/stores/incoming-request.store.ts'))
 })
 
 after(async () => {
@@ -59,6 +61,51 @@ test('head sidebar omits Pembelian while logistics retains it', async () => {
     const html = await renderToString(app)
     assert.equal(/>\s*Pembelian\s*</.test(html), role === 'logistik')
   }
+})
+
+test('incoming sidebar badge uses the count for its own role and hides when empty', async () => {
+  for (const role of ['kepala', 'logistik']) {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const incoming = useIncomingRequestStore()
+    incoming.pendingCounts = { kepala_biro_2: 17, unit_logistik_inventaris: 23 }
+    await router.push(`/biro2/${role}/pengajuan-masuk`)
+    const app = createSSRApp(Sidebar)
+    app.use(pinia)
+    app.use(router)
+    const html = await renderToString(app)
+    const badge = html.match(/<span[^>]*bg-rose-600[^>]*>(.*?)<\/span>/s)
+    assert.equal(badge?.[1].trim(), role === 'kepala' ? '17' : '23')
+    incoming.pendingCounts = { kepala_biro_2: 0, unit_logistik_inventaris: 0 }
+    const emptyApp = createSSRApp(Sidebar)
+    emptyApp.use(pinia)
+    emptyApp.use(router)
+    assert.equal((await renderToString(emptyApp)).includes('bg-rose-600'), false)
+  }
+})
+
+test('pending count refresh ignores late responses and session resets invalidate old requests', async (t) => {
+  const finish = []
+  t.mock.method(globalThis, 'fetch', (url) => {
+    assert.equal(url, '/api/v1/permohonan-pengadaan/pending-counts')
+    return new Promise((resolve) => finish.push(resolve))
+  })
+  setActivePinia(createPinia())
+  const store = useIncomingRequestStore()
+  const first = store.fetchPendingCounts()
+  const second = store.fetchPendingCounts()
+  const latest = { kepala_biro_2: 8, unit_logistik_inventaris: 4 }
+  finish[1](Response.json({ data: latest }))
+  await second
+  finish[0](Response.json({ data: { kepala_biro_2: 99, unit_logistik_inventaris: 99 } }))
+  await first
+  assert.deepEqual(store.pendingCounts, latest)
+  const previousSession = store.fetchPendingCounts()
+  store.resetPendingCounts()
+  finish[2](Response.json({ data: latest }))
+  await previousSession
+  assert.equal(store.pendingCounts, null)
 })
 
 test('invoice lookup uses its own endpoint while PO monitoring retains the restricted endpoint', async (t) => {

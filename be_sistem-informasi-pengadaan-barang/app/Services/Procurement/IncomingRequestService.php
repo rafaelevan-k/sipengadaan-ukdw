@@ -80,6 +80,17 @@ class IncomingRequestService
             ->get();
     }
 
+    /** @return array{kepala_biro_2: int, unit_logistik_inventaris: int} */
+    public function pendingCounts(): array
+    {
+        // Use the same workflow statuses as the incoming-request summary,
+        // independently of table filters and pagination.
+        return [
+            'kepala_biro_2' => $this->countByStatus('menunggu_approval_kepala_biro_2'),
+            'unit_logistik_inventaris' => $this->countByStatus('menunggu_verifikasi_biro_2', true),
+        ];
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>

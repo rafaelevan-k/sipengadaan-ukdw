@@ -108,6 +108,9 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/permohonan-pengadaan/{permohonanPengadaan}/revisi', [PermohonanPengadaanController::class, 'revise'])
             ->middleware('role:unit_pemohon,wakil_rektor_2')
             ->name('api.v1.permohonan-pengadaan.revisi');
+        Route::get('/permohonan-pengadaan/pending-counts', [PermohonanPengadaanController::class, 'pendingCounts'])
+            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->name('api.v1.permohonan-pengadaan.pending-counts');
         Route::get('/permohonan-pengadaan/pipeline', [PermohonanPengadaanController::class, 'pipeline'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
             ->name('api.v1.permohonan-pengadaan.pipeline');

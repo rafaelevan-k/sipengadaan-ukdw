@@ -295,17 +295,55 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SidebarUserFooter from '../../SidebarUserFooter.vue'
+import { useIncomingRequestStore } from '@/stores/incoming-request.store'
+import { useAuthStore } from '@/stores/auth.store'
 
 const route = useRoute()
+const incomingRequests = useIncomingRequestStore()
+const auth = useAuthStore()
 
-// Menentukan role (context) berdasarkan awalan URL path agar tidak perlu auth store
+// Menentukan konteks menu berdasarkan awalan URL path.
 const currentRole = computed(() => {
   if (route.path.startsWith('/biro2/logistik')) return 'logistik'
   if (route.path.startsWith('/biro2/kasir')) return 'kasir'
   return 'kepala'
+})
+
+const refreshPendingCounts = () => {
+  if (auth.user && currentRole.value !== 'kasir' && document.visibilityState !== 'hidden') {
+    void incomingRequests.fetchPendingCounts()
+  }
+}
+
+let refreshInterval
+let stopWatchingSession
+onMounted(() => {
+  stopWatchingSession = watch(
+    () => [auth.user?.user_id, auth.roleCode],
+    () => {
+      incomingRequests.resetPendingCounts()
+      if (auth.user) refreshPendingCounts()
+    },
+    { immediate: true },
+  )
+  refreshInterval = window.setInterval(refreshPendingCounts, 30000)
+  window.addEventListener('focus', refreshPendingCounts)
+  document.addEventListener('visibilitychange', refreshPendingCounts)
+})
+
+watch(() => route.path, refreshPendingCounts)
+watch(() => incomingRequests.deciding, (deciding, wasDeciding) => {
+  if (wasDeciding && !deciding) refreshPendingCounts()
+})
+
+onUnmounted(() => {
+  stopWatchingSession?.()
+  window.clearInterval(refreshInterval)
+  window.removeEventListener('focus', refreshPendingCounts)
+  document.removeEventListener('visibilitychange', refreshPendingCounts)
 })
 
 // Identitas visual sidebar
@@ -378,7 +416,7 @@ const filteredMenu = computed(() => {
         to: `${prefix}/pengajuan-masuk`,
         label: 'Pengajuan Masuk',
         icon: ICONS.pengajuan,
-        badge: '12',
+        badge: incomingRequests.pendingCounts?.kepala_biro_2 ?? 0,
       },
       { to: `${prefix}/monitoring-anggaran`, label: 'Monitoring Anggaran', icon: ICONS.monitoring },
       { to: `${prefix}/data-supplier`, label: 'Data Supplier', icon: ICONS.dataSupp },
@@ -402,7 +440,7 @@ const filteredMenu = computed(() => {
       to: `${prefix}/pengajuan-masuk`,
       label: 'Pengajuan Masuk',
       icon: ICONS.pengajuan,
-      badge: '5',
+      badge: incomingRequests.pendingCounts?.unit_logistik_inventaris ?? 0,
     })
     menu.operasional = [
       { to: `${prefix}/pembelian-supplier`, label: 'Pembelian', icon: ICONS.supplier },

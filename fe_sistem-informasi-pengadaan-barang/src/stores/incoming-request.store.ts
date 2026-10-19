@@ -130,6 +130,11 @@ interface ItemResponse {
 
 type Decision = 'approve' | 'tolak' | 'revisi'
 
+interface PendingCounts {
+  kepala_biro_2: number
+  unit_logistik_inventaris: number
+}
+
 export const useIncomingRequestStore = defineStore('incoming-request', () => {
   const items = ref<IncomingRequest[]>([])
   const meta = ref<IncomingRequestMeta | null>(null)
@@ -137,7 +142,24 @@ export const useIncomingRequestStore = defineStore('incoming-request', () => {
   const loading = ref(false)
   const deciding = ref(false)
   const error = ref<string | null>(null)
+  const pendingCounts = ref<PendingCounts | null>(null)
+  let pendingCountSequence = 0
   let fetchSequence = 0
+
+  const resetPendingCounts = () => {
+    pendingCountSequence++
+    pendingCounts.value = null
+  }
+
+  const fetchPendingCounts = async (): Promise<void> => {
+    const sequence = ++pendingCountSequence
+    try {
+      const response = await getJson<{ data: PendingCounts }>('/api/v1/permohonan-pengadaan/pending-counts')
+      if (sequence === pendingCountSequence) pendingCounts.value = response.data
+    } catch {
+      // A failed notification refresh must not interrupt the current page.
+    }
+  }
 
   const fetchAll = async (filters: IncomingRequestFilters = {}): Promise<boolean> => {
     const sequence = ++fetchSequence
@@ -209,5 +231,8 @@ export const useIncomingRequestStore = defineStore('incoming-request', () => {
     }
   }
 
-  return { items, meta, selected, loading, deciding, error, fetchAll, fetchDetail, decide }
+  return {
+    items, meta, selected, loading, deciding, error, fetchAll, fetchDetail, decide,
+    pendingCounts, fetchPendingCounts, resetPendingCounts,
+  }
 })
