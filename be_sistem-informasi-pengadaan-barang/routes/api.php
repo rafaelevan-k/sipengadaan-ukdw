@@ -150,16 +150,16 @@ Route::prefix('v1')->group(function (): void {
             ->name('api.v1.verifikasi-kerusakan.index');
 
         Route::get('/pembelian', [PembelianController::class, 'index'])
-            ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_kasir')
+            ->middleware('role:unit_logistik_inventaris,unit_kasir')
             ->name('api.v1.pembelian.index');
         Route::post('/pembelian', [PembelianController::class, 'store'])
-            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->middleware('role:unit_logistik_inventaris')
             ->name('api.v1.pembelian.store');
         Route::put('/pembelian/{pembelian}', [PembelianController::class, 'update'])
-            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->middleware('role:unit_logistik_inventaris')
             ->name('api.v1.pembelian.update');
         Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])
-            ->middleware('role:kepala_biro_2,unit_logistik_inventaris')
+            ->middleware('role:unit_logistik_inventaris')
             ->name('api.v1.pembelian.destroy');
         Route::get('/distribusi-barang', [DistribusiBarangController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_pemohon')
@@ -174,6 +174,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/invoice', [InvoiceController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_kasir')
             ->name('api.v1.invoice.index');
+        Route::get('/invoice/pembelian-options', [PembelianController::class, 'index'])
+            ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_kasir')
+            ->name('api.v1.invoice.pembelian-options');
         Route::get('/invoice/{invoice}/file', [InvoiceController::class, 'file'])
             ->middleware('role:kepala_biro_2,unit_logistik_inventaris,unit_kasir')
             ->name('api.v1.invoice.file');

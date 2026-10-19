@@ -117,8 +117,10 @@ export const usePembelianStore = defineStore('pembelian', () => {
     error.value = null
 
     try {
+      const { for_invoice, ...queryFilters } = filters
+      const endpoint = for_invoice ? '/api/v1/invoice/pembelian-options' : '/api/v1/pembelian'
       const response = await getJson<CollectionResponse>(
-        `/api/v1/pembelian${toQueryString(filters)}`,
+        `${endpoint}${toQueryString(queryFilters)}`,
       )
       items.value = response.data
       meta.value = response.meta

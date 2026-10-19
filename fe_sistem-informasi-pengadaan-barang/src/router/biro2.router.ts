@@ -50,8 +50,7 @@ export default [
   {
     path: '/biro2/kepala/pembelian-supplier',
     name: 'KepalaPembelianSupplier',
-    component: PembelianSupplierPage,
-    meta: { allowedRoles: [ROLE_KEPALA], title: 'Pengadaan', subtitle: 'Pembelian' },
+    redirect: { name: 'Biro2AccessDenied' },
   },
   {
     path: '/biro2/kepala/data-supplier',
@@ -125,7 +124,7 @@ export default [
     path: '/biro2/logistik/pembelian-supplier',
     name: 'LogistikPembelianSupplier',
     component: PembelianSupplierPage,
-    meta: { allowedRoles: [ROLE_LOGISTIK, ROLE_KEPALA], title: 'Pengadaan', subtitle: 'Pembelian' },
+    meta: { allowedRoles: [ROLE_LOGISTIK], title: 'Pengadaan', subtitle: 'Pembelian' },
   },
   {
     path: '/biro2/logistik/data-supplier',

@@ -22,9 +22,10 @@ class PembelianController extends Controller
     ): AnonymousResourceCollection {
         $filters = $request->validated();
 
-        // The cashier's purchase field is an invoice source selector. It must
-        // only receive real purchases belonging to an approved request.
-        if ($request->user()?->role?->code() === Role::UNIT_KASIR) {
+        // Invoice selectors only receive eligible purchases, without requests
+        // available for PO creation. This also applies to the cashier's list.
+        if ($request->routeIs('api.v1.invoice.pembelian-options')
+            || $request->user()?->role?->code() === Role::UNIT_KASIR) {
             $filters['for_invoice'] = true;
         }
 

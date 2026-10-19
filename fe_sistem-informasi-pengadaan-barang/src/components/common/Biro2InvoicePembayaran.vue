@@ -1127,7 +1127,7 @@ const loadData = async (includePurchases = false): Promise<void> => {
   })
 
   if (includePurchases) {
-    await Promise.all([invoiceRequest, purchaseStore.fetchAll()])
+    await Promise.all([invoiceRequest, purchaseStore.fetchAll({ for_invoice: true })])
     return
   }
 

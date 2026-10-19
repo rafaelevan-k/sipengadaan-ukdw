@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EnsureUserHasRole;
 use App\Models\DetailBarangPengadaan;
 use App\Models\ApprovalPengadaan;
 use App\Models\Invoice;
@@ -11,6 +12,7 @@ use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -210,7 +212,9 @@ class PembelianApiTest extends TestCase
 
     public function test_it_supports_updating_and_deleting_a_po_without_downstream_transactions(): void
     {
-        $user = $this->createUser();
+        $this->withMiddleware([Authenticate::class, EnsureUserHasRole::class]);
+        $user = $this->createUser(Role::UNIT_LOGISTIK_INVENTARIS);
+        $this->actingAs($user);
         $request = $this->createRequest(
             $user,
             '2035-08-20',
@@ -303,10 +307,57 @@ class PembelianApiTest extends TestCase
         $this->assertDatabaseHas('pembelian', ['pembelian_id' => $purchase->pembelian_id]);
     }
 
-    private function createUser(): User
+    public function test_head_cannot_list_create_update_or_delete_purchase_orders(): void
     {
-        $role = Role::query()->create([
-            'role_name' => 'Pembelian API Role '.uniqid(),
+        $this->withMiddleware([Authenticate::class, EnsureUserHasRole::class]);
+        $head = $this->createUser(Role::KEPALA_BIRO_2);
+        $request = $this->createRequest($head, '2035-08-20', 'disetujui', 'PO Terlindungi', 1);
+        $this->createApproval($request, $head, ApprovalPengadaan::LEVEL_VERIFIKASI_BIRO_2);
+        $this->createApproval($request, $head, ApprovalPengadaan::LEVEL_KEPALA_BIRO_2);
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier PO Terlindungi '.uniqid(),
+            'alamat' => 'Yogyakarta',
+            'no_telp' => '0274-000000',
+            'jenis_barang' => 'Peralatan TI',
+        ]);
+        $payload = [
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-21',
+            'pembelian_status' => 'dipesan',
+        ];
+        $purchase = Pembelian::query()->create($payload);
+        $original = $purchase->fresh()->getAttributes();
+        $originalCount = Pembelian::query()->count();
+        $this->actingAs($head);
+
+        $this->getJson('/api/v1/pembelian')->assertForbidden();
+        $this->getJson('/api/v1/pembelian?for_invoice=1')->assertForbidden();
+        $this->postJson('/api/v1/pembelian', $payload)->assertForbidden();
+        unset($payload['permohonan_id']);
+        $payload['pembelian_status'] = 'dibatalkan';
+        $this->putJson('/api/v1/pembelian/'.$purchase->pembelian_id, $payload)->assertForbidden();
+        $this->deleteJson('/api/v1/pembelian/'.$purchase->pembelian_id)->assertForbidden();
+
+        $this->assertSame($originalCount, Pembelian::query()->count());
+        $this->assertSame($original, $purchase->fresh()->getAttributes());
+        $this->assertFalse($head->role->hasPermission('purchase.manage'));
+        $permissions = $this->getJson('/api/v1/auth/me')->assertOk()->json('data.permissions');
+        $this->assertNotContains('purchase.manage', $permissions);
+
+        // Invoice lookup remains available, but cannot expose the PO creation queue.
+        $this->getJson('/api/v1/invoice/pembelian-options?for_invoice=0')
+            ->assertOk()
+            ->assertJsonPath('meta.mode', 'invoice_options')
+            ->assertJsonCount(0, 'meta.available_requests');
+    }
+
+    private function createUser(?string $roleCode = null): User
+    {
+        $role = Role::query()->firstOrCreate([
+            'role_name' => $roleCode === null
+                ? 'Pembelian API Role '.uniqid()
+                : Role::displayNameFor($roleCode),
         ]);
 
         return User::query()->create([

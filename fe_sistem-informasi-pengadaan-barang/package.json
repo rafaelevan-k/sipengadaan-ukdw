@@ -12,6 +12,7 @@
     "test:super-admin": "node --experimental-strip-types --test tests/superAdmin.*.test.mjs",
     "test:ui": "node --experimental-strip-types --test tests/statusStyle.test.mjs",
     "test:procurement-pdf": "node --experimental-strip-types --test tests/procurementReportPdf.test.mjs",
+    "test:purchase-access": "node --experimental-strip-types --test tests/purchaseAccess.integration.test.mjs",
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {

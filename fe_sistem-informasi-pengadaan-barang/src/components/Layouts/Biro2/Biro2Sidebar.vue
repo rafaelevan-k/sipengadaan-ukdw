@@ -384,8 +384,6 @@ const filteredMenu = computed(() => {
       { to: `${prefix}/data-supplier`, label: 'Data Supplier', icon: ICONS.dataSupp },
     )
     menu.operasional = [
-      { to: `${prefix}/pembelian-supplier`, label: 'Pembelian', icon: ICONS.supplier },
-
       { to: `${prefix}/distribusi-barang`, label: 'Distribusi Barang', icon: ICONS.distribusi },
     ]
     menu.keuangan = [

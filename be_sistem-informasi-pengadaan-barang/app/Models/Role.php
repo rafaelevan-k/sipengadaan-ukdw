@@ -55,7 +55,6 @@ class Role extends Model
             'procurement.approve',
             'procurement.pipeline.view',
             'budget.manage',
-            'purchase.manage',
             'supplier.manage',
             'invoice.manage',
             'invoice.upload',
