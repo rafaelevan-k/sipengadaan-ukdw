@@ -21,6 +21,10 @@ class UpsertPaymentRequest extends FormRequest
     public function rules(): array
     {
         $payment = $this->route('pembayaran');
+        $banks = config('payment_banks');
+        $bank = is_string($this->input('nama_bank')) ? ($banks[$this->input('nama_bank')] ?? null) : null;
+        $minDigits = $bank['min_digits'] ?? 7;
+        $maxDigits = $bank['max_digits'] ?? 20;
         $fileRules = [
             'file',
             'mimes:pdf',
@@ -31,6 +35,12 @@ class UpsertPaymentRequest extends FormRequest
         return [
             'pembayaran_id' => ['prohibited'],
             'invoice_id' => ['required', 'integer', 'exists:invoice,invoice_id'],
+            'nama_bank' => ['required', 'string', Rule::in(array_keys($banks))],
+            'no_rekening' => [
+                'bail', 'required', 'string',
+                "regex:/\\A[0-9]{{$minDigits},{$maxDigits}}\\z/",
+                'not_regex:/\A0+\z/',
+            ],
             'pembayaran_jenis' => [
                 'required',
                 'string',
@@ -75,6 +85,12 @@ class UpsertPaymentRequest extends FormRequest
         return [
             'pembayaran_id.prohibited' => 'ID internal pembayaran tidak boleh diisi atau diubah.',
             'invoice_id.exists' => 'Invoice tidak ditemukan.',
+            'nama_bank.required' => 'Nama bank wajib dipilih.',
+            'nama_bank.in' => 'Pilih bank yang tersedia dalam daftar.',
+            'no_rekening.required' => 'Nomor rekening wajib diisi.',
+            'no_rekening.string' => 'Nomor rekening harus dikirim sebagai teks berisi angka.',
+            'no_rekening.regex' => 'Nomor rekening harus berisi angka dengan panjang sesuai bank yang dipilih.',
+            'no_rekening.not_regex' => 'Nomor rekening tidak boleh berisi angka nol saja.',
             'pembayaran_jenis.in' => 'Jenis pembayaran hanya boleh DP atau pelunasan.',
             'pembayaran_tgl.date_format' => 'Tanggal pembayaran harus menggunakan format YYYY-MM-DD.',
             'pembayaran_status.in' => 'Status pembayaran tidak valid.',

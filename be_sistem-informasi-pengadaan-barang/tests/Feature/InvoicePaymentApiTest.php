@@ -399,6 +399,8 @@ class InvoicePaymentApiTest extends TestCase
 
         $paymentResponse = $this->post('/api/v1/pembayaran', [
             'invoice_id' => $invoice->invoice_id,
+            'nama_bank' => 'BCA',
+            'no_rekening' => '0012345678',
             'pembayaran_jenis' => 'DP',
             'pembayaran_jumlah' => 10_000_000,
             'pembayaran_tgl' => '2036-01-14',
@@ -428,6 +430,8 @@ class InvoicePaymentApiTest extends TestCase
         $this->post('/api/v1/pembayaran/'.$payment->pembayaran_id, [
             '_method' => 'PUT',
             'invoice_id' => $invoice->invoice_id,
+            'nama_bank' => 'Mandiri',
+            'no_rekening' => '0012345678901',
             'pembayaran_jenis' => 'pelunasan',
             'pembayaran_jumlah' => 30_000_000,
             'pembayaran_tgl' => '2036-01-15',

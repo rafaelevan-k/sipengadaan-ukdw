@@ -192,6 +192,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/pembayaran', [PembayaranController::class, 'index'])
             ->middleware('role:kepala_biro_2,unit_kasir')
             ->name('api.v1.pembayaran.index');
+        Route::get('/pembayaran/banks', [PembayaranController::class, 'banks'])
+            ->middleware('role:kepala_biro_2,unit_kasir')
+            ->name('api.v1.pembayaran.banks');
         Route::get('/pembayaran/{pembayaran}/file', [PembayaranController::class, 'file'])
             ->middleware('role:kepala_biro_2,unit_kasir')
             ->name('api.v1.pembayaran.file');

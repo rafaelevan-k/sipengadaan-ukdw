@@ -9,6 +9,8 @@ import {
 } from '@/services/api'
 
 export interface PaymentMonitoringItem {
+  nama_bank: string | null
+  no_rekening: string | null
   pembayaran_id: number
   id_pembayaran: string
   invoice_id: number
@@ -106,11 +108,20 @@ export interface InvoicePayload {
 
 export interface PaymentPayload {
   invoice_id: number
+  nama_bank: string
+  no_rekening: string
   pembayaran_jenis: 'dp' | 'pelunasan'
   pembayaran_jumlah: number
   pembayaran_tgl: string
   pembayaran_status: 'menunggu' | 'diproses' | 'berhasil' | 'gagal'
   pembayaran_file: File | null
+}
+
+export interface PaymentBankOption {
+  value: string
+  label: string
+  min_digits: number
+  max_digits: number
 }
 
 export interface InvoicePagination {
@@ -176,6 +187,8 @@ const invoiceFormData = (payload: InvoicePayload): FormData => {
 
 const paymentFormData = (payload: PaymentPayload): FormData => {
   const formData = new FormData()
+  formData.append('nama_bank', payload.nama_bank)
+  formData.append('no_rekening', payload.no_rekening)
   formData.append('invoice_id', String(payload.invoice_id))
   formData.append('pembayaran_jenis', payload.pembayaran_jenis)
   formData.append('pembayaran_jumlah', String(payload.pembayaran_jumlah))
@@ -190,6 +203,23 @@ const paymentFormData = (payload: PaymentPayload): FormData => {
 }
 
 export const useInvoiceStore = defineStore('invoice', () => {
+  const banks = ref<PaymentBankOption[]>([])
+  const banksLoading = ref(false)
+  const banksError = ref<string | null>(null)
+
+  const fetchBanks = async (): Promise<void> => {
+    if (banks.value.length || banksLoading.value) return
+    banksLoading.value = true
+    banksError.value = null
+    try {
+      const response = await getJson<{ data: PaymentBankOption[] }>('/api/v1/pembayaran/banks')
+      banks.value = response.data
+    } catch (cause) {
+      banksError.value = cause instanceof Error ? cause.message : 'Daftar bank gagal dimuat.'
+    } finally {
+      banksLoading.value = false
+    }
+  }
   const items = ref<InvoiceMonitoringItem[]>([])
   const meta = ref<InvoiceMonitoringMeta | null>(null)
   const summary = ref<InvoiceSummary | null>(null)
@@ -325,6 +355,10 @@ export const useInvoiceStore = defineStore('invoice', () => {
   }
 
   return {
+    banks,
+    banksLoading,
+    banksError,
+    fetchBanks,
     items,
     meta,
     summary,

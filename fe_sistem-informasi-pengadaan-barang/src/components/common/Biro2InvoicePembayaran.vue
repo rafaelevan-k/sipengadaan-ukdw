@@ -291,6 +291,9 @@
                   >
                     {{ payment.status }}
                   </span>
+                  <span v-if="payment.nama_bank" class="status-badge bg-blue-100 text-blue-800">
+                    {{ payment.nama_bank }} · {{ payment.no_rekening }}
+                  </span>
                 </div>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ payment.jenis_pembayaran }} - {{ payment.tanggal_pembayaran }}
@@ -753,6 +756,54 @@
             </div>
           </div>
 
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label class="form-label" for="payment-bank">Nama Bank</label>
+              <AppFilterSelect
+                id="payment-bank"
+                ref="bankSelect"
+                v-model="paymentForm.nama_bank"
+                :options="banks"
+                label="Nama Bank"
+                :placeholder="banksLoading ? 'Memuat daftar bank...' : 'Pilih bank...'"
+                searchable
+                search-placeholder="Ketik nama bank..."
+                :disabled="banksLoading || saving"
+                aria-required="true"
+                :aria-invalid="Boolean(fieldError('nama_bank'))"
+              />
+              <p v-if="fieldError('nama_bank')" class="field-error">{{ fieldError('nama_bank') }}</p>
+              <p v-if="banksError" class="field-error">
+                {{ banksError }}
+                <button type="button" class="underline" @click="store.fetchBanks()">Coba lagi</button>
+              </p>
+            </div>
+            <div>
+              <label class="form-label" for="payment-account">No. Rekening</label>
+              <input
+                id="payment-account"
+                :value="paymentForm.no_rekening"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                required
+                :minlength="selectedBank?.min_digits ?? 7"
+                :maxlength="selectedBank?.max_digits ?? 20"
+                :pattern="`[0-9]{${selectedBank?.min_digits ?? 7},${selectedBank?.max_digits ?? 20}}`"
+                placeholder="Masukkan nomor rekening"
+                class="form-control"
+                :class="{ 'border-rose-400': fieldError('no_rekening') }"
+                aria-describedby="payment-account-help"
+                :aria-invalid="Boolean(fieldError('no_rekening'))"
+                @input="handleAccountInput"
+              />
+              <p id="payment-account-help" class="mt-1 text-[11px] text-gray-400">
+                {{ accountLengthHint }}
+              </p>
+              <p v-if="fieldError('no_rekening')" class="field-error">{{ fieldError('no_rekening') }}</p>
+            </div>
+          </div>
+
           <div>
             <p class="form-label">Bukti Pembayaran PDF</p>
             <label
@@ -949,6 +1000,8 @@ interface InvoiceFormState {
 
 interface PaymentFormState {
   invoice_id: number | null
+  nama_bank: string
+  no_rekening: string
   pembayaran_jenis: PaymentPayload['pembayaran_jenis']
   pembayaran_jumlah: number | null
   pembayaran_tgl: string
@@ -959,6 +1012,9 @@ interface PaymentFormState {
 const store = useInvoiceStore()
 const purchaseStore = usePembelianStore()
 const {
+  banks,
+  banksLoading,
+  banksError,
   items,
   meta: invoiceMeta,
   summary: summaryData,
@@ -1042,6 +1098,8 @@ const emptyInvoiceForm = (): InvoiceFormState => ({
 
 const emptyPaymentForm = (): PaymentFormState => ({
   invoice_id: null,
+  nama_bank: '',
+  no_rekening: '',
   pembayaran_jenis: 'dp',
   pembayaran_jumlah: null,
   pembayaran_tgl: todayValue(),
@@ -1051,6 +1109,19 @@ const emptyPaymentForm = (): PaymentFormState => ({
 
 const invoiceForm = reactive<InvoiceFormState>(emptyInvoiceForm())
 const paymentForm = reactive<PaymentFormState>(emptyPaymentForm())
+const bankSelect = ref<InstanceType<typeof AppFilterSelect> | null>(null)
+const selectedBank = computed(() => banks.value.find((bank) => bank.value === paymentForm.nama_bank))
+const accountLengthHint = computed(() => {
+  if (!selectedBank.value) return 'Pilih bank untuk melihat ketentuan panjang nomor rekening.'
+  const { min_digits, max_digits } = selectedBank.value
+  const length = min_digits === max_digits ? `${min_digits}` : `${min_digits}–${max_digits}`
+  return `${length} digit angka. Sertakan angka nol di depan jika ada.`
+})
+const handleAccountInput = (event: Event): void => {
+  const input = event.target as HTMLInputElement
+  input.value = input.value.replace(/[^0-9]/g, '')
+  paymentForm.no_rekening = input.value
+}
 const selectedPaymentInvoice = computed(
   () => invoices.value.find((invoice) => invoice.invoice_id === paymentForm.invoice_id) ?? null,
 )
@@ -1262,6 +1333,7 @@ const submitInvoice = async (): Promise<void> => {
 }
 
 const openCreatePaymentModal = (invoice: InvoiceMonitoringItem): void => {
+  void store.fetchBanks()
   resetMessages()
   editingPaymentId.value = null
   editingPaymentFileName.value = null
@@ -1270,6 +1342,7 @@ const openCreatePaymentModal = (invoice: InvoiceMonitoringItem): void => {
 }
 
 const openEditPaymentModal = (payment: PaymentMonitoringItem): void => {
+  void store.fetchBanks()
   resetMessages()
   editingPaymentId.value = payment.pembayaran_id
   editingPaymentFileName.value = payment.pembayaran_file
@@ -1277,6 +1350,8 @@ const openEditPaymentModal = (payment: PaymentMonitoringItem): void => {
     : null
   Object.assign(paymentForm, {
     invoice_id: payment.invoice_id,
+    nama_bank: payment.nama_bank ?? '',
+    no_rekening: payment.no_rekening ?? '',
     pembayaran_jenis: payment.jenisCode,
     pembayaran_jumlah: payment.jumlah_value,
     pembayaran_tgl: payment.tanggal_iso ?? todayValue(),
@@ -1295,9 +1370,26 @@ const closePaymentModal = (): void => {
 
 const submitPayment = async (): Promise<void> => {
   resetMessages()
+  if (!selectedBank.value) {
+    validationErrors.value = { nama_bank: ['Nama bank wajib dipilih dari daftar.'] }
+    bankSelect.value?.focus()
+    return
+  }
+  const { min_digits, max_digits } = selectedBank.value
+  if (
+    !new RegExp(`^[0-9]{${min_digits},${max_digits}}$`).test(paymentForm.no_rekening) ||
+    /^0+$/.test(paymentForm.no_rekening)
+  ) {
+    validationErrors.value = {
+      no_rekening: ['Nomor rekening harus berisi angka dengan panjang sesuai bank yang dipilih.'],
+    }
+    return
+  }
   const action = editingPaymentId.value ? 'update' : 'create'
   const payload: PaymentPayload = {
     invoice_id: Number(paymentForm.invoice_id),
+    nama_bank: paymentForm.nama_bank,
+    no_rekening: paymentForm.no_rekening,
     pembayaran_jenis: paymentForm.pembayaran_jenis,
     pembayaran_jumlah: Number(paymentForm.pembayaran_jumlah),
     pembayaran_tgl: paymentForm.pembayaran_tgl,

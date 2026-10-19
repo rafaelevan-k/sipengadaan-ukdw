@@ -16,6 +16,15 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PembayaranController extends Controller
 {
+    public function banks(): JsonResponse
+    {
+        return response()->json([
+            'data' => collect(config('payment_banks'))->map(
+                fn (array $bank, string $name): array => ['value' => $name, ...$bank]
+            )->values()->all(),
+        ]);
+    }
+
     public function index(
         IndexPaymentRequest $request,
         InvoicePaymentMonitoringService $service

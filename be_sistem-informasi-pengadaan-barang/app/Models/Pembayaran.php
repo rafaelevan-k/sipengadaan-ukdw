@@ -15,6 +15,8 @@ class Pembayaran extends Model
 
     protected $fillable = [
         'invoice_id',
+        'nama_bank',
+        'no_rekening',
         'pembayaran_jenis',
         'pembayaran_jumlah',
         'pembayaran_tgl',

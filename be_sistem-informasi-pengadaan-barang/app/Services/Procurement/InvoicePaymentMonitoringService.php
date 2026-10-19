@@ -537,6 +537,8 @@ class InvoicePaymentMonitoringService
             return DB::transaction(function () use ($data, $filePath): Pembayaran {
                 $payment = Pembayaran::query()->create([
                     'invoice_id' => (int) $data['invoice_id'],
+                    'nama_bank' => $data['nama_bank'],
+                    'no_rekening' => $data['no_rekening'],
                     'pembayaran_jenis' => $data['pembayaran_jenis'],
                     'pembayaran_jumlah' => $data['pembayaran_jumlah'],
                     'pembayaran_tgl' => $data['pembayaran_tgl'],
@@ -578,6 +580,8 @@ class InvoicePaymentMonitoringService
         $newFilePath = null;
         $attributes = [
             'invoice_id' => (int) $data['invoice_id'],
+            'nama_bank' => $data['nama_bank'],
+            'no_rekening' => $data['no_rekening'],
             'pembayaran_jenis' => $data['pembayaran_jenis'],
             'pembayaran_jumlah' => $data['pembayaran_jumlah'],
             'pembayaran_tgl' => $data['pembayaran_tgl'],
@@ -1043,6 +1047,8 @@ class InvoicePaymentMonitoringService
             'supplier' => $purchase?->supplier?->supplier_name ?? '—',
             'barang' => $detail?->nama_barang ?? 'Detail barang belum tersedia',
             'jenis_pembayaran' => $this->paymentTypeLabel($jenis),
+            'nama_bank' => $payment->nama_bank,
+            'no_rekening' => $payment->no_rekening,
             'jenisCode' => $jenis,
             'jumlah_pembayaran' => $this->formatRupiah($payment->pembayaran_jumlah),
             'jumlah_value' => $this->amountValue($payment->pembayaran_jumlah),
