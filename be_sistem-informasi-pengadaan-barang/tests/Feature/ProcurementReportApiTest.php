@@ -218,6 +218,13 @@ class ProcurementReportApiTest extends TestCase
             'Kursi Arsip Selesai',
             'Perabotan'
         );
+        $supplier = $this->createSupplier('Archive Final Supplier', 'Perabotan');
+        Pembelian::query()->create([
+            'permohonan_id' => $completed->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2037-08-10',
+            'pembelian_status' => 'selesai',
+        ]);
         $rejected = $this->createRequest(
             $user,
             '2037-08-11',

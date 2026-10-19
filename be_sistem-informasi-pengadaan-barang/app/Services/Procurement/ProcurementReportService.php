@@ -145,6 +145,79 @@ class ProcurementReportService
     }
 
     /**
+     * Item-level recap from the same completed-report scope as laporan().
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
+     */
+    public function rekapitulasi(array $filters = []): array
+    {
+        $year = (int) ($filters['tahun'] ?? now()->year);
+        $rows = $this->baseQuery()->whereYear('tgl_pengajuan', $year)
+            ->whereIn('permohonan_status', ['selesai', 'Selesai'])->get()
+            ->flatMap(function (PermohonanPengadaan $request): Collection {
+                $report = $this->row($request);
+                if ($report['status_code'] !== 'selesai' || ! $this->isFinalDetailedReport($report)) {
+                    return collect();
+                }
+
+                return $request->detailBarangPengadaan->map(function ($detail) use ($report): array {
+                    $category = $detail->kategori_barang;
+
+                    return [
+                        'detail_id' => $detail->detail_id,
+                        'permohonan_id' => $report['permohonan_id'],
+                        'id' => $report['id'],
+                        'nama_barang' => $detail->nama_barang,
+                        'spesifikasi' => $detail->spesifikasi,
+                        'unit_pemohon' => $report['unit'],
+                        'harga_satuan' => (int) $detail->harga_satuan,
+                        'harga_total' => (int) $detail->harga_satuan * (int) $detail->detail_jumlah,
+                        'qty' => (int) $detail->detail_jumlah,
+                        'satuan' => $detail->satuan ?: 'Unit',
+                        'nama_supplier' => $report['supplier'],
+                        'supplier_id' => $report['supplier_id'],
+                        'kategori_barang' => $category,
+                        'kategori_label' => self::ANALYTICS_CATEGORY_LABELS[$category] ?? ($category ?: 'Belum tercatat'),
+                        'status_code' => 'selesai',
+                    ];
+                });
+            })->values();
+
+        $units = $rows->pluck('unit_pemohon')->filter()->unique()->sort()->values()
+            ->map(fn (string $unit): array => ['value' => $unit, 'label' => $unit])->all();
+        $search = mb_strtolower(trim((string) ($filters['q'] ?? '')));
+        $rows = $rows->filter(function (array $row) use ($filters, $search): bool {
+            return (empty($filters['unit']) || $row['unit_pemohon'] === $filters['unit'])
+                && (empty($filters['kategori']) || $row['kategori_barang'] === $filters['kategori'])
+                && ($search === '' || str_contains(mb_strtolower(implode(' ', [
+                    $row['id'], $row['nama_barang'], $row['spesifikasi'], $row['nama_supplier'], $row['unit_pemohon'],
+                ])), $search));
+        })->values();
+        $total = $rows->count();
+        $perPage = min(max((int) ($filters['per_page'] ?? 10), 1), 100);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min(max((int) ($filters['page'] ?? 1), 1), $lastPage);
+        $offset = ($page - 1) * $perPage;
+
+        return [
+            'items' => $rows->slice($offset, $perPage)->values()->all(),
+            'meta' => [
+                'pagination' => [
+                    'current_page' => $page, 'per_page' => $perPage, 'total' => $total,
+                    'last_page' => $lastPage, 'from' => $total ? $offset + 1 : null,
+                    'to' => $total ? min($offset + $perPage, $total) : null,
+                ],
+                'filters' => ['years' => $this->availableYears(), 'units' => $units],
+                'query' => [
+                    'tahun' => $year, 'q' => $filters['q'] ?? '', 'unit' => $filters['unit'] ?? '',
+                    'kategori' => $filters['kategori'] ?? '', 'status' => 'selesai',
+                ],
+            ],
+        ];
+    }
+
+    /**
      * Menghasilkan CSV untuk seluruh data pada cakupan ekspor tanpa batas pagination.
      *
      * @param  array<string, mixed>  $filters

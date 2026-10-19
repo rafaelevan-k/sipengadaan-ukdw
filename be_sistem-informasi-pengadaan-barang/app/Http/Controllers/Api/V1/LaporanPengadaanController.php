@@ -7,10 +7,20 @@ use App\Http\Requests\Procurement\IndexProcurementReportRequest;
 use App\Http\Resources\ProcurementReportResource;
 use App\Services\Procurement\ProcurementReportService;
 use Illuminate\Http\Response;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class LaporanPengadaanController extends Controller
 {
+    public function rekapitulasi(
+        IndexProcurementReportRequest $request,
+        ProcurementReportService $service
+    ): JsonResponse {
+        $payload = $service->rekapitulasi($request->validated());
+
+        return response()->json(['data' => $payload['items'], 'meta' => $payload['meta']]);
+    }
+
     public function index(
         IndexProcurementReportRequest $request,
         ProcurementReportService $service

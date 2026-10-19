@@ -10,6 +10,7 @@ import DistribusiBarangPage from '../pages/Biro2/DistribusiBarangPage.vue'
 import LaporanKerusakanPage from '../pages/Biro2/LaporanKerusakanPage.vue'
 import AuditAktivitasPage from '../pages/Biro2/AuditAktivitasPage.vue'
 import LaporanPengadaanPage from '../pages/Biro2/LaporanPengadaanPage.vue'
+import RekapitulasiPage from '../pages/Biro2/RekapitulasiPage.vue'
 import RiwayatPengadaanPage from '../pages/Biro2/RiwayatPengadaanPage.vue'
 import PengaturanPage from '../pages/Biro2/PengaturanPage.vue'
 import PengaturanUnitPage from '../pages/Biro2/PengaturanUnitPage.vue'
@@ -93,6 +94,12 @@ export default [
     name: 'KepalaLaporanPengadaan',
     component: LaporanPengadaanPage,
     meta: { allowedRoles: [ROLE_KEPALA], title: 'Pelaporan', subtitle: 'Arsip Pengadaan' },
+  },
+  {
+    path: '/biro2/kepala/rekapitulasi',
+    name: 'KepalaRekapitulasi',
+    component: RekapitulasiPage,
+    meta: { allowedRoles: [ROLE_KEPALA], title: 'Pelaporan', subtitle: 'Rekapitulasi' },
   },
   {
     path: '/biro2/kepala/riwayat-pengadaan',

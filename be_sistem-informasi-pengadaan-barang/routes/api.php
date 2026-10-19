@@ -89,6 +89,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/laporan/pengadaan', [LaporanPengadaanController::class, 'index'])
             ->middleware('role:kepala_biro_2,wakil_rektor_2')
             ->name('api.v1.laporan.pengadaan.index');
+        Route::get('/laporan/rekapitulasi', [LaporanPengadaanController::class, 'rekapitulasi'])
+            ->middleware('role:kepala_biro_2')
+            ->name('api.v1.laporan.rekapitulasi');
         Route::get('/laporan/pengadaan/export', [LaporanPengadaanController::class, 'export'])
             ->middleware('role:kepala_biro_2,wakil_rektor_2')
             ->name('api.v1.laporan.pengadaan.export');
