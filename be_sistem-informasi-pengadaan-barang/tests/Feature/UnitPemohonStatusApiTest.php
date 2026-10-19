@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ApprovalPengadaan;
+use App\Models\AuditLog;
 use App\Models\DetailBarangPengadaan;
 use App\Models\DistribusiBarang;
 use App\Models\Invoice;
@@ -259,6 +260,8 @@ class UnitPemohonStatusApiTest extends TestCase
 
         $historyItems = collect($historyResponse->json('data'))->keyBy('permohonan_id');
         $this->assertSame('Ditolak', $historyItems[$completed->permohonan_id]['status']);
+        $this->assertSame('2035-08-11', $historyItems[$completed->permohonan_id]['tanggal_ditolak']);
+        $this->assertNull($historyItems[$completed->permohonan_id]['tanggal_selesai']);
         $this->assertSame(
             'Anggaran tidak tersedia pada periode pengajuan.',
             $historyItems[$completed->permohonan_id]['catatan_biro']
@@ -276,6 +279,53 @@ class UnitPemohonStatusApiTest extends TestCase
             ->assertJsonPath('meta.filters.years.0', 2035)
             ->assertJsonPath('meta.filters.years.1', 2034)
             ->assertJsonPath('meta.total', 3);
+    }
+
+    public function test_history_completion_date_uses_latest_receipt_confirmation_in_jakarta_and_keeps_missing_dates_null(): void
+    {
+        $suffix = Str::lower(Str::random(8));
+        $role = Role::query()->firstOrCreate(['role_name' => 'Unit Pemohon']);
+        $user = $this->createUser($role, 'Riwayat Tanggal '.$suffix, 'history-date-'.$suffix.'@example.test', 'UNIT-HISTORY-'.$suffix);
+        $request = $this->createRequest($user, ['permohonan_status' => 'selesai'], [
+            ['nama_barang' => 'Meja Riwayat', 'kategori_barang' => 'perabotan'],
+            ['nama_barang' => 'Laptop Riwayat', 'kategori_barang' => 'peralatan'],
+        ]);
+        $legacy = $this->createRequest($user, ['permohonan_status' => 'selesai'], [
+            ['nama_barang' => 'Barang Riwayat Lama'],
+        ]);
+        $supplier = Supplier::query()->create([
+            'supplier_name' => 'Supplier Riwayat '.$suffix,
+            'alamat' => 'Yogyakarta', 'no_telp' => '0274-000000', 'jenis_barang' => 'Perabotan',
+        ]);
+        $purchase = Pembelian::query()->create([
+            'permohonan_id' => $request->permohonan_id,
+            'supplier_id' => $supplier->supplier_id,
+            'tgl_pesan' => '2035-08-21', 'pembelian_status' => 'selesai',
+        ]);
+        foreach (['2035-08-25 10:00:00', '2035-08-27 18:00:00'] as $receivedAt) {
+            $distribution = DistribusiBarang::query()->create([
+                'pembelian_id' => $purchase->pembelian_id,
+                'distribusi_tgl' => '2035-08-22',
+                'penerima' => $user->unit_pemohon,
+                'distribusi_status' => 'diterima_unit',
+            ]);
+            AuditLog::query()->create([
+                'module' => 'distribusi', 'action' => 'receive',
+                'actor_name' => $user->email, 'actor_role' => 'Unit Pemohon',
+                'action_label' => 'Mengonfirmasi penerimaan', 'status' => 'berhasil',
+                'reference' => 'DST-'.$distribution->distribusi_id, 'description' => 'Barang diterima.',
+                'event_key' => 'distribusi.terima.'.$distribution->distribusi_id, 'created_at' => $receivedAt,
+            ]);
+        }
+
+        $items = collect($this->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=riwayat&user_id='.$user->user_id)
+            ->assertOk()->json('data'))->keyBy('permohonan_id');
+        $this->assertSame('2035-08-28', $items[$request->permohonan_id]['tanggal_selesai']);
+        $this->assertNull($items[$request->permohonan_id]['tanggal_ditolak']);
+        $this->assertSame('perabotan', $items[$request->permohonan_id]['detail_barang'][0]['kategori_barang']);
+        $this->assertSame($supplier->supplier_name, $items[$request->permohonan_id]['pembelian'][0]['supplier']['nama']);
+        $this->assertNull($items[$legacy->permohonan_id]['tanggal_selesai']);
+        $this->assertNull($items[$legacy->permohonan_id]['tanggal_ditolak']);
     }
 
     public function test_wr2_only_receives_its_own_paginated_submissions(): void

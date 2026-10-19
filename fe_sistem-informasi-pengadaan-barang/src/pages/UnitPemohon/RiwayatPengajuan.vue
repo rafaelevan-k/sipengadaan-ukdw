@@ -14,8 +14,8 @@
         </h2>
       </div>
 
-      <div class="flex flex-col gap-3 border-b border-gray-200 bg-white p-4 sm:flex-row app-card-toolbar">
-        <div class="relative flex-1">
+      <div class="flex flex-col gap-3 border-b border-gray-200 bg-white p-4 sm:flex-row sm:flex-wrap app-card-toolbar">
+        <div class="relative min-w-0 flex-1 sm:min-w-56">
           <input type="text" v-model="searchQuery" placeholder="Cari ID / Nama Barang..." aria-label="Cari riwayat pengajuan" class="w-full app-filter-input app-filter-input--icon" />
           <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
         </div>
@@ -26,6 +26,17 @@
           :options="[
             { value: '', label: 'Semua Status' },
             ...availableStatuses.map((status) => ({ value: status, label: status })),
+          ]"
+        />
+        <AppFilterSelect
+          v-model="filterKategori"
+          label="Filter kategori barang"
+          class="w-full sm:w-48 sm:shrink-0"
+          :options="[
+            { value: '', label: 'Semua Kategori' },
+            { value: 'peralatan', label: 'Peralatan' },
+            { value: 'perabotan', label: 'Perabotan' },
+            { value: 'alat_tulis_kantor', label: 'Alat Tulis Kantor' },
           ]"
         />
         <AppFilterSelect
@@ -139,26 +150,32 @@
         </div>
       </div>
     </div>
+    <RequestHistoryDetailModal
+      v-if="selectedHistory"
+      :request="selectedHistory"
+      @close="selectedHistory = null"
+    />
   </div>
 </template>
 
 <script setup>
 import AppFilterSelect from '@/components/common/AppFilterSelect.vue'
+import RequestHistoryDetailModal from '@/components/common/RequestHistoryDetailModal.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRoute } from 'vue-router';
 import { useUnitPemohonStore } from '../../stores/unitPemohon.store';
-import { useAlert } from '../../composables/useAlert';
 
 const route = useRoute();
 const unitPemohonStore = useUnitPemohonStore();
 const { historyRequests } = storeToRefs(unitPemohonStore);
-const { showInfo } = useAlert();
+const selectedHistory = ref(null);
 
 const searchQuery = ref('');
 const filterStatus = ref('');
+const filterKategori = ref('');
 const filterBulan = ref('');
 
 const routeIdentity = () => {
@@ -220,25 +237,17 @@ const filteredHistory = computed(() => {
       || item.barang.toLowerCase().includes(query)
       || (item.alasan || '').toLowerCase().includes(query);
     const matchStatus = !filterStatus.value || item.status === filterStatus.value;
+    const matchKategori = !filterKategori.value || item.detailBarang.some(
+      (detail) => detail.kategori_barang === filterKategori.value,
+    );
     const matchPeriode = !filterBulan.value || item.periode === filterBulan.value;
 
-    return matchSearch && matchStatus && matchPeriode;
+    return matchSearch && matchStatus && matchKategori && matchPeriode;
   });
 });
 
-const openDetail = async (item) => {
-  const decisionNote = item.status === 'Ditolak'
-    ? `Alasan penolakan: ${item.approval_note || 'Belum ada alasan yang tercatat.'}`
-    : item.approval_note
-      ? `Catatan Biro 2: ${item.approval_note}`
-      : '';
-
-  const message = [
-    `${item.barang} (${item.qty}) diajukan pada ${item.tanggal}. Estimasi anggaran Rp ${item.estimasi.toLocaleString('id-ID')}.`,
-    decisionNote,
-  ].filter(Boolean).join(' ');
-
-  await showInfo(`Detail ${item.id}`, message);
+const openDetail = (item) => {
+  selectedHistory.value = item;
 };
 
 onMounted(() => {

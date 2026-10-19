@@ -97,6 +97,8 @@ export interface UnitPemohonRequest extends UnitPemohonRecentRequest {
 }
 
 export interface UnitPemohonStatusItem extends UnitPemohonRequest {
+  tanggal_selesai: string | null
+  tanggal_ditolak: string | null
   totalItem: number
   totalQuantity: number
   estimasi: number
@@ -200,6 +202,8 @@ interface ItemResponse<T> {
 }
 
 interface UnitPemohonStatusApiItem extends UnitPemohonRequest {
+  tanggal_selesai: string | null
+  tanggal_ditolak: string | null
   total_item: number
   total_quantity: number
   pending_at: string

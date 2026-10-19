@@ -3,6 +3,7 @@
 namespace App\Services\Procurement;
 
 use App\Models\ApprovalPengadaan;
+use App\Models\AuditLog;
 use App\Models\LaporanKerusakan;
 use App\Models\Pembelian;
 use App\Models\PermohonanPengadaan;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\Identity\UnitPemohonIdentityService;
 use App\Services\Identity\UnitProcurementAccessService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class UnitPemohonStatusService
 {
@@ -103,10 +105,12 @@ class UnitPemohonStatusService
         $activeTotal = (clone $query)
             ->whereNotIn('permohonan_status', self::FINAL_STATUS_VARIANTS)
             ->count();
-        $rows = (clone $query)
+        $requests = (clone $query)
             ->forPage($page, $limit)
-            ->get()
-            ->map(fn (PermohonanPengadaan $request): array => $this->row($request) + [
+            ->get();
+        $receiptDates = $this->receiptDates($requests);
+        $rows = $requests
+            ->map(fn (PermohonanPengadaan $request): array => $this->row($request, $receiptDates) + [
                 'can_revise' => (int) $request->user_id === (int) $user->user_id
                     && $request->statusNormal() === 'revisi_unit_pemohon',
             ])
@@ -253,10 +257,30 @@ class UnitPemohonStatusService
         });
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function row(PermohonanPengadaan $request): array
+    /** @return array<string, string> */
+    private function receiptDates(Collection $requests): array
+    {
+        $keys = $requests->flatMap(fn ($request) => $request->pembelian)
+            ->filter(fn ($purchase): bool => $this->normalisePurchaseStatus($purchase->pembelian_status) !== 'dibatalkan')
+            ->flatMap(fn ($purchase) => $purchase->distribusiBarang)
+            ->filter(fn ($distribution): bool => $this->normaliseDistributionStatus($distribution->distribusi_status) === 'diterima_unit')
+            ->map(fn ($distribution): string => 'distribusi.terima.'.$distribution->distribusi_id);
+
+        if ($keys->isEmpty()) {
+            return [];
+        }
+
+        return AuditLog::query()->where('module', 'distribusi')->where('action', 'receive')
+            ->where('status', AuditLog::STATUS_BERHASIL)->whereIn('event_key', $keys)
+            ->get(['event_key', 'created_at'])
+            ->filter(fn ($event): bool => $event->created_at !== null)
+            ->mapWithKeys(fn ($event): array => [
+                $event->event_key => $event->created_at->timezone('Asia/Jakarta')->toDateString(),
+            ])->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function row(PermohonanPengadaan $request, array $receiptDates = []): array
     {
         $details = $request->detailBarangPengadaan;
         $mainItem = $details->first();
@@ -293,6 +317,20 @@ class UnitPemohonStatusService
                     : '')
             : null;
         $approvalNote = $approval?->catatan ?? $automaticRejectionNote;
+        $rejection = $request->approvalPengadaan
+            ->filter(fn ($item): bool => strtolower(trim((string) $item->approval_status)) === 'ditolak')
+            ->sortByDesc(fn ($item): int => $item->diputuskan_pada?->getTimestamp() ?? 0)->first();
+        $rejectedDate = $statusCode === 'ditolak'
+            ? ($rejection?->diputuskan_pada?->copy()->timezone('Asia/Jakarta')->toDateString()
+                ?? ($automaticRejectionNote !== null ? $latestKrtVerification?->verifikasi_tgl?->toDateString() : null))
+            : null;
+        $completionDates = $activePurchases->flatMap(fn ($item) => $item->distribusiBarang)
+            ->filter(fn ($item): bool => $this->normaliseDistributionStatus($item->distribusi_status) === 'diterima_unit')
+            ->map(fn ($item): ?string => $receiptDates['distribusi.terima.'.$item->distribusi_id] ?? null);
+        $completedDate = in_array($statusCode, ['selesai', 'arsip'], true)
+            && $completionDates->isNotEmpty() && $completionDates->every(fn ($date): bool => $date !== null)
+            ? $completionDates->sort()->last()
+            : null;
         $unitCode = $request->unit_pemohon ?: $request->user?->unit_pemohon;
         $sla = $request->ringkasanSla();
         $isActive = ! in_array($statusCode, ['selesai', 'ditolak', 'dibatalkan', 'arsip', 'ditutup'], true);
@@ -313,6 +351,8 @@ class UnitPemohonStatusService
             'tujuan_pengiriman' => $request->tujuan_pengiriman,
             'tanggal' => $request->tgl_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '—',
             'tanggal_iso' => $request->tgl_pengajuan?->toDateString(),
+            'tanggal_selesai' => $completedDate,
+            'tanggal_ditolak' => $rejectedDate,
             'barang' => $mainItem?->nama_barang ?? 'Detail barang belum tersedia',
             'nama_barang' => $mainItem?->nama_barang,
             'qty' => $mainItem
