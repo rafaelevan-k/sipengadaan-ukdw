@@ -9,7 +9,7 @@
       :disabled="disabled"
       :aria-label="accessibleLabel"
       :title="String(selectedOption?.label ?? placeholder)"
-      role="combobox"
+      :role="searchable ? undefined : 'combobox'"
       aria-haspopup="listbox"
       :aria-expanded="isOpen"
       :aria-controls="listId"
@@ -34,6 +34,23 @@
         <div class="app-filter-menu-heading">
           <span>{{ label }}</span>
         </div>
+        <div v-if="searchable" class="app-filter-menu-search">
+          <input
+            ref="searchInput"
+            v-model="searchQuery"
+            type="text"
+            role="combobox"
+            class="app-filter-input"
+            autocomplete="off"
+            :aria-label="searchPlaceholder"
+            aria-autocomplete="list"
+            :aria-expanded="isOpen"
+            :aria-controls="listId"
+            :aria-activedescendant="activeOptionId"
+            :placeholder="searchPlaceholder"
+            @keydown="handleSearchKeydown"
+          />
+        </div>
         <div
           :id="listId"
           role="listbox"
@@ -42,7 +59,7 @@
           :style="optionsStyle"
         >
           <button
-            v-for="(option, index) in options"
+            v-for="(option, index) in filteredOptions"
             :id="`${listId}-${index}`"
             :key="`${typeof option.value}:${option.value}:${index}`"
             type="button"
@@ -76,7 +93,9 @@
               />
             </svg>
           </button>
-          <p v-if="!options.length" class="app-filter-menu-empty">Belum ada pilihan.</p>
+          <p v-if="!filteredOptions.length" class="app-filter-menu-empty" role="status">
+            {{ searchQuery.trim() ? 'Tidak ada pilihan yang cocok.' : 'Belum ada pilihan.' }}
+          </p>
         </div>
       </div>
     </Teleport>
@@ -99,6 +118,8 @@ const props = withDefaults(
     label?: string
     placeholder?: string
     disabled?: boolean
+    searchable?: boolean
+    searchPlaceholder?: string
     modelModifiers?: { number?: boolean }
   }>(),
   {
@@ -106,6 +127,8 @@ const props = withDefaults(
     label: 'Pilih filter',
     placeholder: 'Pilih filter',
     disabled: false,
+    searchable: false,
+    searchPlaceholder: 'Ketik untuk mencari...',
     modelModifiers: () => ({}),
   },
 )
@@ -121,6 +144,8 @@ const buttonAttributes = computed(() =>
 )
 const control = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
+const searchInput = ref<HTMLInputElement | null>(null)
+const searchQuery = ref('')
 const menu = ref<HTMLElement | null>(null)
 const listId = `filter-options-${useId()}`
 const isOpen = ref(false)
@@ -134,12 +159,17 @@ const valuesMatch = (left: FilterValue, right: FilterValue | undefined): boolean
 const selectedOption = computed(() =>
   props.options.find((option) => valuesMatch(option.value, props.modelValue)),
 )
+const filteredOptions = computed(() => {
+  const query = searchQuery.value.trim().toLocaleLowerCase()
+  if (!props.searchable || !query) return props.options
+  return props.options.filter((option) => String(option.label).toLocaleLowerCase().includes(query))
+})
 const accessibleLabel = computed(() => {
   const label = typeof attrs['aria-label'] === 'string' ? attrs['aria-label'] : props.label
   return `${label}: ${selectedOption.value?.label ?? props.placeholder}`
 })
 const activeOptionId = computed(() =>
-  activeIndex.value >= 0 && props.options[activeIndex.value]
+  activeIndex.value >= 0 && filteredOptions.value[activeIndex.value]
     ? `${listId}-${activeIndex.value}`
     : undefined,
 )
@@ -164,7 +194,8 @@ const positionMenu = () => {
     width: `${width}px`,
     maxHeight: `${available}px`,
   }
-  optionsStyle.value = { maxHeight: `${Math.max(48, Math.min(224, available - 48))}px` }
+  const headingHeight = props.searchable ? 108 : 48
+  optionsStyle.value = { maxHeight: `${Math.max(48, Math.min(224, available - headingHeight))}px` }
 }
 
 const scrollActiveOption = () => {
@@ -179,19 +210,21 @@ const closeMenu = (returnFocus = false) => {
   if (returnFocus) trigger.value?.focus({ preventScroll: true })
 }
 
-const openMenu = async () => {
+const openMenu = async (initialQuery = '') => {
   if (props.disabled || isOpen.value) return
-  const selectedIndex = props.options.findIndex(
+  searchQuery.value = initialQuery
+  const selectedIndex = filteredOptions.value.findIndex(
     (option) => valuesMatch(option.value, props.modelValue) && !option.disabled,
   )
   activeIndex.value =
-    selectedIndex >= 0 ? selectedIndex : props.options.findIndex((option) => !option.disabled)
+    selectedIndex >= 0 ? selectedIndex : filteredOptions.value.findIndex((option) => !option.disabled)
   isOpen.value = true
   positionMenu()
   await nextTick()
   if (!isOpen.value) return
   positionMenu()
-  trigger.value?.focus({ preventScroll: true })
+  const focusTarget = props.searchable ? searchInput.value : trigger.value
+  focusTarget?.focus({ preventScroll: true })
   scrollActiveOption()
 }
 
@@ -211,12 +244,12 @@ const selectOption = (option: FilterOption) => {
 }
 
 const moveActiveOption = (direction: number) => {
-  const length = props.options.length
+  const length = filteredOptions.value.length
   if (!length) return
   let candidate = activeIndex.value
   for (let count = 0; count < length; count += 1) {
     candidate = (candidate + direction + length) % length
-    if (!props.options[candidate]?.disabled) {
+    if (!filteredOptions.value[candidate]?.disabled) {
       activeIndex.value = candidate
       void nextTick(scrollActiveOption)
       return
@@ -235,15 +268,15 @@ const handleTriggerKeydown = (event: KeyboardEvent) => {
       void openMenu()
       return
     }
-    const option = props.options[activeIndex.value]
+    const option = filteredOptions.value[activeIndex.value]
     if (option) selectOption(option)
   } else if (isOpen.value && (event.key === 'Home' || event.key === 'End')) {
     event.preventDefault()
     if (event.key === 'Home') {
-      activeIndex.value = props.options.findIndex((option) => !option.disabled)
+      activeIndex.value = filteredOptions.value.findIndex((option) => !option.disabled)
     } else {
-      let index = props.options.length - 1
-      while (index >= 0 && props.options[index]?.disabled) index -= 1
+      let index = filteredOptions.value.length - 1
+      while (index >= 0 && filteredOptions.value[index]?.disabled) index -= 1
       activeIndex.value = index
     }
     void nextTick(scrollActiveOption)
@@ -253,6 +286,24 @@ const handleTriggerKeydown = (event: KeyboardEvent) => {
     closeMenu(true)
   } else if (event.key === 'Tab') {
     closeMenu()
+  } else if (
+    props.searchable &&
+    event.key.length === 1 &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  ) {
+    event.preventDefault()
+    void openMenu(event.key)
+  }
+}
+
+const handleSearchKeydown = (event: KeyboardEvent) => {
+  if (event.isComposing) return
+  if (event.key === 'Tab') {
+    closeMenu(true)
+  } else if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) {
+    handleTriggerKeydown(event)
   }
 }
 
@@ -287,14 +338,14 @@ watch(
   { flush: 'sync' },
 )
 watch(
-  () => props.options,
+  filteredOptions,
   () => {
     if (!isOpen.value) return
-    activeIndex.value = props.options.findIndex(
+    activeIndex.value = filteredOptions.value.findIndex(
       (option) => valuesMatch(option.value, props.modelValue) && !option.disabled,
     )
     if (activeIndex.value < 0)
-      activeIndex.value = props.options.findIndex((option) => !option.disabled)
+      activeIndex.value = filteredOptions.value.findIndex((option) => !option.disabled)
     void nextTick(positionMenu)
   },
 )

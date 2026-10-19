@@ -137,6 +137,19 @@
   scrollbar-color: #b6c7b6 transparent;
 }
 
+.app-filter-menu-search {
+  flex-shrink: 0;
+  padding: 0 4px 8px;
+}
+
+.app-filter-menu-search .app-filter-input {
+  width: 100%;
+}
+
+.app-filter-select-trigger[aria-invalid='true'] {
+  border-color: #fb7185;
+}
+
 .app-filter-menu-option {
   display: flex;
   width: 100%;
