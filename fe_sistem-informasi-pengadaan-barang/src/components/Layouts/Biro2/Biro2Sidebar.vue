@@ -433,7 +433,7 @@ const filteredMenu = computed(() => {
     ]
     menu.pelaporan = [
       { to: `${prefix}/laporan-pengadaan`, label: 'Laporan Pengadaan', icon: ICONS.lapPengadaan },
-      { to: `${prefix}/rekapitulasi`, label: 'Rekapitulasi', icon: ICONS.lapPengadaan },
+      { to: `${prefix}/rekapitulasi`, label: 'Rekapitulasi Barang', icon: ICONS.lapPengadaan },
     ]
   } else if (role === 'logistik') {
     menu.utama.push({

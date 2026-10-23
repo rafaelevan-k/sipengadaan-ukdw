@@ -333,6 +333,13 @@
       <div class="flex flex-wrap justify-end gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">
         <button
           type="button"
+          class="mr-auto app-button app-button--secondary"
+          @click="closeDetailModal"
+        >
+          Tutup
+        </button>
+        <button
+          type="button"
           class="app-button app-button--secondary"
           @click="editFromDetail"
         >
@@ -344,13 +351,6 @@
           @click="openDeleteInvoice(selectedInvoice)"
         >
           Delete Invoice
-        </button>
-        <button
-          type="button"
-          class="app-button app-button--secondary"
-          @click="closeDetailModal"
-        >
-          Tutup
         </button>
       </div>
     </div>
