@@ -22,6 +22,7 @@ class ProcurementRequestService
         private readonly AuditLogService $auditLog,
         private readonly UnitPemohonIdentityService $identity,
         private readonly PurchaseRequestPdfService $purchaseRequestPdf,
+        private readonly RequestNumberingService $numbering,
     ) {}
 
     /**
@@ -31,7 +32,7 @@ class ProcurementRequestService
     {
         $user = $this->identity->requireRequester($data);
         $requesterUnit = $user->unit_pemohon
-            ?: ($user->role?->code() === Role::WAKIL_REKTOR_2 ? 'Wakil Rektor 2' : null);
+            ?: ($user->role?->code() === Role::WAKIL_REKTOR_2 ? RequestNumberingService::WR2_UNIT_NAME : null);
         $attachmentPath = $this->storeAttachment($data['lampiran_file'] ?? null);
         $generatedPdfPath = null;
         $signatureSnapshotPath = null;
@@ -47,6 +48,7 @@ class ProcurementRequestService
             ): PermohonanPengadaan {
                 $details = $data['detail_barang'];
                 $estimatedBudget = $this->estimatedBudget($details);
+                $reference = $this->referenceFields($user, $data, null, $estimatedBudget);
 
                 $request = PermohonanPengadaan::query()->create([
                     'user_id' => $user->user_id,
@@ -56,9 +58,9 @@ class ProcurementRequestService
                     'unit_pemohon' => $requesterUnit,
                     'tgl_pengajuan' => $data['tanggal_tor_kas_bon_permintaan'],
                     'alasan' => $data['alasan'],
-                    'nomor_tor_kas_bon_permintaan' => $data['nomor_tor_kas_bon_permintaan'],
+                    'nomor_tor_kas_bon_permintaan' => $reference['nomor_tor_kas_bon_permintaan'],
                     'tanggal_tor_kas_bon_permintaan' => $data['tanggal_tor_kas_bon_permintaan'],
-                    'kode_budget_coa' => $data['kode_budget_coa'],
+                    'kode_budget_coa' => $reference['kode_budget_coa'],
                     'nama_kegiatan' => $data['nama_kegiatan'],
                     'tanggal_dibutuhkan' => $data['tanggal_dibutuhkan'],
                     'tujuan_pengiriman' => $data['tujuan_pengiriman'],
@@ -176,6 +178,7 @@ class ProcurementRequestService
                 $nextStatus = $this->revisionResubmissionStatus($lockedRequest);
                 $details = $data['detail_barang'];
                 $estimatedBudget = $this->estimatedBudget($details);
+                $reference = $this->referenceFields($user, $data, $lockedRequest, $estimatedBudget);
                 $replacedAttachmentPath = $lockedRequest->lampiran_file;
                 $replacedSignatureSnapshotPath = $lockedRequest->tanda_tangan_pemohon_file;
                 $newSignatureSnapshotPath = $this->snapshotRequesterSignature($user, $lockedRequest);
@@ -183,9 +186,9 @@ class ProcurementRequestService
                 $lockedRequest->update([
                     'tgl_pengajuan' => $data['tanggal_tor_kas_bon_permintaan'],
                     'alasan' => $data['alasan'],
-                    'nomor_tor_kas_bon_permintaan' => $data['nomor_tor_kas_bon_permintaan'],
+                    'nomor_tor_kas_bon_permintaan' => $reference['nomor_tor_kas_bon_permintaan'],
                     'tanggal_tor_kas_bon_permintaan' => $data['tanggal_tor_kas_bon_permintaan'],
-                    'kode_budget_coa' => $data['kode_budget_coa'],
+                    'kode_budget_coa' => $reference['kode_budget_coa'],
                     'nama_kegiatan' => $data['nama_kegiatan'],
                     'tanggal_dibutuhkan' => $data['tanggal_dibutuhkan'],
                     'tujuan_pengiriman' => $data['tujuan_pengiriman'],
@@ -264,6 +267,46 @@ class ProcurementRequestService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Unit Pemohon and WR2 references are generated (TOR/KAS template) and
+     * the budget code comes from the budget set by Kepala Biro 2. Direct
+     * service calls without a template (seeders and fixtures) may still pass
+     * explicit values; HTTP requests always require jenis_nomor during
+     * validation.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{nomor_tor_kas_bon_permintaan: string, kode_budget_coa: string}
+     */
+    private function referenceFields(
+        User $user,
+        array $data,
+        ?PermohonanPengadaan $existing = null,
+        int $estimatedBudget = 0,
+    ): array {
+        if (RequestNumberingService::supports($user) && filled($data['jenis_nomor'] ?? null)) {
+            // Number, budget code and budget check use the current year, so
+            // the TOR date (which the budget recap groups by) must match it.
+            $currentYear = (int) now('Asia/Jakarta')->year;
+            if ((int) substr((string) $data['tanggal_tor_kas_bon_permintaan'], 0, 4) !== $currentYear) {
+                throw new DomainException(
+                    "Tanggal TOR/Kas Bon/Permintaan harus berada di tahun anggaran berjalan ({$currentYear})."
+                );
+            }
+
+            return $this->numbering->assign(
+                $user,
+                (string) ($data['jenis_nomor'] ?? ''),
+                $existing,
+                $estimatedBudget,
+            );
+        }
+
+        return [
+            'nomor_tor_kas_bon_permintaan' => (string) $data['nomor_tor_kas_bon_permintaan'],
+            'kode_budget_coa' => (string) $data['kode_budget_coa'],
+        ];
     }
 
     private function revisionResubmissionStatus(PermohonanPengadaan $request): string

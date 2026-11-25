@@ -105,6 +105,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/permohonan-pengadaan', [PermohonanPengadaanController::class, 'store'])
             ->middleware('role:unit_pemohon,wakil_rektor_2')
             ->name('api.v1.permohonan-pengadaan.store');
+        Route::get('/permohonan-pengadaan/penomoran-otomatis', [PermohonanPengadaanController::class, 'numberingPreview'])
+            ->middleware('role:unit_pemohon,wakil_rektor_2')
+            ->name('api.v1.permohonan-pengadaan.numbering-preview');
         Route::put('/permohonan-pengadaan/{permohonanPengadaan}/revisi', [PermohonanPengadaanController::class, 'revise'])
             ->middleware('role:unit_pemohon,wakil_rektor_2')
             ->name('api.v1.permohonan-pengadaan.revisi');

@@ -209,7 +209,7 @@ class MergedUnitVisibilityTest extends TestCase
         $this->actingAs($viewer)->getJson('/api/v1/permohonan-pengadaan/'.$request->permohonan_id)
             ->assertOk()->assertJsonPath('data.can_revise', false);
         $payload = [
-            'user_id' => $author->user_id, 'nomor_tor_kas_bon_permintaan' => 'TEST/MERGER',
+            'user_id' => $author->user_id, 'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => now()->toDateString(), 'kode_budget_coa' => 'TEST',
             'nama_kegiatan' => 'Merger test', 'tanggal_dibutuhkan' => now()->addDay()->toDateString(),
             'tujuan_pengiriman' => 'Target unit', 'alasan' => 'Barang baru',

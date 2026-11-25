@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Models\AnggaranUnit;
 use App\Models\ApprovalPengadaan;
 use App\Models\DetailBarangPengadaan;
 use App\Models\PermohonanPengadaan;
@@ -369,6 +370,7 @@ class AuthenticationApiTest extends TestCase
     {
         Storage::fake('public');
         $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Pengaju', '9100000014');
+        $wr2Budget = $this->createWr2Budget();
         $logistics = $this->createAccount(
             Role::UNIT_LOGISTIK_INVENTARIS,
             'Logistik Pengajuan WR2',
@@ -380,7 +382,7 @@ class AuthenticationApiTest extends TestCase
 
         $response = $this->actingAs($wr2)
             ->post('/api/v1/permohonan-pengadaan', [
-                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/2026/001',
+                'jenis_nomor' => 'TOR',
                 'tanggal_tor_kas_bon_permintaan' => $torDate,
                 'kode_budget_coa' => '5211101',
                 'nama_kegiatan' => 'Pengadaan perangkat rapat kerja WR2',
@@ -402,9 +404,14 @@ class AuthenticationApiTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('data.user_id', $wr2->user_id)
             ->assertJsonPath('data.unit', 'Wakil Rektor 2')
+            ->assertJsonPath('data.kode_budget_coa', $wr2Budget->anggaran_id.' (Wakil Rektor 2)')
             ->assertJsonPath('data.status_code', 'diajukan');
 
         $requestId = $response->json('data.permohonan_id');
+        $this->assertMatchesRegularExpression(
+            '#^TOR/WR2/'.now('Asia/Jakarta')->year.'/\d{3}$#',
+            $response->json('data.nomor_tor_kas_bon_permintaan')
+        );
         $response->assertJsonPath(
             'data.surat_permintaan_pembelian_url',
             '/api/v1/permohonan-pengadaan/'.$requestId.'/surat-permintaan-pembelian'
@@ -443,6 +450,7 @@ class AuthenticationApiTest extends TestCase
     {
         Storage::fake('public');
         $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Revisi Pengajuan', '9100000019');
+        $this->createWr2Budget();
         $logistics = $this->createAccount(
             Role::UNIT_LOGISTIK_INVENTARIS,
             'Logistik Revisi WR2',
@@ -454,7 +462,7 @@ class AuthenticationApiTest extends TestCase
 
         $created = $this->actingAs($wr2)
             ->postJson('/api/v1/permohonan-pengadaan', [
-                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/REV/001',
+                'jenis_nomor' => 'TOR',
                 'tanggal_tor_kas_bon_permintaan' => $torDate,
                 'kode_budget_coa' => '5211101',
                 'nama_kegiatan' => 'Pengadaan perangkat rapat setelah revisi',
@@ -493,7 +501,7 @@ class AuthenticationApiTest extends TestCase
 
         $this->actingAs($wr2)
             ->putJson('/api/v1/permohonan-pengadaan/'.$requestId.'/revisi', [
-                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/REV/001-R1',
+                'jenis_nomor' => 'TOR',
                 'tanggal_tor_kas_bon_permintaan' => now('Asia/Jakarta')->toDateString(),
                 'kode_budget_coa' => '5211101',
                 'nama_kegiatan' => 'Pengadaan perangkat rapat setelah revisi',
@@ -531,12 +539,13 @@ class AuthenticationApiTest extends TestCase
     {
         Storage::fake('public');
         $wr2 = $this->createAccount(Role::WAKIL_REKTOR_2, 'WR2 Kerusakan', '9100000017');
+        $this->createWr2Budget();
         $torDate = now('Asia/Jakarta')->subDay()->toDateString();
         $neededDate = now('Asia/Jakarta')->addDays(7)->toDateString();
 
         $request = $this->actingAs($wr2)
             ->postJson('/api/v1/permohonan-pengadaan', [
-                'nomor_tor_kas_bon_permintaan' => 'TOR/WR2/2026/RUSAK',
+                'jenis_nomor' => 'TOR',
                 'tanggal_tor_kas_bon_permintaan' => $torDate,
                 'kode_budget_coa' => '5211101',
                 'nama_kegiatan' => 'Penggantian monitor ruang rapat WR2',
@@ -663,6 +672,19 @@ class AuthenticationApiTest extends TestCase
                 'password_confirmation' => 'password-baru-pemohon',
             ])
             ->assertOk();
+    }
+
+    private function createWr2Budget(): AnggaranUnit
+    {
+        return AnggaranUnit::query()->firstOrCreate(
+            ['nama_unit' => 'Wakil Rektor 2', 'tahun_anggaran' => now('Asia/Jakarta')->year],
+            [
+                'total_anggaran' => 1_000_000_000,
+                'total_permohonan' => 0,
+                'total_disetujui' => 0,
+                'realisasi_pembelian' => 0,
+            ]
+        );
     }
 
     private function createAccount(

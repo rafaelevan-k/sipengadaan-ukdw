@@ -160,12 +160,28 @@ export interface CreateProcurementItem {
   catatan?: string
 }
 
+export type JenisNomor = 'TOR' | 'KAS'
+
+export interface RequestNumberingPreview {
+  unit: string
+  tahun: number
+  nomor: Record<JenisNomor, string>
+  kode_budget_coa: string | null
+  anggaran: {
+    anggaran_id: number
+    nama_unit: string
+    tahun_anggaran: number
+    total_anggaran: number
+    sisa_anggaran: number
+  } | null
+}
+
 export interface CreateProcurementPayload {
   user_id?: number
   email?: string
-  nomor_tor_kas_bon_permintaan: string
+  /** Number template; the backend generates the number and the budget code. */
+  jenis_nomor: JenisNomor
   tanggal_tor_kas_bon_permintaan: string
-  kode_budget_coa: string
   nama_kegiatan: string
   tanggal_dibutuhkan: string
   tujuan_pengiriman: string
@@ -246,9 +262,8 @@ const mapStatusItem = (item: UnitPemohonStatusApiItem): UnitPemohonStatusItem =>
 
 const procurementFormData = (payload: CreateProcurementPayload): FormData => {
   const formData = new FormData()
-  formData.append('nomor_tor_kas_bon_permintaan', payload.nomor_tor_kas_bon_permintaan)
+  formData.append('jenis_nomor', payload.jenis_nomor)
   formData.append('tanggal_tor_kas_bon_permintaan', payload.tanggal_tor_kas_bon_permintaan)
-  formData.append('kode_budget_coa', payload.kode_budget_coa)
   formData.append('nama_kegiatan', payload.nama_kegiatan)
   formData.append('tanggal_dibutuhkan', payload.tanggal_dibutuhkan)
   formData.append('tujuan_pengiriman', payload.tujuan_pengiriman)

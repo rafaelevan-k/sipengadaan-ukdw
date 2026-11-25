@@ -2,8 +2,12 @@
 
 namespace App\Http\Requests\Procurement;
 
+use App\Models\User;
+use App\Services\Identity\UnitPemohonIdentityService;
+use App\Services\Procurement\RequestNumberingService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class StoreProcurementRequest extends FormRequest
 {
@@ -18,14 +22,34 @@ class StoreProcurementRequest extends FormRequest
     public function rules(): array
     {
         $today = now('Asia/Jakarta')->toDateString();
+        // The TOR date decides the budget year a request is charged to. It is
+        // limited to the current year so the generated number, the budget
+        // code, the remaining-budget check and the budget recap all use the
+        // same year.
+        $startOfYear = now('Asia/Jakarta')->startOfYear()->toDateString();
+        // Unit Pemohon and WR2 receive a generated number and a budget code
+        // derived from their budget; only the number template (TOR/KAS) is
+        // chosen. Any other requester would still have to send both values.
+        $autoNumbered = $this->isAutoNumberedRequester();
 
         return [
             'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,user_id'],
             'email' => ['sometimes', 'nullable', 'email', 'exists:users,email'],
-            'tgl_pengajuan' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
-            'nomor_tor_kas_bon_permintaan' => ['required', 'string', 'max:150'],
-            'tanggal_tor_kas_bon_permintaan' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$today],
-            'kode_budget_coa' => ['required', 'string', 'max:100'],
+            'tgl_pengajuan' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$startOfYear, 'before_or_equal:'.$today],
+            'jenis_nomor' => [
+                Rule::requiredIf($autoNumbered),
+                'nullable',
+                'string',
+                Rule::in(RequestNumberingService::JENIS),
+            ],
+            'nomor_tor_kas_bon_permintaan' => [Rule::requiredIf(! $autoNumbered), 'nullable', 'string', 'max:150'],
+            'tanggal_tor_kas_bon_permintaan' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:'.$startOfYear,
+                'before_or_equal:'.$today,
+            ],
+            'kode_budget_coa' => [Rule::requiredIf(! $autoNumbered), 'nullable', 'string', 'max:100'],
             'nama_kegiatan' => ['required', 'string', 'max:255'],
             'tanggal_dibutuhkan' => ['required', 'date_format:Y-m-d', 'after_or_equal:tanggal_tor_kas_bon_permintaan'],
             'tujuan_pengiriman' => ['required', 'string', 'max:255'],
@@ -86,6 +110,10 @@ class StoreProcurementRequest extends FormRequest
             $payload['tgl_pengajuan'] = $this->input('tanggal_tor_kas_bon_permintaan');
         }
 
+        if (is_string($this->input('jenis_nomor'))) {
+            $payload['jenis_nomor'] = strtoupper(trim($this->input('jenis_nomor')));
+        }
+
         if (is_string($details)) {
             $decoded = json_decode($details, true);
 
@@ -103,16 +131,37 @@ class StoreProcurementRequest extends FormRequest
         }
     }
 
+    private function isAutoNumberedRequester(): bool
+    {
+        try {
+            $user = app(UnitPemohonIdentityService::class)->resolve([
+                'user_id' => $this->input('user_id'),
+                'email' => $this->input('email'),
+            ]);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return $user instanceof User && RequestNumberingService::supports($user);
+    }
+
     /**
      * @return array<string, string>
      */
     public function messages(): array
     {
+        $year = now('Asia/Jakarta')->year;
+        $yearMessage = "Tanggal TOR/Kas Bon/Permintaan harus berada di tahun anggaran berjalan ({$year}).";
+
         return [
             'tgl_pengajuan.before_or_equal' => 'Tanggal surat/TOR tidak boleh melebihi hari ini.',
             'nomor_tor_kas_bon_permintaan.required' => 'Nomor TOR/Kas Bon/Permintaan wajib diisi.',
             'tanggal_tor_kas_bon_permintaan.required' => 'Tanggal TOR/Kas Bon/Permintaan wajib diisi.',
             'tanggal_tor_kas_bon_permintaan.before_or_equal' => 'Tanggal TOR/Kas Bon/Permintaan tidak boleh melebihi hari ini.',
+            'tanggal_tor_kas_bon_permintaan.after_or_equal' => $yearMessage,
+            'tgl_pengajuan.after_or_equal' => $yearMessage,
+            'jenis_nomor.required' => 'Pilih template nomor (TOR atau KAS).',
+            'jenis_nomor.in' => 'Template nomor harus TOR atau KAS.',
             'kode_budget_coa.required' => 'Kode Budget/COA wajib diisi.',
             'nama_kegiatan.required' => 'Nama kegiatan wajib diisi.',
             'tanggal_dibutuhkan.required' => 'Tanggal dibutuhkan wajib diisi.',

@@ -451,7 +451,13 @@ const loadUnitOptions = async (): Promise<void> => {
 
   try {
     const response = await getJson<UnitOptionsResponse>('/api/v1/unit-kerja')
-    unitOptions.value = response.data
+    // WR2 also submits procurement requests but is not a unit role, so its
+    // budget option is added here. The name must stay "Wakil Rektor 2"
+    // (RequestNumberingService::WR2_UNIT_NAME) to be matched to WR2 requests.
+    unitOptions.value = [
+      ...response.data.filter((unit) => normalizeUnitName(unit.name) !== 'wakil rektor 2'),
+      { code: 'WR2', name: 'Wakil Rektor 2' },
+    ]
   } catch (cause) {
     unitsError.value = cause instanceof Error ? cause.message : 'Daftar role unit gagal dimuat.'
   } finally {

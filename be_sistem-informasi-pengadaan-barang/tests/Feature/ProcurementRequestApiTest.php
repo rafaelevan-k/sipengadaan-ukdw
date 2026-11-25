@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AnggaranUnit;
 use App\Models\ApprovalPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
@@ -33,7 +34,7 @@ class ProcurementRequestApiTest extends TestCase
 
         $response = $this->post('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/001',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => '5211101',
             'nama_kegiatan' => 'Pengadaan perangkat laboratorium',
@@ -79,6 +80,7 @@ class ProcurementRequestApiTest extends TestCase
             ->assertJsonPath('data.estimasi_anggaran', 4_500_000)
             ->assertJsonPath('data.nama_pengaju', 'Fakultas Teknologi Informasi')
             ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/FTI/2035/001')
+            ->assertJsonPath('data.kode_budget_coa', $this->budgetFor('FTI', 2035)->anggaran_id.' (Fakultas Teknologi Informasi)')
             ->assertJsonPath('data.detail_barang.0.kategori_barang', 'peralatan')
             ->assertJsonPath('data.detail_barang.0.satuan', 'Unit')
             ->assertJsonPath('data.detail_barang.0.unit_desc', 'Dell')
@@ -126,7 +128,7 @@ class ProcurementRequestApiTest extends TestCase
 
         $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/FUTURE',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-26',
             'kode_budget_coa' => '5211101',
             'nama_kegiatan' => 'Pengajuan dengan tanggal surat masa depan',
@@ -147,6 +149,41 @@ class ProcurementRequestApiTest extends TestCase
             ->assertJsonValidationErrors(['tanggal_tor_kas_bon_permintaan']);
     }
 
+    public function test_tor_date_must_be_in_the_current_budget_year(): void
+    {
+        Carbon::setTestNow('2036-01-05 09:00:00');
+        $user = $this->createUnitUser('YEAR-'.strtoupper(substr(uniqid(), -6)), budgetYear: 2036);
+
+        // A December TOR submitted in January would be charged to last year's
+        // budget while getting this year's number and budget code.
+        $this->actingAs($user)
+            ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload([
+                'jenis_nomor' => 'TOR',
+                'tanggal_tor_kas_bon_permintaan' => '2035-12-28',
+                'tanggal_dibutuhkan' => '2036-01-20',
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tanggal_tor_kas_bon_permintaan'])
+            ->assertJsonPath(
+                'errors.tanggal_tor_kas_bon_permintaan.0',
+                'Tanggal TOR/Kas Bon/Permintaan harus berada di tahun anggaran berjalan (2036).'
+            );
+
+        $created = $this->actingAs($user)
+            ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload([
+                'jenis_nomor' => 'TOR',
+                'tanggal_tor_kas_bon_permintaan' => '2036-01-01',
+                'tanggal_dibutuhkan' => '2036-01-20',
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/'.$user->unit_pemohon.'/2036/001')
+            ->assertJsonPath('data.kode_budget_coa', $this->budgetFor($user->unit_pemohon, 2036)->anggaran_id
+                .' ('.$user->unit_pemohon.')');
+
+        $request = PermohonanPengadaan::query()->findOrFail($created->json('data.permohonan_id'));
+        $this->assertSame(2036, $request->tgl_pengajuan?->year);
+    }
+
     public function test_each_procurement_item_requires_a_supported_category(): void
     {
         Carbon::setTestNow('2035-08-25 09:00:00');
@@ -154,7 +191,7 @@ class ProcurementRequestApiTest extends TestCase
 
         $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/CATEGORY',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => '5211101',
             'nama_kegiatan' => 'Pengujian kategori barang wajib',
@@ -181,7 +218,7 @@ class ProcurementRequestApiTest extends TestCase
 
         $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
-            'nomor_tor_kas_bon_permintaan' => 'TOR/FTI/2035/ITEM-REQUIRED',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => '5211101',
             'nama_kegiatan' => 'Pengujian detail barang wajib',
@@ -215,7 +252,7 @@ class ProcurementRequestApiTest extends TestCase
         $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
             'tgl_pengajuan' => '2035-08-20',
-            'nomor_tor_kas_bon_permintaan' => 'TOR/NEGATIVE/001',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => 'COA-NEGATIVE-001',
             'nama_kegiatan' => 'Pengujian validasi nilai negatif',
@@ -253,7 +290,7 @@ class ProcurementRequestApiTest extends TestCase
 
         $created = $this->actingAs($requester)
             ->postJson('/api/v1/permohonan-pengadaan', [
-                'nomor_tor_kas_bon_permintaan' => 'TOR/REV/2035/001',
+                'jenis_nomor' => 'TOR',
                 'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
                 'kode_budget_coa' => '5211101',
                 'nama_kegiatan' => 'Pengadaan perangkat untuk direvisi',
@@ -274,6 +311,9 @@ class ProcurementRequestApiTest extends TestCase
             ->assertCreated();
 
         $request = PermohonanPengadaan::query()->findOrFail($created->json('data.permohonan_id'));
+        $generatedNumber = 'TOR/'.$requester->unit_pemohon.'/2035/001';
+        $budgetCode = $this->expectedBudgetCode($requester->unit_pemohon);
+        $this->assertSame($generatedNumber, $request->nomor_tor_kas_bon_permintaan);
         $request->update(['permohonan_status' => 'menunggu_approval_kepala_biro_2']);
         ApprovalPengadaan::query()->create([
             'permohonan_id' => $request->permohonan_id,
@@ -293,9 +333,8 @@ class ProcurementRequestApiTest extends TestCase
 
         $this->actingAs($requester)
             ->putJson("/api/v1/permohonan-pengadaan/{$request->permohonan_id}/revisi", [
-                'nomor_tor_kas_bon_permintaan' => 'TOR/REV/2035/001-R1',
+                'jenis_nomor' => 'TOR',
                 'tanggal_tor_kas_bon_permintaan' => '2035-08-25',
-                'kode_budget_coa' => '5211199',
                 'nama_kegiatan' => 'Pengadaan perangkat setelah revisi',
                 'tanggal_dibutuhkan' => '2035-09-02',
                 'tujuan_pengiriman' => 'Ruang Riset FTI Setelah Revisi',
@@ -317,9 +356,9 @@ class ProcurementRequestApiTest extends TestCase
             ->assertJsonPath('data.pendingDi', 'Kepala Biro 2')
             ->assertJsonPath('data.barang', 'Monitor Setelah Revisi')
             ->assertJsonPath('data.estimasi_anggaran', 5_000_000)
-            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/REV/2035/001-R1')
+            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', $generatedNumber)
             ->assertJsonPath('data.tanggal_tor_kas_bon_permintaan', '2035-08-25')
-            ->assertJsonPath('data.kode_budget_coa', '5211199')
+            ->assertJsonPath('data.kode_budget_coa', $budgetCode)
             ->assertJsonPath('data.nama_kegiatan', 'Pengadaan perangkat setelah revisi')
             ->assertJsonPath('data.tanggal_dibutuhkan', '2035-09-02')
             ->assertJsonPath('data.tujuan_pengiriman', 'Ruang Riset FTI Setelah Revisi');
@@ -329,9 +368,9 @@ class ProcurementRequestApiTest extends TestCase
         $this->actingAs($head)
             ->getJson("/api/v1/permohonan-pengadaan/{$request->permohonan_id}")
             ->assertOk()
-            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/REV/2035/001-R1')
+            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', $generatedNumber)
             ->assertJsonPath('data.tanggal_tor_kas_bon_permintaan', '2035-08-25')
-            ->assertJsonPath('data.kode_budget_coa', '5211199')
+            ->assertJsonPath('data.kode_budget_coa', $budgetCode)
             ->assertJsonPath('data.nama_kegiatan', 'Pengadaan perangkat setelah revisi')
             ->assertJsonPath('data.tanggal_dibutuhkan', '2035-09-02')
             ->assertJsonPath('data.tujuan_pengiriman', 'Ruang Riset FTI Setelah Revisi');
@@ -341,9 +380,9 @@ class ProcurementRequestApiTest extends TestCase
         $this->actingAs($requester)
             ->getJson('/api/v1/permohonan-pengadaan?scope=saya&status=aktif&limit=100')
             ->assertOk()
-            ->assertJsonPath('data.0.nomor_tor_kas_bon_permintaan', 'TOR/REV/2035/001-R1')
+            ->assertJsonPath('data.0.nomor_tor_kas_bon_permintaan', $generatedNumber)
             ->assertJsonPath('data.0.tanggal_tor_kas_bon_permintaan', '2035-08-25')
-            ->assertJsonPath('data.0.kode_budget_coa', '5211199')
+            ->assertJsonPath('data.0.kode_budget_coa', $budgetCode)
             ->assertJsonPath('data.0.nama_kegiatan', 'Pengadaan perangkat setelah revisi')
             ->assertJsonPath('data.0.tanggal_dibutuhkan', '2035-09-02')
             ->assertJsonPath('data.0.tujuan_pengiriman', 'Ruang Riset FTI Setelah Revisi');
@@ -375,7 +414,7 @@ class ProcurementRequestApiTest extends TestCase
         $request = $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
             'tgl_pengajuan' => '2035-08-25',
-            'nomor_tor_kas_bon_permintaan' => 'TOR/BAA/2035/001',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => '5211101',
             'nama_kegiatan' => 'Pengadaan monitor administrasi',
@@ -426,7 +465,7 @@ class ProcurementRequestApiTest extends TestCase
         $response = $this->postJson('/api/v1/permohonan-pengadaan', [
             'user_id' => $user->user_id,
             'tgl_pengajuan' => '2035-08-25',
-            'nomor_tor_kas_bon_permintaan' => 'TOR/PDF/2035/001',
+            'jenis_nomor' => 'TOR',
             'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
             'kode_budget_coa' => '5211101',
             'nama_kegiatan' => 'Pengujian Surat Permintaan Pembelian',
@@ -522,9 +561,183 @@ class ProcurementRequestApiTest extends TestCase
         $this->assertDatabaseCount('permohonan_pengadaan', 0);
     }
 
-    private function createUnitUser(string $unit): User
+    public function test_tor_and_kas_numbers_use_independent_sequences_and_budget_code(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        Storage::fake('public');
+        $user = $this->createUnitUser('SEQ-'.strtoupper(substr(uniqid(), -6)));
+        $unit = $user->unit_pemohon;
+        $budgetCode = $this->expectedBudgetCode($unit);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/permohonan-pengadaan/penomoran-otomatis')
+            ->assertOk()
+            ->assertJsonPath('data.nomor.TOR', "TOR/{$unit}/2035/001")
+            ->assertJsonPath('data.nomor.KAS', "KAS/{$unit}/2035/001")
+            ->assertJsonPath('data.kode_budget_coa', $budgetCode);
+
+        $numbers = [];
+        foreach (['TOR', 'TOR', 'KAS', 'TOR', 'KAS'] as $jenis) {
+            $numbers[] = $this->actingAs($user)
+                ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload([
+                    'jenis_nomor' => $jenis,
+                    // Client-supplied values are ignored for Unit Pemohon.
+                    'nomor_tor_kas_bon_permintaan' => 'MANUAL/001',
+                    'kode_budget_coa' => 'MANUAL-COA',
+                ]))
+                ->assertCreated()
+                ->assertJsonPath('data.kode_budget_coa', $budgetCode)
+                ->json('data.nomor_tor_kas_bon_permintaan');
+        }
+
+        $this->assertSame([
+            "TOR/{$unit}/2035/001",
+            "TOR/{$unit}/2035/002",
+            "KAS/{$unit}/2035/001",
+            "TOR/{$unit}/2035/003",
+            "KAS/{$unit}/2035/002",
+        ], $numbers);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/permohonan-pengadaan/penomoran-otomatis')
+            ->assertOk()
+            ->assertJsonPath('data.nomor.TOR', "TOR/{$unit}/2035/004")
+            ->assertJsonPath('data.nomor.KAS', "KAS/{$unit}/2035/003");
+    }
+
+    public function test_unit_pemohon_must_choose_a_number_template(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        $user = $this->createUnitUser('FTI');
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload(['jenis_nomor' => 'SPJ']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['jenis_nomor'])
+            ->assertJsonMissingValidationErrors(['nomor_tor_kas_bon_permintaan', 'kode_budget_coa']);
+    }
+
+    public function test_request_is_rejected_when_unit_budget_is_not_set_for_the_year(): void
+    {
+        Carbon::setTestNow('2036-01-05 09:00:00');
+        $user = $this->createUnitUser('NOBUDGET-'.strtoupper(substr(uniqid(), -6)), budgetYear: null);
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/permohonan-pengadaan/penomoran-otomatis')
+            ->assertOk()
+            ->assertJsonPath('data.kode_budget_coa', null);
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload([
+                'jenis_nomor' => 'KAS',
+                'tanggal_tor_kas_bon_permintaan' => '2036-01-05',
+                'tanggal_dibutuhkan' => '2036-01-20',
+            ]))
+            ->assertStatus(409)
+            ->assertJsonPath(
+                'message',
+                'Anggaran unit untuk tahun 2036 belum ditetapkan oleh Kepala Biro 2, sehingga Kode Budget/COA belum tersedia.'
+            );
+    }
+
+    public function test_request_exceeding_remaining_unit_budget_is_rejected(): void
+    {
+        Carbon::setTestNow('2035-08-25 09:00:00');
+        Storage::fake('public');
+        $user = $this->createUnitUser('LIMIT-'.strtoupper(substr(uniqid(), -6)), budgetYear: null);
+        $budget = $this->budgetFor($user->unit_pemohon, 2035);
+        $budget->forceFill(['total_anggaran' => 5_000_000])->save();
+        $item = fn (int $price): array => [[
+            'nama_barang' => 'Barang Uji Anggaran',
+            'kategori_barang' => 'peralatan',
+            'jumlah' => 1,
+            'satuan' => 'Unit',
+            'unit_desc' => 'Demo',
+            'vendor_rekomendasi_user' => 'Vendor Uji',
+            'spesifikasi' => 'Barang untuk pengujian batas anggaran.',
+            'harga_satuan' => $price,
+        ]];
+
+        $this->actingAs($user)
+            ->getJson('/api/v1/permohonan-pengadaan/penomoran-otomatis')
+            ->assertOk()
+            ->assertJsonPath('data.anggaran.sisa_anggaran', 5_000_000);
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload([
+                'jenis_nomor' => 'TOR',
+                'detail_barang' => $item(5_000_001),
+            ]))
+            ->assertStatus(409)
+            ->assertJsonPath(
+                'message',
+                'Estimasi pengajuan Rp 5.000.001 melebihi sisa anggaran unit tahun 2035 sebesar Rp 5.000.000.'
+            );
+        $this->assertSame(0, PermohonanPengadaan::query()->where('user_id', $user->user_id)->count());
+
+        // A request equal to the remaining budget is still allowed.
+        $this->actingAs($user)
+            ->postJson('/api/v1/permohonan-pengadaan', $this->minimalPayload([
+                'jenis_nomor' => 'TOR',
+                'detail_barang' => $item(5_000_000),
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.nomor_tor_kas_bon_permintaan', 'TOR/'.$user->unit_pemohon.'/2035/001');
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function minimalPayload(array $overrides = []): array
+    {
+        return [
+            'tanggal_tor_kas_bon_permintaan' => '2035-08-20',
+            'nama_kegiatan' => 'Pengujian penomoran otomatis',
+            'tanggal_dibutuhkan' => '2035-09-01',
+            'tujuan_pengiriman' => 'Gedung Agape',
+            'alasan' => 'Barang baru',
+            'detail_barang' => [[
+                'nama_barang' => 'Barang Uji Penomoran',
+                'kategori_barang' => 'peralatan',
+                'jumlah' => 1,
+                'satuan' => 'Unit',
+                'unit_desc' => 'Demo',
+                'vendor_rekomendasi_user' => 'Vendor Uji',
+                'spesifikasi' => 'Barang untuk pengujian penomoran.',
+                'harga_satuan' => 1_000_000,
+            ]],
+            ...$overrides,
+        ];
+    }
+
+    private function expectedBudgetCode(string $unit): string
+    {
+        $budget = $this->budgetFor($unit, 2035);
+
+        return $budget->anggaran_id.' ('.(Role::labelForUnit($budget->nama_unit) ?? $budget->nama_unit).')';
+    }
+
+    private function budgetFor(string $unit, int $year): AnggaranUnit
+    {
+        return AnggaranUnit::query()->firstOrCreate(
+            ['nama_unit' => $unit, 'tahun_anggaran' => $year],
+            [
+                'total_anggaran' => 500_000_000,
+                'total_permohonan' => 0,
+                'total_disetujui' => 0,
+                'realisasi_pembelian' => 0,
+            ]
+        );
+    }
+
+    private function createUnitUser(string $unit, ?int $budgetYear = 2035): User
     {
         $role = Role::query()->firstOrCreate(['role_name' => 'Unit Pemohon']);
+
+        if ($budgetYear !== null) {
+            $this->budgetFor($unit, $budgetYear);
+        }
 
         return User::query()->create([
             'role_id' => $role->role_id,

@@ -13,11 +13,13 @@ use App\Http\Resources\ProcurementTimelineResource;
 use App\Http\Resources\UnitPemohonStatusResource;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
+use App\Services\Identity\UnitPemohonIdentityService;
 use App\Services\Identity\UnitProcurementAccessService;
 use App\Services\Procurement\IncomingRequestService;
 use App\Services\Procurement\ProcurementHistoryService;
 use App\Services\Procurement\ProcurementPipelineService;
 use App\Services\Procurement\ProcurementRequestService;
+use App\Services\Procurement\RequestNumberingService;
 use App\Services\Procurement\UnitPemohonStatusService;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -79,6 +81,25 @@ class PermohonanPengadaanController extends Controller
     public function pendingCounts(): JsonResponse
     {
         return response()->json(['data' => $this->service->pendingCounts()]);
+    }
+
+    /**
+     * Preview of the generated TOR/KAS numbers and the budget code that will
+     * be assigned to the authenticated Unit Pemohon's or WR2's next request.
+     */
+    public function numberingPreview(
+        UnitPemohonIdentityService $identity,
+        RequestNumberingService $numbering,
+    ): JsonResponse {
+        try {
+            return response()->json([
+                'data' => $numbering->preview($identity->requireRequester()),
+            ]);
+        } catch (DomainException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 409);
+        }
     }
 
     public function store(

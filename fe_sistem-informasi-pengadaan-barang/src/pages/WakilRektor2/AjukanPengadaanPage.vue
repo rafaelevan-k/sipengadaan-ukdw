@@ -44,14 +44,26 @@
               <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-500">
                 No. TOR/Kas Bon/Permintaan <span class="text-rose-500">*</span>
               </label>
-              <input
-                v-model.trim="form.nomorTorKasBonPermintaan"
-                type="text"
-                required
-                maxlength="150"
-                placeholder="Contoh: TOR/WR2/2026/001"
-                class="w-full rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-800 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
-              />
+              <div class="flex gap-2">
+                <select
+                  v-model="form.jenisNomor"
+                  name="jenis_nomor"
+                  required
+                  aria-label="Template nomor TOR/Kas Bon/Permintaan"
+                  class="shrink-0 rounded border border-gray-200 bg-gray-50 px-2 py-2 text-xs text-gray-800 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
+                >
+                  <option v-for="option in nomorTemplateOptions" :key="option.value" :value="option.value">
+                    {{ option.label }}
+                  </option>
+                </select>
+                <input
+                  type="text"
+                  disabled
+                  :value="numberingLoading ? 'Memuat...' : nomorPreview"
+                  aria-label="No. TOR/Kas Bon/Permintaan otomatis"
+                  class="min-w-0 flex-1 cursor-not-allowed rounded border border-gray-200 bg-gray-100 px-3 py-2 font-mono text-xs font-semibold text-gray-600 focus:outline-none"
+                />
+              </div>
             </div>
 
             <div>
@@ -62,6 +74,7 @@
                 v-model="form.tanggalTorKasBonPermintaan"
                 type="date"
                 required
+                :min="startOfYear"
                 :max="today"
                 class="w-full rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-800 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
               />
@@ -72,13 +85,19 @@
                 Kode Budget/COA <span class="text-rose-500">*</span>
               </label>
               <input
-                v-model.trim="form.kodeBudgetCoa"
                 type="text"
-                required
-                maxlength="100"
-                placeholder="Contoh: 5211101"
-                class="w-full rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-800 outline-none transition-colors focus:border-[#2F6B3F] focus:bg-white"
+                disabled
+                :value="numberingLoading ? 'Memuat...' : form.kodeBudgetCoa || '-'"
+                aria-label="Kode Budget/COA otomatis"
+                class="w-full cursor-not-allowed rounded border border-gray-200 bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-600 focus:outline-none"
               />
+              <p v-if="numberingError" class="mt-1 text-xs font-medium text-rose-600">
+                {{ numberingError }}
+              </p>
+              <p v-else-if="!numberingLoading && !form.kodeBudgetCoa" class="mt-1 text-xs font-medium text-rose-600">
+                Anggaran Wakil Rektor 2 untuk tahun {{ numbering?.tahun || currentYear }} belum ditetapkan
+                oleh Kepala Biro 2. Pengajuan belum dapat dikirim.
+              </p>
             </div>
 
             <div>
@@ -570,7 +589,11 @@
             <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
               <div>
                 <dt class="font-bold uppercase tracking-widest text-gray-500">No. TOR/Kas Bon</dt>
-                <dd class="mt-1 text-gray-800">{{ form.nomorTorKasBonPermintaan }}</dd>
+                <dd class="mt-1 text-gray-800">{{ nomorPreview }}</dd>
+              </div>
+              <div>
+                <dt class="font-bold uppercase tracking-widest text-gray-500">Kode Budget/COA</dt>
+                <dd class="mt-1 text-gray-800">{{ form.kodeBudgetCoa || '-' }}</dd>
               </div>
               <div>
                 <dt class="font-bold uppercase tracking-widest text-gray-500">Alasan</dt>
@@ -647,6 +670,17 @@ const formatDateForInput = (date = new Date()) => {
 }
 
 const today = formatDateForInput()
+// TOR dates are limited to the current budget year (see StoreProcurementRequest).
+const currentYear = new Date().getFullYear()
+const startOfYear = `${currentYear}-01-01`
+const nomorTemplateOptions = [
+  { value: 'TOR', label: 'TOR' },
+  { value: 'KAS', label: 'KAS (Kas Bon)' },
+]
+const numbering = ref(null)
+// Starts as loading so the fields show "Memuat..." until data arrives.
+const numberingLoading = ref(true)
+const numberingError = ref('')
 const maxItemQuantity = 1_000_000
 const maxUnitPrice = 999_999_999_999
 const isConfirmOpen = ref(false)
@@ -674,6 +708,8 @@ const createEmptyItem = () => ({
 })
 
 const form = reactive({
+  jenisNomor: 'TOR',
+  // Existing number of a request under revision; new numbers are generated.
   nomorTorKasBonPermintaan: '',
   tanggalTorKasBonPermintaan: today,
   kodeBudgetCoa: '',
@@ -712,6 +748,46 @@ const sanitizePositiveInteger = (item, field, maximum) => {
   }
 
   item[field] = Math.min(Math.max(Math.trunc(value), 1), maximum)
+}
+
+const jenisNomorOf = (number) => {
+  const jenis = String(number || '').split('/')[0].toUpperCase()
+
+  return nomorTemplateOptions.some((option) => option.value === jenis) ? jenis : null
+}
+
+// A revised request keeps its number while the template, unit and year are
+// unchanged (mirrors RequestNumberingService::assign on the backend).
+const nomorPreview = computed(() => {
+  const existing = form.nomorTorKasBonPermintaan
+  const prefix = numbering.value
+    ? `${form.jenisNomor}/${numbering.value.unit}/${numbering.value.tahun}/`
+    : `${form.jenisNomor}/`
+
+  if (isRevision.value && existing && existing.startsWith(prefix)) {
+    return existing
+  }
+
+  return numbering.value?.nomor?.[form.jenisNomor] || '-'
+})
+
+const loadNumbering = async () => {
+  numberingLoading.value = true
+  numberingError.value = ''
+
+  try {
+    const response = await getJson('/api/v1/permohonan-pengadaan/penomoran-otomatis')
+    numbering.value = response?.data || null
+    // The budget code always follows the current WR2 budget, also on revision.
+    form.kodeBudgetCoa = numbering.value?.kode_budget_coa || ''
+  } catch (cause) {
+    numbering.value = null
+    form.kodeBudgetCoa = ''
+    numberingError.value =
+      cause instanceof Error ? cause.message : 'Nomor otomatis dan kode budget gagal dimuat.'
+  } finally {
+    numberingLoading.value = false
+  }
 }
 
 const attachmentName = computed(() => additionalAttachment.value?.name ?? '')
@@ -774,8 +850,8 @@ const loadRevisionRequest = async () => {
     revisionNote.value = revisionApproval?.catatan || ''
 
     form.nomorTorKasBonPermintaan = request.nomor_tor_kas_bon_permintaan || ''
+    form.jenisNomor = jenisNomorOf(request.nomor_tor_kas_bon_permintaan) || 'TOR'
     form.tanggalTorKasBonPermintaan = request.tanggal_tor_kas_bon_permintaan || today
-    form.kodeBudgetCoa = request.kode_budget_coa || ''
     form.namaKegiatan = request.nama_kegiatan || ''
     form.tanggalDibutuhkan = request.tanggal_dibutuhkan || ''
     form.tujuanPengiriman = request.tujuan_pengiriman || ''
@@ -814,7 +890,7 @@ const loadRevisionRequest = async () => {
 }
 
 onMounted(async () => {
-  await supplierStore.fetchOptions()
+  await Promise.all([supplierStore.fetchOptions(), loadNumbering()])
   await loadRevisionRequest()
 })
 
@@ -887,6 +963,33 @@ const handleAttachmentUpload = async (event) => {
 }
 
 const openConfirmModal = async () => {
+  if (!form.kodeBudgetCoa) {
+    await showWarning(
+      'Kode Budget Belum Tersedia',
+      numberingError.value ||
+        `Anggaran Wakil Rektor 2 untuk tahun ${numbering.value?.tahun || currentYear} belum ditetapkan oleh Kepala Biro 2. Hubungi Kepala Biro 2 sebelum mengajukan pengadaan.`,
+    )
+    return
+  }
+
+  if (form.tanggalTorKasBonPermintaan < startOfYear || form.tanggalTorKasBonPermintaan > today) {
+    await showWarning(
+      'Tanggal Tidak Sesuai',
+      `Tanggal TOR/Kas Bon/Permintaan harus berada di tahun anggaran berjalan (${currentYear}) dan tidak melebihi hari ini.`,
+    )
+    return
+  }
+
+  // Early feedback only; the backend enforces the same limit on submit.
+  const remaining = numbering.value?.anggaran?.sisa_anggaran
+  if (typeof remaining === 'number' && totalEstimated.value > remaining) {
+    await showWarning(
+      'Melebihi Sisa Anggaran',
+      `Estimasi pengajuan ${formatCurrency(totalEstimated.value)} melebihi sisa anggaran Wakil Rektor 2 tahun ${numbering.value.anggaran.tahun_anggaran} sebesar ${formatCurrency(remaining)}.`,
+    )
+    return
+  }
+
   if (!isRevision.value && form.alasan === damageReason && !(form.barangRusak.foto instanceof File)) {
     await showWarning('Foto Kerusakan Belum Diunggah', 'Harap unggah foto barang rusak sebelum mengirim pengajuan.')
     return
@@ -902,9 +1005,9 @@ const closeConfirmModal = () => {
 }
 
 const resetForm = () => {
+  form.jenisNomor = 'TOR'
   form.nomorTorKasBonPermintaan = ''
   form.tanggalTorKasBonPermintaan = today
-  form.kodeBudgetCoa = ''
   form.namaKegiatan = ''
   form.tanggalDibutuhkan = ''
   form.tujuanPengiriman = ''
@@ -941,9 +1044,8 @@ const submitForm = async () => {
 
   try {
     const requestData = new FormData()
-    requestData.append('nomor_tor_kas_bon_permintaan', form.nomorTorKasBonPermintaan)
+    requestData.append('jenis_nomor', form.jenisNomor)
     requestData.append('tanggal_tor_kas_bon_permintaan', form.tanggalTorKasBonPermintaan)
-    requestData.append('kode_budget_coa', form.kodeBudgetCoa)
     requestData.append('nama_kegiatan', form.namaKegiatan)
     requestData.append('tanggal_dibutuhkan', form.tanggalDibutuhkan)
     requestData.append('tujuan_pengiriman', form.tujuanPengiriman)
@@ -1009,6 +1111,8 @@ const submitForm = async () => {
     resetForm()
     if (isRevision.value) {
       await router.push({ name: 'WR2PengajuanSaya' })
+    } else {
+      await loadNumbering()
     }
   } catch (cause) {
     await showError('Permohonan Gagal Dikirim', errorMessage(cause, 'Permohonan pengadaan belum dapat disimpan.'))
