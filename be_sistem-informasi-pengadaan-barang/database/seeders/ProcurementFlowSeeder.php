@@ -310,6 +310,9 @@ class ProcurementFlowSeeder extends Seeder
             $this->advance($users['kasir']);
             $payment = $invoiceService->createPayment([
                 'invoice_id' => $invoice->invoice_id, 'pembayaran_jenis' => $type,
+                // Detail rekening tujuan wajib sejak fitur bank pembayaran (BCA = 10 digit).
+                'nama_bank' => 'BCA',
+                'no_rekening' => sprintf('80%08d', (int) $invoice->invoice_id),
                 'pembayaran_jumlah' => $amount, 'pembayaran_tgl' => $this->clock->toDateString(),
                 'pembayaran_status' => $status,
                 'pembayaran_file' => $this->pdfUpload('pembayaran.pdf', [
