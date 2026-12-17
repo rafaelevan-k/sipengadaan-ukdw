@@ -55,7 +55,10 @@
                 </span>
               </div>
 
-              <div v-if="budgetLoading" class="px-5 py-10 text-center text-sm text-gray-500">
+              <div
+                v-if="budgetLoading && budgetProgressRows.length === 0"
+                class="px-5 py-10 text-center text-sm text-gray-500"
+              >
                 Memuat progres anggaran unit...
               </div>
               <div v-else-if="budgetProgressRows.length === 0" class="px-5 py-10 text-center">

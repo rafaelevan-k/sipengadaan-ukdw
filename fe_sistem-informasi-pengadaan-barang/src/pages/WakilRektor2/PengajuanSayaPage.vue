@@ -82,7 +82,7 @@
             </tr>
           </thead>
           <tbody class="app-stagger-rows divide-y divide-gray-50">
-            <tr v-if="ownSubmissionsLoading">
+            <tr v-if="ownSubmissionsLoading && ownSubmissions.length === 0">
               <td colspan="6" class="px-4 py-12 text-center text-sm text-gray-500">
                 Memuat pengajuan Anda...
               </td>
