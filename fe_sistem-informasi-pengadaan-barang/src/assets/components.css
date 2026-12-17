@@ -265,6 +265,11 @@
 .app-stagger-rows > :nth-child(10) { animation-delay: 450ms; }
 .app-stagger-rows > :nth-child(11) { animation-delay: 500ms; }
 .app-stagger-rows > :nth-child(n + 12) { animation-delay: 550ms; }
+/* Lists that append rows ("load more") set --stagger-i on each row, counted
+   from the first new row, so the appended batch staggers from 0ms too. */
+.app-stagger-rows > [style*='--stagger-i'] {
+  animation-delay: calc(min(var(--stagger-i), 11) * 50ms);
+}
 @media (prefers-reduced-motion: reduce) {
   .app-stagger-rows > * {
     animation: none;

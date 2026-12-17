@@ -5,12 +5,25 @@
         <h3 class="app-card-title">Log Aktivitas Terkini</h3>
         <p class="text-xs text-gray-400 mt-0.5">Log sistem — seluruh aktor pengadaan</p>
       </div>
-      <button class="text-[11px] text-[#2F6B3F] font-semibold hover:underline">Lihat Log Lengkap →</button>
+      <button
+        v-if="canLoadMore"
+        type="button"
+        :disabled="auditStore.loading"
+        class="text-[11px] text-[#2F6B3F] font-semibold hover:underline disabled:cursor-wait disabled:opacity-60 disabled:no-underline"
+        @click="loadMore"
+      >
+        {{ auditStore.loading ? 'Memuat log...' : 'Lihat Log Lengkap →' }}
+      </button>
     </div>
-    <div class="space-y-0 relative">
+    <div class="app-stagger-rows space-y-0 relative">
       <!-- Vertical line -->
       <div class="absolute left-4 top-3 bottom-3 w-px bg-gray-100"></div>
-      <div v-for="(event, idx) in activities" :key="event.audit_id ?? idx" class="relative flex gap-4 pb-4">
+      <div
+        v-for="(event, idx) in activities"
+        :key="event.audit_id ?? idx"
+        :style="{ '--stagger-i': Math.max(idx - batchStart, 0) }"
+        class="relative flex gap-4 pb-4"
+      >
         <!-- Dot -->
         <div class="relative z-10 flex-shrink-0 mt-1">
           <div :class="event.dotColor" class="w-3 h-3 rounded-full border-2 border-white shadow-sm"></div>
@@ -34,10 +47,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAuditStore } from '@/stores/audit.store'
 
+// "Lihat Log Lengkap" adds LOGS_PER_LOAD rows per click, up to MAX_LOGS in total.
+const LOGS_PER_LOAD = 10
+const MAX_LOGS = 30
+
 const auditStore = useAuditStore()
+const limit = ref(LOGS_PER_LOAD)
+// Index of the first row of the latest batch, so only that batch staggers from 0ms.
+const batchStart = ref(0)
 
 const activityColors = {
   permohonan: ['bg-slate-400', 'text-slate-600'],
@@ -65,5 +85,21 @@ const activities = computed(() =>
   }),
 )
 
-onMounted(() => auditStore.fetchAll({ limit: 8 }))
+const totalLogs = computed(() => auditStore.meta?.total ?? 0)
+const canLoadMore = computed(
+  () => limit.value < MAX_LOGS && activities.value.length < totalLogs.value,
+)
+
+const loadMore = async () => {
+  if (!canLoadMore.value || auditStore.loading) return
+
+  const shown = activities.value.length
+  const nextLimit = Math.min(limit.value + LOGS_PER_LOAD, MAX_LOGS)
+  if (await auditStore.fetchAll({ limit: nextLimit })) {
+    batchStart.value = shown
+    limit.value = nextLimit
+  }
+}
+
+onMounted(() => auditStore.fetchAll({ limit: limit.value }))
 </script>
