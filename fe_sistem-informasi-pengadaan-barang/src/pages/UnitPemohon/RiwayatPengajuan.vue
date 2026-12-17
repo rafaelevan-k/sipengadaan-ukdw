@@ -75,9 +75,6 @@
                 <span :class="getStatusClass(item.status)" class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide border inline-flex items-center">
                   {{ item.status }}
                 </span>
-                <p v-if="item.status === 'Ditolak' && item.approval_note" class="mt-2 max-w-[220px] whitespace-normal text-left text-[11px] leading-4 text-rose-700">
-                  <span class="font-bold">Alasan:</span> {{ item.approval_note }}
-                </p>
               </td>
               <td class="px-6 py-4 text-center">
                 <button @click="openDetail(item)" class="app-button app-button--secondary app-button--small" title="Lihat Detail">
@@ -116,11 +113,6 @@
               <p class="text-gray-500">Estimasi Total</p>
               <p class="font-bold text-gray-800">Rp {{ item.estimasi.toLocaleString('id-ID') }}</p>
             </div>
-          </div>
-
-          <div v-if="item.status === 'Ditolak' && item.approval_note" class="mb-3 rounded-sm border border-rose-200 bg-rose-50 p-3 text-xs">
-            <p class="font-bold uppercase tracking-widest text-rose-800">Alasan Penolakan</p>
-            <p class="mt-1 leading-5 text-rose-900">{{ item.approval_note }}</p>
           </div>
 
           <button @click="openDetail(item)" class="w-full app-button app-button--secondary">
