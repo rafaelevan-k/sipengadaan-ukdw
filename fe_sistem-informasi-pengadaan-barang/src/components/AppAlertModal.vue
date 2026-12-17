@@ -395,12 +395,20 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* Opening and closing both start fast and settle slowly (ease-out curve). */
+.fade-enter-active,
+.fade-leave-active,
+.fade-enter-active [data-modal-panel],
+.fade-leave-active [data-modal-panel] {
+  --alert-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .fade-enter-active {
-  transition: opacity 0.2s ease-out;
+  transition: opacity 0.2s var(--alert-ease);
 }
 
 .fade-leave-active {
-  transition: opacity 0.22s ease-in;
+  transition: opacity 0.22s var(--alert-ease);
 }
 
 .fade-enter-from,
@@ -410,14 +418,14 @@ onBeforeUnmount(() => {
 
 .fade-enter-active [data-modal-panel] {
   transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s ease-out;
+    transform 0.24s var(--alert-ease),
+    opacity 0.2s var(--alert-ease);
 }
 
 .fade-leave-active [data-modal-panel] {
   transition:
-    transform 0.18s ease-in,
-    opacity 0.18s ease-in;
+    transform 0.18s var(--alert-ease),
+    opacity 0.18s var(--alert-ease);
 }
 
 .fade-enter-from [data-modal-panel] {
