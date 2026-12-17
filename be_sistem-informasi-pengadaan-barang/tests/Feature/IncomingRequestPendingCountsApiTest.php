@@ -59,6 +59,31 @@ class IncomingRequestPendingCountsApiTest extends TestCase
         $this->getJson($url)->assertOk()->assertExactJson(['data' => $expected]);
     }
 
+    public function test_waiting_verification_filter_matches_the_logistics_badge(): void
+    {
+        $logistics = $this->account(Role::UNIT_LOGISTIK_INVENTARIS);
+        $this->actingAs($logistics);
+        $countUrl = '/api/v1/permohonan-pengadaan/pending-counts';
+        $listUrl = '/api/v1/permohonan-pengadaan?status=Menunggu%20Verifikasi&limit=1';
+        $baselineBadge = $this->getJson($countUrl)->assertOk()->json('data.unit_logistik_inventaris');
+        $baselineList = $this->getJson($listUrl)->assertOk()->json('meta.total');
+        $this->assertSame($baselineBadge, $baselineList);
+
+        foreach (['diajukan', 'menunggu_verifikasi_biro_2', 'menunggu_approval_kepala_biro_2'] as $status) {
+            PermohonanPengadaan::query()->create([
+                'user_id' => $logistics->user_id, 'unit_pemohon' => 'Unit Filter',
+                'tgl_pengajuan' => '2038-08-11', 'alasan' => 'Pengujian filter status',
+                'estimasi_anggaran' => 500000, 'prioritas' => 'rendah', 'permohonan_status' => $status,
+            ]);
+        }
+
+        $this->getJson($countUrl)->assertOk()->assertJsonPath('data.unit_logistik_inventaris', $baselineBadge + 2);
+        $this->getJson($listUrl)->assertOk()->assertJsonPath('meta.total', $baselineList + 2);
+        $statuses = collect($this->getJson('/api/v1/permohonan-pengadaan?status=Menunggu%20Verifikasi&q=Pengujian%20filter%20status&limit=100')
+            ->assertOk()->json('data'))->pluck('status')->unique()->values()->all();
+        $this->assertSame(['Menunggu Verifikasi'], $statuses);
+    }
+
     public function test_pending_counts_require_an_authorized_session(): void
     {
         $url = '/api/v1/permohonan-pengadaan/pending-counts';

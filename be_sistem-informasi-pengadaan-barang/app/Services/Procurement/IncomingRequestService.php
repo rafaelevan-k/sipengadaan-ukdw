@@ -576,7 +576,15 @@ class IncomingRequestService
         }
 
         if (! empty($filters['status'])) {
-            $query->whereIn('permohonan_status', $this->statusVariants((string) $filters['status']));
+            $statuses = $this->statusVariants((string) $filters['status']);
+
+            // Pengajuan baru (diajukan) ditampilkan sebagai "Menunggu Verifikasi"
+            // dan ikut dihitung di badge Logistik, jadi filternya juga harus memuatnya.
+            if (in_array('menunggu_verifikasi_biro_2', $statuses, true)) {
+                $statuses = [...$statuses, ...$this->statusVariants('diajukan')];
+            }
+
+            $query->whereIn('permohonan_status', array_unique($statuses));
         }
 
         if (! empty($filters['unit'])) {
