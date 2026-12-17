@@ -155,7 +155,7 @@
                     </button>
                   </td>
                 </tr>
-                <tr v-if="loading">
+                <tr v-if="loading && filteredPayments.length === 0">
                   <td colspan="7" class="px-5 py-8 text-center text-sm text-gray-500">
                     Memuat riwayat pembayaran...
                   </td>
@@ -212,7 +212,7 @@
                 Lihat Detail
               </button>
             </div>
-            <div v-if="loading" class="p-6 text-center text-sm text-gray-500">
+            <div v-if="loading && filteredPayments.length === 0" class="p-6 text-center text-sm text-gray-500">
               Memuat riwayat pembayaran...
             </div>
             <div v-else-if="filteredPayments.length === 0" class="p-6 text-center text-sm text-gray-500">

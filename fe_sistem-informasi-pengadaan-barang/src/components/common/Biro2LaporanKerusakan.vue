@@ -76,8 +76,9 @@
 
     <!-- Report List -->
     <div class="space-y-2">
+      <!-- Only when nothing is shown yet: a refetch keeps the current rows on screen. -->
       <div
-        v-if="loading"
+        v-if="loading && reports.length === 0"
         class="border border-gray-100 px-4 py-8 text-center text-xs text-gray-500"
       >
         Memuat laporan kerusakan...

@@ -45,7 +45,7 @@
       </button>
     </div>
 
-    <div v-if="loading" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
+    <div v-if="loading && items.length === 0" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
       Memuat data anggaran...
     </div>
 

@@ -110,7 +110,7 @@
         Coba lagi
       </button>
     </div>
-    <div v-if="loading" class="border border-gray-100 px-3 py-8 text-center text-xs text-gray-500">
+    <div v-if="loading && distributions.length === 0" class="border border-gray-100 px-3 py-8 text-center text-xs text-gray-500">
       Memuat data distribusi dari database...
     </div>
     <div

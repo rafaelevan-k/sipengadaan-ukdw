@@ -62,7 +62,7 @@
             <p>{{ error }}</p>
             <button type="button" class="app-button app-button--secondary app-button--small" @click="loadData">Coba lagi</button>
           </div>
-          <div v-if="loading" class="px-6 py-12 text-center text-sm text-gray-500" role="status">
+          <div v-if="loading && items.length === 0" class="px-6 py-12 text-center text-sm text-gray-500" role="status">
             Memuat rekapitulasi barang...
           </div>
           <div v-else-if="!error && items.length === 0" class="px-6 py-12 text-center">

@@ -71,7 +71,7 @@
       </div>
     </div>
 
-    <div v-if="loading" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
+    <div v-if="loading && purchases.length === 0" class="px-6 py-12 text-center text-sm font-semibold text-gray-500">
       Memuat data pembelian dari database...
     </div>
     <div v-else class="overflow-x-auto">

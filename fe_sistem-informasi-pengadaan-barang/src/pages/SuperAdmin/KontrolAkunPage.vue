@@ -203,7 +203,7 @@ onBeforeUnmount(clearCredential)
           </select></label
         >
       </div>
-      <div v-if="store.loading" class="sa-empty" role="status">Memuat data akun...</div>
+      <div v-if="store.loading && rows.length === 0" class="sa-empty" role="status">Memuat data akun...</div>
       <div v-else class="sa-table-scroll">
         <table class="sa-table">
           <caption v-if="filtered.length">
