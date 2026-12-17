@@ -478,13 +478,12 @@
 
           <div>
             <label class="form-label" for="invoice-total">Total Invoice</label>
-            <input
+            <CurrencyIntegerInput
               id="invoice-total"
-              v-model.number="invoiceForm.total"
+              v-model="invoiceForm.total"
               required
-              min="0.01"
-              step="0.01"
-              type="number"
+              :min="1"
+              :max="maxNominal"
               placeholder="Masukkan total invoice"
               class="form-control"
               :class="{ 'border-rose-400': fieldError('total') }"
@@ -725,13 +724,12 @@
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label class="form-label" for="payment-amount">Jumlah Pembayaran</label>
-              <input
+              <CurrencyIntegerInput
                 id="payment-amount"
-                v-model.number="paymentForm.pembayaran_jumlah"
+                v-model="paymentForm.pembayaran_jumlah"
                 required
-                min="0.01"
-                step="0.01"
-                type="number"
+                :min="1"
+                :max="maxNominal"
                 placeholder="Masukkan nominal"
                 class="form-control"
                 :class="{ 'border-rose-400': fieldError('pembayaran_jumlah') }"
@@ -968,6 +966,7 @@
 
 <script setup lang="ts">
 import AppFilterSelect from './AppFilterSelect.vue'
+import CurrencyIntegerInput from './CurrencyIntegerInput.vue'
 import { statusBadgeClass } from '@/utils/statusStyle'
 
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -1009,6 +1008,8 @@ interface PaymentFormState {
   pembayaran_file: File | null
 }
 
+// Batas nominal invoice/pembayaran (kolom decimal(18,2), dibatasi agar tetap aman di JavaScript).
+const maxNominal = 999_999_999_999_999
 const store = useInvoiceStore()
 const purchaseStore = usePembelianStore()
 const {
