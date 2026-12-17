@@ -115,6 +115,7 @@ export interface IncomingRequestFilters {
   status?: string
   unit?: string
   prioritas?: string
+  urutan?: 'terlama' | 'terbaru'
   page?: number
   limit?: number
 }

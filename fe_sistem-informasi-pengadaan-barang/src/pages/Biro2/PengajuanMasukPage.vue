@@ -117,10 +117,27 @@
         <!-- FILTER & MAIN TABLE -->
         <section class="border border-gray-200 bg-white app-card overflow-hidden">
           <div class="border-b border-gray-100 px-6 py-4 app-card-header">
-            <div class="mb-4">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h3 class="text-sm font-bold uppercase tracking-widest text-gray-800">
                 Pengajuan Masuk
               </h3>
+              <div class="flex gap-2" role="group" aria-label="Urutkan berdasarkan tanggal pengajuan">
+                <button
+                  v-for="option in sortOptions"
+                  :key="option.value"
+                  type="button"
+                  :aria-pressed="sortOrder === option.value"
+                  :class="[
+                    'px-3 py-1.5 text-[11px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B3F] focus-visible:ring-offset-1',
+                    sortOrder === option.value
+                      ? 'border border-[#2F6B3F] bg-[#2F6B3F] text-white'
+                      : 'border border-gray-200 bg-white text-gray-600 hover:border-[#8BBC97] hover:text-[#2F6B3F]',
+                  ]"
+                  @click="sortOrder = option.value"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
               <div class="md:col-span-2 relative">
@@ -980,6 +997,12 @@ const searchQuery = ref('')
 const filterStatus = ref('')
 const filterUnit = ref('')
 const filterPriority = ref('')
+// Urutan tanggal di dalam tiap kelompok status (default: terlama dulu).
+const sortOrder = ref('terlama')
+const sortOptions = [
+  { value: 'terlama', label: 'Terlama' },
+  { value: 'terbaru', label: 'Terbaru' },
+]
 const unitOptions = computed(() => meta.value?.filters.units ?? [])
 const currentPage = ref(1)
 const requestsPerPage = 10
@@ -1010,6 +1033,7 @@ const currentFilters = (page = currentPage.value) => ({
   status: filterStatus.value,
   unit: filterUnit.value,
   prioritas: filterPriority.value,
+  urutan: sortOrder.value,
   page,
   limit: requestsPerPage,
 })
@@ -1294,7 +1318,7 @@ watch(
 )
 
 watch(
-  [searchQuery, filterStatus, filterUnit, filterPriority],
+  [searchQuery, filterStatus, filterUnit, filterPriority, sortOrder],
   () => {
     currentPage.value = 1
     if (filterTimer !== null) clearTimeout(filterTimer)

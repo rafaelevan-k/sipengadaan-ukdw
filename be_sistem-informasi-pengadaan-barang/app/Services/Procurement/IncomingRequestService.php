@@ -72,12 +72,74 @@ class IncomingRequestService
     public function daftar(array $filters): Collection
     {
         $pagination = $this->paginationFor($filters);
+        $query = $this->filteredQuery($filters);
+        $groups = $this->statusOrderFor(auth()->user());
 
-        return $this->filteredQuery($filters)
-            ->orderByDesc('tgl_pengajuan')
-            ->orderByDesc('permohonan_id')
+        // Urutan mengikuti kewajiban role: status yang harus ditindak role ini
+        // paling atas, Selesai lalu Ditolak paling akhir. Di dalam tiap
+        // kelompok, urutan tanggal mengikuti pilihan Terlama (default) atau Terbaru.
+        $direction = ($filters['urutan'] ?? 'terlama') === 'terbaru' ? 'desc' : 'asc';
+        $rankCases = [];
+        $rankBindings = [];
+
+        foreach ($groups as $rank => $statuses) {
+            $statuses = $this->expandStatuses($statuses);
+            $rankCases[] = sprintf('WHEN permohonan_status IN (%s) THEN %d', $this->placeholders($statuses), $rank);
+            $rankBindings = [...$rankBindings, ...$statuses];
+        }
+
+        return $query
+            ->orderByRaw('CASE '.implode(' ', $rankCases).' ELSE '.count($groups).' END', $rankBindings)
+            ->orderBy('tgl_pengajuan', $direction)
+            ->orderBy('permohonan_id', $direction)
             ->forPage($pagination['current_page'], $pagination['per_page'])
             ->get();
+    }
+
+    /** @return array<int, array<int, string>> */
+    private function statusOrderFor(mixed $user): array
+    {
+        $verifikasi = ['diajukan', 'menunggu_verifikasi_biro_2'];
+        $revisi = ['revisi_unit_pemohon'];
+        $pembelian = ['disetujui', 'diproses_pembelian'];
+        $kepalaBiro = ['menunggu_approval_kepala_biro_2'];
+        $wr2 = ['menunggu_approval_wr2'];
+        $selesai = ['selesai'];
+        $ditolak = ['ditolak', 'dibatalkan'];
+
+        // Urutan dasar mengikuti alur kerja Unit Logistik; role lain memindahkan
+        // status yang menjadi kewajibannya ke posisi paling atas.
+        $first = match ($user instanceof User ? $user->role?->code() : null) {
+            Role::KEPALA_BIRO_2 => $kepalaBiro,
+            Role::WAKIL_REKTOR_2 => $wr2,
+            default => $verifikasi,
+        };
+
+        $order = [$first];
+        foreach ([$verifikasi, $revisi, $pembelian, $kepalaBiro, $wr2, $selesai, $ditolak] as $group) {
+            if ($group !== $first) {
+                $order[] = $group;
+            }
+        }
+
+        return $order;
+    }
+
+    /**
+     * @param  array<int, string>  $statuses
+     * @return array<int, string>
+     */
+    private function expandStatuses(array $statuses): array
+    {
+        return array_values(array_unique(array_merge(
+            ...array_map(fn (string $status): array => $this->statusVariants($status), $statuses)
+        )));
+    }
+
+    /** @param  array<int, string>  $values */
+    private function placeholders(array $values): string
+    {
+        return implode(', ', array_fill(0, count($values), '?'));
     }
 
     /** @return array{kepala_biro_2: int, unit_logistik_inventaris: int} */

@@ -31,6 +31,7 @@ class IndexIncomingRequest extends FormRequest
                 'nullable',
                 Rule::in(array_keys(PermohonanPengadaan::SLA_HARI)),
             ],
+            'urutan' => ['nullable', Rule::in(['terlama', 'terbaru'])],
             'page' => ['nullable', 'integer', 'min:1'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
