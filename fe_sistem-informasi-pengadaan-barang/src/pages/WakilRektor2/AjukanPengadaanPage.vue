@@ -19,6 +19,14 @@
       </p>
 
       <form class="mt-6 space-y-8" @submit.prevent="openConfirmModal">
+        <!-- Saran nama barang dari riwayat pengajuan (tidak tampil di halaman, hanya sebagai saran saat mengetik) -->
+        <datalist :id="routineItemListId">
+          <option
+            v-for="routineItem in routineItems"
+            :key="routineItem.nama_barang"
+            :value="routineItem.nama_barang"
+          ></option>
+        </datalist>
         <!-- Bagian 1: Informasi Pengajuan -->
         <section>
           <h3
@@ -320,6 +328,10 @@
                     required
                     maxlength="255"
                     placeholder="Contoh: Laptop Asus Zenbook"
+                    :list="routineItemListId"
+                    autocomplete="off"
+                    @input="applyRoutineItem(item, $event)"
+                    @change="applyRoutineItem(item, $event)"
                     class="w-full rounded border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-[#2F6B3F]"
                   />
                 </div>
@@ -446,15 +458,13 @@
                   <label class="mb-1.5 block text-xs font-bold uppercase tracking-widest text-gray-500">
                     Estimasi Harga Satuan (Rp) <span class="text-rose-500">*</span>
                   </label>
-                  <input
-                    v-model.number="item.harga"
-                    type="number"
-                    min="1"
-                    max="999999999999"
-                    step="1"
+                  <CurrencyIntegerInput
+                    v-model="item.harga"
+                    :min="1"
+                    :max="maxUnitPrice"
+                    placeholder=""
                     required
                     class="w-full rounded border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-[#2F6B3F]"
-                    @input="sanitizePositiveInteger(item, 'harga', maxUnitPrice)"
                   />
                 </div>
 
@@ -647,6 +657,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAlert } from '../../composables/useAlert'
 import { ApiError, getJson, postFormData, putFormData } from '../../services/api'
 import { useSupplierStore } from '../../stores/supplier.store'
+import { useRoutineItems } from '../../composables/useRoutineItems'
+import CurrencyIntegerInput from '../../components/common/CurrencyIntegerInput.vue'
 
 const damageReason = 'Penggantian barang rusak'
 const requesterUnit = 'Wakil Rektor 2'
@@ -814,6 +826,14 @@ const vendorSelectionFor = (vendorName) => {
   return supplier ? String(supplier.supplier_id) : vendorName ? otherVendorOption : ''
 }
 
+// Saran barang rutin dari riwayat pengajuan + isian otomatis (lihat composables/useRoutineItems.ts).
+const { routineItemListId, routineItems, fetchRoutineItems, applyRoutineItem } = useRoutineItems({
+  otherVendorOption,
+  maxUnitPrice,
+  vendorSelectionFor,
+  syncVendorRecommendation,
+})
+
 const revisionIdFromRoute = () => {
   const queryValue = Array.isArray(route.query.revisi_id)
     ? route.query.revisi_id[0]
@@ -890,7 +910,7 @@ const loadRevisionRequest = async () => {
 }
 
 onMounted(async () => {
-  await Promise.all([supplierStore.fetchOptions(), loadNumbering()])
+  await Promise.all([supplierStore.fetchOptions(), loadNumbering(), fetchRoutineItems()])
   await loadRevisionRequest()
 })
 

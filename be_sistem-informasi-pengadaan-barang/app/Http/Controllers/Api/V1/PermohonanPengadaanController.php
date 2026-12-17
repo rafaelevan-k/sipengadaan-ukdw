@@ -20,6 +20,7 @@ use App\Services\Procurement\ProcurementHistoryService;
 use App\Services\Procurement\ProcurementPipelineService;
 use App\Services\Procurement\ProcurementRequestService;
 use App\Services\Procurement\RequestNumberingService;
+use App\Services\Procurement\RoutineItemService;
 use App\Services\Procurement\UnitPemohonStatusService;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -94,6 +95,21 @@ class PermohonanPengadaanController extends Controller
         try {
             return response()->json([
                 'data' => $numbering->preview($identity->requireRequester()),
+            ]);
+        } catch (DomainException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 409);
+        }
+    }
+
+    public function routineItems(
+        UnitPemohonIdentityService $identity,
+        RoutineItemService $routineItems,
+    ): JsonResponse {
+        try {
+            return response()->json([
+                'data' => $routineItems->forUser($identity->requireRequester()),
             ]);
         } catch (DomainException $exception) {
             return response()->json([

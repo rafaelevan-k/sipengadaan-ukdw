@@ -74,6 +74,14 @@
 
       <div class="p-6 md:p-8">
         <form @submit.prevent="submitForm">
+          <!-- Saran nama barang dari riwayat pengajuan unit (tidak tampil di halaman, hanya sebagai saran saat mengetik) -->
+          <datalist :id="routineItemListId">
+            <option
+              v-for="routineItem in routineItems"
+              :key="routineItem.nama_barang"
+              :value="routineItem.nama_barang"
+            ></option>
+          </datalist>
           <!-- Step 1: Informasi Pengajuan -->
           <div v-show="currentStep === 1" class="space-y-6 animate-fade-in">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -372,8 +380,12 @@
                   <input
                     type="text"
                     v-model="item.nama"
+                    :list="routineItemListId"
+                    autocomplete="off"
                     class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
                     required
+                    @input="applyRoutineItem(item, $event)"
+                    @change="applyRoutineItem(item, $event)"
                   />
                 </div>
                 <div class="space-y-2 md:col-span-2">
@@ -489,15 +501,13 @@
                   <label class="block text-sm font-bold text-gray-700"
                     >Estimasi Harga Satuan (Rp) <span class="text-rose-500">*</span></label
                   >
-                  <input
-                    type="number"
-                    min="1"
-                    max="999999999999"
-                    step="1"
-                    v-model.number="item.harga"
+                  <CurrencyIntegerInput
+                    v-model="item.harga"
+                    :min="1"
+                    :max="maxUnitPrice"
+                    placeholder=""
                     required
                     class="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-sm text-gray-800 focus:ring-2 focus:ring-[#2F6B3F]/20 focus:border-[#2F6B3F] outline-none transition-all"
-                    @input="sanitizePositiveInteger(item, 'harga', maxUnitPrice)"
                   />
                 </div>
                 <div class="space-y-2 md:col-span-6">
@@ -573,7 +583,7 @@
 
             <div class="space-y-2">
               <label class="block text-sm font-bold text-gray-700"
-                >Catatan Tambahan Pengajuan</label
+                >Catatan Tambahan Pengajuan (Opsional)</label
               >
               <textarea
                 v-model="form.catatanUmum"
@@ -800,6 +810,8 @@ import { useAlert } from '../../composables/useAlert'
 import { useKrtStore } from '../../stores/krt.store'
 import { useSupplierStore } from '../../stores/supplier.store'
 import { useUnitPemohonStore } from '../../stores/unitPemohon.store'
+import { useRoutineItems } from '../../composables/useRoutineItems'
+import CurrencyIntegerInput from '../../components/common/CurrencyIntegerInput.vue'
 import { getJson } from '../../services/api'
 
 const router = useRouter()
@@ -969,6 +981,14 @@ const syncVendorRecommendation = (item) => {
   item.vendorRekomendasiUser = supplier?.supplier_name || ''
 }
 
+// Saran barang rutin dari riwayat pengajuan + isian otomatis (lihat composables/useRoutineItems.ts).
+const { routineItemListId, routineItems, fetchRoutineItems, applyRoutineItem } = useRoutineItems({
+  otherVendorOption,
+  maxUnitPrice,
+  vendorSelectionFor,
+  syncVendorRecommendation,
+})
+
 const routeIdentity = () => {
   const userId = String(route.query.user_id ?? '')
   const email = String(route.query.email ?? '')
@@ -985,6 +1005,7 @@ onMounted(async () => {
     unitPemohonStore.fetchDashboard(routeIdentity()),
     supplierStore.fetchOptions(),
     loadNumbering(),
+    fetchRoutineItems(),
   ])
 
   if (profile.value) {
