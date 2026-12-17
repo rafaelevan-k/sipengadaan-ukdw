@@ -250,7 +250,7 @@
 
         <div class="flex-1 overflow-y-auto">
           <div
-            v-if="detailLoading"
+            v-if="showDetailLoading"
             class="mx-4 mt-4 border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700 md:mx-6"
           >
             Memuat detail terbaru dari server...
@@ -890,6 +890,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AppPagination from '../../components/common/AppPagination.vue'
 import { useAlert } from '../../composables/useAlert'
+import { useDelayedFlag } from '../../composables/useDelayedFlag'
 import { getJson } from '../../services/api'
 import { useIncomingRequestStore, type IncomingRequest } from '../../stores/incoming-request.store'
 import type { ProcurementHistoryItem } from '../../stores/riwayatPengadaan.store'
@@ -911,6 +912,8 @@ const currentPage = ref(1)
 const requestsPerPage = 10
 const selectedRequest = ref<IncomingRequest | null>(null)
 const detailLoading = ref(false)
+// The modal already shows the row's data; only mention the refresh if it is slow.
+const showDetailLoading = useDelayedFlag(detailLoading)
 const detailError = ref('')
 const showDecisionHistory = ref(false)
 const decisionFilter = ref<'pengadaan' | 'kategori'>('pengadaan')
