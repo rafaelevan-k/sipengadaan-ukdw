@@ -113,7 +113,7 @@
   text-decoration: none;
   box-shadow: none;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, scale 0.1s;
 }
 .app-button > svg,
 .sa-button .sa-icon {
@@ -180,7 +180,7 @@
   line-height: 1;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, scale 0.1s;
 }
 .app-icon-button > svg {
   width: 19px;
@@ -206,7 +206,7 @@
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color 0.15s, scale 0.1s;
 }
 .app-input-button:hover:not(:disabled) {
   color: #2f6b3f;
@@ -222,6 +222,22 @@
 .app-button[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.5;
+}
+/*
+ * Press feedback: every enabled button shrinks slightly while held down.
+ * It uses the `scale` property rather than `transform`, so it composes with
+ * Tailwind translate utilities (e.g. the password toggle centred with
+ * -translate-y-1/2). Dropdown triggers/options and backdrops are left out.
+ */
+:where(button) {
+  transition: scale 0.1s;
+}
+:is(button, .app-button):not(:disabled):not([aria-disabled='true']):not(
+    .app-filter-select-trigger,
+    .app-filter-menu-option,
+    .sa-nav-backdrop
+  ):active {
+  scale: 0.96;
 }
 @media (prefers-reduced-motion: reduce) {
   .app-button,
