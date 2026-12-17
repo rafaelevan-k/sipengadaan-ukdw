@@ -75,7 +75,7 @@
     </div>
 
     <!-- Report List -->
-    <div class="space-y-2">
+    <div class="app-stagger-rows space-y-2">
       <!-- Only when nothing is shown yet: a refetch keeps the current rows on screen. -->
       <div
         v-if="loading && reports.length === 0"

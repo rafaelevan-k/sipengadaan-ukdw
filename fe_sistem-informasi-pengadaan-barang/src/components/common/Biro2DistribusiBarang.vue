@@ -119,7 +119,7 @@
     >
       Belum ada data distribusi barang.
     </div>
-    <div v-else class="space-y-2">
+    <div v-else class="app-stagger-rows space-y-2">
       <div
         v-for="(d, index) in distributions"
         :key="d.id"
