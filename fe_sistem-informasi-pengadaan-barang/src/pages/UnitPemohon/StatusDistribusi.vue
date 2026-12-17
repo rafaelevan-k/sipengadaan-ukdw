@@ -34,7 +34,7 @@
             <th class="px-6 py-4 text-center">Aksi Konfirmasi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-50 text-sm">
+        <tbody class="app-stagger-rows divide-y divide-gray-50 text-sm">
           <tr v-for="item in distributionData" :key="item.distribusi_id" class="hover:bg-gray-50/50 transition-colors">
             <td class="px-6 py-4 font-medium text-gray-800">{{ item.id }}</td>
             <td class="px-6 py-4">
@@ -74,7 +74,7 @@
     </div>
 
     <!-- Mobile View: Cards -->
-    <div v-if="distributionData.length > 0" class="md:hidden space-y-4 p-4">
+    <div v-if="distributionData.length > 0" class="app-stagger-rows md:hidden space-y-4 p-4">
       <div v-for="item in distributionData" :key="item.distribusi_id + '_mobile'" class="bg-white rounded-sm border border-gray-200 shadow-sm p-4 relative overflow-hidden app-card">
         <!-- Status Indicator line -->
         <div class="absolute left-0 top-0 bottom-0 w-1.5" :class="getMobileStatusBorder(item.status)"></div>

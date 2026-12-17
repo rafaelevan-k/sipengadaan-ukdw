@@ -101,7 +101,7 @@
             <th class="whitespace-nowrap px-5 py-3.5 text-right">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody class="app-stagger-rows divide-y divide-gray-100">
           <tr
             v-for="p in purchases"
             :key="p.pembelian_id ?? p.permohonan_id"

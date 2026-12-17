@@ -81,7 +81,7 @@
               <th class="px-4 py-3 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-50">
+          <tbody class="app-stagger-rows divide-y divide-gray-50">
             <tr v-if="ownSubmissionsLoading">
               <td colspan="6" class="px-4 py-12 text-center text-sm text-gray-500">
                 Memuat pengajuan Anda...

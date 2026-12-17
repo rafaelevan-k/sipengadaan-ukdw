@@ -488,7 +488,7 @@
                   <th class="px-4 py-3 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-50">
+              <tbody class="app-stagger-rows divide-y divide-gray-50">
                 <tr
                   v-for="row in reportRows"
                   :key="row.id"
@@ -541,7 +541,7 @@
               </tbody>
             </table>
 
-            <div class="divide-y divide-gray-100 md:hidden">
+            <div class="app-stagger-rows divide-y divide-gray-100 md:hidden">
               <article
                 v-for="row in reportRows"
                 :key="row.id"

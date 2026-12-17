@@ -113,7 +113,7 @@
               </td>
             </tr>
           </tbody>
-          <tbody v-else class="divide-y divide-gray-50">
+          <tbody v-else class="app-stagger-rows divide-y divide-gray-50">
             <tr
               v-for="request in requests"
               :key="request.permohonan_id"
@@ -722,7 +722,7 @@
                         <th class="px-3 py-3 text-right">Subtotal</th>
                       </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="app-stagger-rows divide-y divide-gray-100">
                       <tr
                         v-for="detail in selectedDetails"
                         :key="detail.detail_id"

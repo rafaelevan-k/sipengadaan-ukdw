@@ -77,7 +77,7 @@
                   <th class="px-5 py-4 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-50">
+              <tbody class="app-stagger-rows divide-y divide-gray-50">
                 <tr
                   v-for="supplier in filteredSuppliers"
                   :key="supplier.supplier_id"

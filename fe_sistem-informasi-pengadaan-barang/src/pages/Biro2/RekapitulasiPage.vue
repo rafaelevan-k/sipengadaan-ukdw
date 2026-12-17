@@ -85,7 +85,7 @@
                     <th scope="col" class="w-40">Nama Supplier</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody class="app-stagger-rows">
                   <tr v-for="item in items" :key="item.detail_id" class="transition-colors hover:bg-gray-50/50">
                     <td class="font-medium text-gray-700">{{ item.unit_pemohon }}</td>
                     <td>

@@ -131,7 +131,7 @@
               <th class="px-6 py-4 text-center">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 text-sm">
+          <tbody class="app-stagger-rows divide-y divide-gray-100 text-sm">
             <tr v-for="item in filteredReports" :key="item.id" class="hover:bg-gray-50 transition-colors">
               <td class="px-6 py-4">
                 <p class="font-bold text-gray-800">{{ item.id }}</p>
@@ -164,7 +164,7 @@
       </div>
 
       <!-- Mobile Cards -->
-      <div class="lg:hidden divide-y divide-gray-100">
+      <div class="app-stagger-rows lg:hidden divide-y divide-gray-100">
         <div v-for="item in filteredReports" :key="item.id + '_mobile'" class="p-4 bg-white hover:bg-gray-50 transition-colors">
           <div class="flex justify-between items-start mb-2">
             <div>

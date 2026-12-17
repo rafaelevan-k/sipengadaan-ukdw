@@ -227,7 +227,7 @@
                     <th class="px-5 py-4 text-center">Aksi</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50">
+                <tbody class="app-stagger-rows divide-y divide-gray-50">
                   <tr
                     v-for="req in incomingRequests"
                     :key="req.id"
@@ -816,7 +816,7 @@
                         <th class="px-3 py-3 text-right">Subtotal</th>
                       </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody class="app-stagger-rows divide-y divide-gray-100">
                       <tr
                         v-for="detail in selectedDetails"
                         :key="detail.detail_id"

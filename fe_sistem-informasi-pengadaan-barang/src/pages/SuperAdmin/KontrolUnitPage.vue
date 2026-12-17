@@ -289,7 +289,7 @@ async function mergeUnits() {
               <th scope="col" class="sa-cell-actions">Aksi</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="app-stagger-rows">
             <tr v-for="unit in rows" :key="unit.unit_id">
               <td class="sa-code">{{ unit.code }}</td>
               <td class="sa-unit-name">

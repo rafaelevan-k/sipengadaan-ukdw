@@ -65,7 +65,7 @@
             <th class="whitespace-nowrap px-4 py-3 text-center">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-50">
+        <tbody class="app-stagger-rows divide-y divide-gray-50">
           <tr
             v-for="budget in items"
             :key="budget.anggaran_id"

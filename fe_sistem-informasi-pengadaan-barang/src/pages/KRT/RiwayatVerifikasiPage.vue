@@ -56,7 +56,7 @@
               <th class="px-6 py-4">Catatan Verifikasi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 text-sm">
+          <tbody class="app-stagger-rows divide-y divide-gray-100 text-sm">
             <tr v-for="item in filteredHistory" :key="item.id" class="hover:bg-gray-50 transition-colors">
               <td class="px-6 py-4">
                 <p class="font-bold text-gray-800">{{ item.id }}</p>
@@ -79,7 +79,7 @@
       </div>
 
       <!-- Mobile Cards -->
-      <div class="md:hidden divide-y divide-gray-100">
+      <div class="app-stagger-rows md:hidden divide-y divide-gray-100">
         <div v-for="item in filteredHistory" :key="item.id + '_mobile'" class="p-4 bg-white">
           <div class="flex justify-between items-start mb-2">
             <div>

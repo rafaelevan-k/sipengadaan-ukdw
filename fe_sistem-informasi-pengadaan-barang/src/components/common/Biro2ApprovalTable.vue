@@ -55,7 +55,7 @@
             <th class="px-4 py-3 text-right whitespace-nowrap">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-50">
+        <tbody class="app-stagger-rows divide-y divide-gray-50">
           <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-gray-50/70 transition-colors group">
             <td class="px-4 py-4 font-mono text-gray-400 text-[11px] whitespace-nowrap">{{ req.id }}</td>
             <td class="px-4 py-4 whitespace-nowrap">

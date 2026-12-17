@@ -446,7 +446,7 @@
                     <th class="px-3 py-3 text-right">Subtotal</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="app-stagger-rows divide-y divide-gray-100">
                   <tr
                     v-for="detail in request.detail_barang"
                     :key="detail.detail_id"

@@ -111,7 +111,7 @@
                   <th class="px-5 py-4 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-50">
+              <tbody class="app-stagger-rows divide-y divide-gray-50">
                 <tr
                   v-for="pay in filteredPayments"
                   :key="pay.id_pembayaran"
@@ -170,7 +170,7 @@
           </div>
 
           <!-- Mobile Cards -->
-          <div class="md:hidden divide-y divide-gray-100">
+          <div class="app-stagger-rows md:hidden divide-y divide-gray-100">
             <div
               v-for="pay in filteredPayments"
               :key="'mob-' + pay.id_pembayaran"

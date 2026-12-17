@@ -228,7 +228,7 @@ onBeforeUnmount(clearCredential)
               <th scope="col" class="sa-cell-actions">Aksi</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="app-stagger-rows">
             <tr v-for="account in rows" :key="account.user_id">
               <td class="sa-account-identity">
                 <strong

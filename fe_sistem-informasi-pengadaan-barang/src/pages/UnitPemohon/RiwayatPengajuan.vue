@@ -61,7 +61,7 @@
               <th class="px-6 py-4 text-center">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-50 text-sm">
+          <tbody class="app-stagger-rows divide-y divide-gray-50 text-sm">
             <tr v-for="item in filteredHistory" :key="item.id" class="hover:bg-gray-50/50 transition-colors">
               <td class="px-6 py-4 font-medium text-gray-800">{{ item.id }}</td>
               <td class="px-6 py-4 text-gray-600">{{ item.tanggal }}</td>
@@ -87,7 +87,7 @@
       </div>
 
       <!-- Mobile Stacked Cards -->
-      <div class="md:hidden divide-y divide-gray-50">
+      <div class="app-stagger-rows md:hidden divide-y divide-gray-50">
         <div v-for="item in filteredHistory" :key="item.id + '_mobile'" class="p-4 bg-white hover:bg-gray-50/50 transition-colors">
           <div class="flex justify-between items-start mb-3">
             <div>

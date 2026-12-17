@@ -233,6 +233,44 @@
   }
 }
 
+/*
+ * Rows of a data list fade in one after another, 50ms apart. Only the first
+ * 12 rows are staggered so long lists stay quick; the rest appear with row 12.
+ * Vue reuses rows with the same key, so only newly rendered rows animate.
+ * Rows settle downwards (from -6px): overflow above a scroll container is not
+ * scrollable, whereas sliding up from below would briefly overflow the bottom
+ * of the table's overflow-x-auto wrapper and flash a vertical scrollbar.
+ */
+@keyframes app-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.app-stagger-rows > * {
+  animation: app-row-in 220ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+.app-stagger-rows > :nth-child(2) { animation-delay: 50ms; }
+.app-stagger-rows > :nth-child(3) { animation-delay: 100ms; }
+.app-stagger-rows > :nth-child(4) { animation-delay: 150ms; }
+.app-stagger-rows > :nth-child(5) { animation-delay: 200ms; }
+.app-stagger-rows > :nth-child(6) { animation-delay: 250ms; }
+.app-stagger-rows > :nth-child(7) { animation-delay: 300ms; }
+.app-stagger-rows > :nth-child(8) { animation-delay: 350ms; }
+.app-stagger-rows > :nth-child(9) { animation-delay: 400ms; }
+.app-stagger-rows > :nth-child(10) { animation-delay: 450ms; }
+.app-stagger-rows > :nth-child(11) { animation-delay: 500ms; }
+.app-stagger-rows > :nth-child(n + 12) { animation-delay: 550ms; }
+@media (prefers-reduced-motion: reduce) {
+  .app-stagger-rows > * {
+    animation: none;
+  }
+}
+
 .status-badge,
 .sa-badge {
   display: inline-flex;

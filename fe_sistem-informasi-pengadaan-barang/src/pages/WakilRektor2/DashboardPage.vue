@@ -161,7 +161,7 @@
               </td>
             </tr>
           </tbody>
-          <tbody v-else class="divide-y divide-gray-100">
+          <tbody v-else class="app-stagger-rows divide-y divide-gray-100">
             <tr
               v-for="request in urgentApprovals"
               :key="request.id"
@@ -228,7 +228,7 @@
         </table>
       </div>
 
-      <div class="divide-y divide-gray-100 lg:hidden">
+      <div class="app-stagger-rows divide-y divide-gray-100 lg:hidden">
         <div v-if="approvalLoading && !urgentApprovals.length" class="space-y-4 p-5">
           <div v-for="index in 3" :key="index" class="animate-pulse space-y-2">
             <div class="h-3 w-24 bg-gray-100"></div>
