@@ -262,7 +262,7 @@
                   </div>
                   <div class="h-2.5 w-full bg-gray-100 rounded-full overflow-hidden">
                     <div
-                      class="h-full bg-[#2F6B3F] transition-[width] duration-300"
+                      class="app-bar-grow-x h-full bg-[#2F6B3F] transition-[width] duration-300"
                       :style="{ width: unit.pct + '%' }"
                     ></div>
                   </div>
@@ -337,13 +337,13 @@
                 class="mx-auto flex h-[220px] max-w-3xl items-end justify-center gap-3 pt-10"
               >
                 <div
-                  v-for="period in trendData"
+                  v-for="(period, periodIndex) in trendData"
                   :key="period.year"
                   class="group flex w-full max-w-28 flex-1 cursor-pointer flex-col items-center gap-2"
                 >
                   <div
-                    class="relative w-full bg-blue-50 rounded-t-sm"
-                    :style="{ height: period.height + 'px' }"
+                    class="app-bar-grow-y relative w-full bg-blue-50 rounded-t-sm"
+                    :style="{ height: period.height + 'px', '--bar-i': periodIndex }"
                   >
                     <div
                       class="absolute inset-x-0 bottom-0 bg-blue-400 rounded-t-sm group-hover:bg-blue-500 transition-colors"

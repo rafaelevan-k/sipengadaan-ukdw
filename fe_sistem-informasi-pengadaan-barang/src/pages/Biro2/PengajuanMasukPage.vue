@@ -708,7 +708,7 @@
                     </div>
                     <div v-if="decisionBudget" class="mt-3 h-1.5 overflow-hidden bg-emerald-100">
                       <div
-                        class="h-full bg-emerald-600 transition-all"
+                        class="app-bar-grow-x h-full bg-emerald-600 transition-all"
                         :style="{ width: `${decisionBudgetUsage}%` }"
                       ></div>
                     </div>

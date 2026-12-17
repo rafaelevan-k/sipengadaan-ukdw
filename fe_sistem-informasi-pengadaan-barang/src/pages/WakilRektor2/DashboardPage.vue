@@ -37,7 +37,7 @@
             <div class="mt-3 h-1.5 overflow-hidden bg-gray-100">
               <div
                 :class="budget.barClass"
-                class="h-full"
+                class="app-bar-grow-x h-full transition-[width] duration-500"
                 :style="{ width: budget.percentage + '%' }"
               ></div>
             </div>
@@ -63,7 +63,7 @@
                 <span class="shrink-0 font-semibold text-gray-800">{{ unit.value }}</span>
               </div>
               <div class="mt-2 h-1 overflow-hidden bg-gray-100">
-                <div class="h-full bg-[#2F6B3F]" :style="{ width: unit.percentage + '%' }"></div>
+                <div class="app-bar-grow-x h-full bg-[#2F6B3F] transition-[width] duration-500" :style="{ width: unit.percentage + '%' }"></div>
               </div>
             </div>
           </div>

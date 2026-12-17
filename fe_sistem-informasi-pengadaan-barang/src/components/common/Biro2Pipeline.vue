@@ -69,7 +69,7 @@
             <div
               :style="{ width: stage.progressPct + '%' }"
               :class="stage.active ? 'bg-[#F7C85C]' : 'bg-gray-300'"
-              class="h-full transition-all rounded-none"
+              class="app-bar-grow-x h-full transition-all rounded-none"
             ></div>
           </div>
         </div>

@@ -85,7 +85,7 @@
                     <div
                       :class="progressBarClass(unit.percentage)"
                       :style="{ width: `${unit.barPercentage}%` }"
-                      class="h-full transition-all duration-500"
+                      class="app-bar-grow-x h-full transition-all duration-500"
                     ></div>
                   </div>
                 </div>
@@ -128,7 +128,7 @@
                     <div
                       :class="categoryBarClass(index)"
                       :style="{ width: `${category.barPercentage}%` }"
-                      class="h-full transition-all duration-500"
+                      class="app-bar-grow-x h-full transition-all duration-500"
                     ></div>
                   </div>
                 </div>

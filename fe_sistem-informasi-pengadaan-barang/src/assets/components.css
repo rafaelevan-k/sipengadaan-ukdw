@@ -271,6 +271,41 @@
   }
 }
 
+/*
+ * Chart bars grow from zero when they appear: horizontal bars from the left,
+ * vertical bars from the bottom. Set --bar-i (0, 1, 2, ...) on a bar to
+ * start it 70ms after the previous one. Later value changes are smoothed by
+ * the bar's own width/height transition.
+ */
+@keyframes app-bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes app-bar-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.app-bar-grow-x,
+.app-bar-grow-y {
+  animation: 800ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--bar-i, 0) * 70ms) backwards;
+}
+.app-bar-grow-x {
+  animation-name: app-bar-grow-x;
+  transform-origin: left center;
+}
+.app-bar-grow-y {
+  animation-name: app-bar-grow-y;
+  transform-origin: center bottom;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-bar-grow-x,
+  .app-bar-grow-y {
+    animation: none;
+  }
+}
+
 .status-badge,
 .sa-badge {
   display: inline-flex;

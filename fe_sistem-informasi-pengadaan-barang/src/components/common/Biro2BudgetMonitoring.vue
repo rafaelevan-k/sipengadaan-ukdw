@@ -96,7 +96,7 @@
                   <div
                     :style="{ width: `${Math.min(budget.persentase_penggunaan, 100)}%` }"
                     :class="usageBarClass(budget.persentase_penggunaan)"
-                    class="h-full transition-all"
+                    class="app-bar-grow-x h-full transition-all"
                   ></div>
                 </div>
                 <span
